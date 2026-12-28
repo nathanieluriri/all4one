@@ -12,6 +12,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'data/settings.dart';
 import 'demo/demo.dart';
+import 'demo/frames.dart';
 import 'platform/files.dart';
 import 'platform/one_window.dart';
 import 'theme/tokens.dart';
@@ -34,6 +35,7 @@ Future<void> main(List<String> args) async {
   if (desktop) await _window();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   runApp(const All4one());
+  if (demo) measureFrames();
   unawaited(app.mediaKeys.start());
   final first = [...given, ...await Files.listen()];
   Files.incoming.listen((f) => importPaths(f, move: true, open: true));

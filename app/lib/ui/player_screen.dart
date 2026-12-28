@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../audio/packs.dart';
@@ -531,23 +530,21 @@ class Scrubber extends StatefulWidget {
 }
 
 class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
-  Duration _last = Duration.zero;
+  late final _beat = Beat(this, _tick);
   Walker? _walker;
   double _x = 0, _w = 1;
   double? _drag;
   final _paint = ValueNotifier(0), _steps = ValueNotifier(0);
-  final _pace = Pace();
 
   @override
   void initState() {
     super.initState();
-    _ticker.start();
+    _beat.start();
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _beat.dispose();
     _paint.dispose();
     _steps.dispose();
     super.dispose();
@@ -555,20 +552,16 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
 
   double get _part => _drag ?? widget.p.part.clamp(0, 1);
 
-  void _tick(Duration t) {
+  bool _tick(double dt) {
     final s = app.settings, on = widget.buddy && s.buddyOn && buddyOpen(s.buddy), to = 9 + (_w - 18) * _part;
-    final dt = _pace.take((t - _last).inMicroseconds / 1e6, calm: (_x - to).abs() < 1 && _drag == null && (_walker?.resting ?? true));
-    _last = t;
-    if (dt <= 0) return;
     if ((_x - to).abs() > .2) {
       _x = to;
       _paint.value++;
     }
     if (!on) {
-      if (_walker == null) return;
+      if (_walker != null) _steps.value++;
       _walker = null;
-      _steps.value++;
-      return;
+      return true;
     }
     final kind = speciesOf(s.buddy), fresh = _walker?.species != kind;
     final w = _walker = fresh ? Walker(kind, listens: true) : _walker!;
@@ -577,6 +570,7 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
     if (fresh || MediaQuery.disableAnimationsOf(context) && s.buddyReduceMotion) w.place(target);
     w.step(dt, target, awake: widget.p.playing);
     _steps.value++;
+    return w.resting && (w.at.dx - target.dx).abs() < 1;
   }
 
   @override
@@ -586,6 +580,7 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
     void at(double dx, {bool end = false}) {
       final v = ((dx - 28 - 9) / (_w - 18)).clamp(0.0, 1.0);
       setState(() => _drag = end ? null : v);
+      _beat.wake();
       if (end) p.seekInChapter((v * p.chapterLengthMs).round());
     }
 
@@ -606,7 +601,10 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
         onHorizontalDragEnd: (_) => at(last, end: true),
         onTapUp: (d) {
           final b = _walker;
-          if (b != null && d.localPosition.dy < _railAt - 14 && b.bounds.shift(const Offset(28, _railAt)).inflate(4).contains(d.localPosition)) return b.cheer();
+          if (b != null && d.localPosition.dy < _railAt - 14 && b.bounds.shift(const Offset(28, _railAt)).inflate(4).contains(d.localPosition)) {
+            b.cheer();
+            return _beat.wake();
+          }
           at(d.localPosition.dx, end: true);
         },
         child: Column(children: [

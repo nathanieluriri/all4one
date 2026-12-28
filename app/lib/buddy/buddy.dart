@@ -290,18 +290,54 @@ class Walker extends ChangeNotifier {
   }
 }
 
-/// Paints for the reading buddy at a calm pace when nothing moves, which saves
-/// the battery.
-class Pace {
-  double _wait = 0;
+/// Calls [onTick] for every frame while something moves, and only about 30 times
+/// a second while the buddy just breathes, so the screen can rest in between.
+class Beat {
+  Beat(TickerProvider vsync, this.onTick) {
+    _ticker = vsync.createTicker((_) => _tick());
+  }
 
-  /// The time to advance by, or 0 when this frame can be left out.
-  double take(double dt, {required bool calm}) {
-    _wait += dt;
-    if (calm && _wait < 1 / 31) return 0;
-    final t = min(.05, _wait);
-    _wait = 0;
-    return t;
+  /// Gets the seconds since the last call and answers whether all is calm.
+  final bool Function(double dt) onTick;
+  late final Ticker _ticker;
+  final _watch = Stopwatch();
+  Timer? _wait;
+  bool _on = false;
+
+  void start() {
+    if (_on) return;
+    _on = true;
+    _watch
+      ..reset()
+      ..start();
+    _ticker.start();
+  }
+
+  void stop() {
+    _on = false;
+    _wait?.cancel();
+    _watch.stop();
+    if (_ticker.isActive) _ticker.stop();
+  }
+
+  /// For when something starts to move by itself.
+  void wake() {
+    if (!_on || _ticker.isActive) return;
+    _wait?.cancel();
+    _ticker.start();
+  }
+
+  void _tick() {
+    final dt = min(.05, _watch.elapsedMicroseconds / 1e6);
+    _watch.reset();
+    if (dt <= 0 || !onTick(dt) || !_on) return;
+    _ticker.stop();
+    _wait = Timer(const Duration(milliseconds: 26), wake);
+  }
+
+  void dispose() {
+    stop();
+    _ticker.dispose();
   }
 }
 
@@ -334,10 +370,8 @@ class LiveBuddy extends StatefulWidget {
 }
 
 class _LiveBuddyState extends State<LiveBuddy> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+  late final _beat = Beat(this, _tick);
   late Walker _walker = _new();
-  final _pace = Pace();
-  Duration _last = Duration.zero;
 
   Walker _new() => Walker(widget.species, listens: widget.listens)..shown = true;
 
@@ -347,7 +381,7 @@ class _LiveBuddyState extends State<LiveBuddy> with SingleTickerProviderStateMix
     buddyShelf
       ..addListener(_ready)
       ..of(widget.species);
-    _ticker.start();
+    _beat.start();
   }
 
   void _ready() => setState(() {});
@@ -361,19 +395,21 @@ class _LiveBuddyState extends State<LiveBuddy> with SingleTickerProviderStateMix
   @override
   void dispose() {
     buddyShelf.removeListener(_ready);
-    _ticker.dispose();
+    _beat.dispose();
     super.dispose();
   }
 
-  void _tick(Duration t) {
-    final dt = _pace.take((t - _last).inMicroseconds / 1e6, calm: _walker.resting);
-    _last = t;
-    if (dt > 0) _walker.step(dt, Offset.zero);
+  bool _tick(double dt) {
+    _walker.step(dt, Offset.zero);
+    return _walker.resting;
   }
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: _walker.cheer,
+        onTap: () {
+          _walker.cheer();
+          _beat.wake();
+        },
         excludeFromSemantics: true,
         child: buddyShelf.of(widget.species) == null
             ? widget.still ?? const SizedBox.expand()

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../audio/phrases.dart';
 import '../audio/read_along.dart';
@@ -44,9 +43,8 @@ class _Line {
 }
 
 class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+  late final _beat = Beat(this, _tick);
   final _words = ValueNotifier(0), _steps = ValueNotifier(0);
-  final _pace = Pace();
   final _lines = <int, _Line>{};
   double _width = 0, _height = 0, _size = 27;
   A4Colors? _colors;
@@ -59,7 +57,6 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   bool _free = false, _jump = true;
   double _fling = 0;
   Walker? _walker;
-  Duration _last = Duration.zero;
   Timer? _return;
 
   List<Phrase> get _all => widget.lyrics.phrases;
@@ -72,10 +69,13 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     app.settings.addListener(_restyle);
-    _ticker.start();
+    _beat.start();
   }
 
-  void _restyle() => _words.value++;
+  void _restyle() {
+    _words.value++;
+    _beat.wake();
+  }
 
   @override
   void didUpdateWidget(LyricsView old) {
@@ -92,7 +92,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   void dispose() {
     app.settings.removeListener(_restyle);
     _return?.cancel();
-    _ticker.dispose();
+    _beat.dispose();
     _words.dispose();
     _steps.dispose();
     super.dispose();
@@ -154,19 +154,19 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     _words.value++;
   }
 
-  void _tick(Duration t) {
-    final gone = (t - _last).inMicroseconds / 1e6;
-    _last = t;
-    if (_all.isEmpty || _height == 0 || !mounted) return;
+  /// Changes with every step in which a word lights up.
+  int _glow = -1;
+
+  bool _tick(double dt) {
+    if (_all.isEmpty || _height == 0 || !mounted) return true;
     final running = widget.running();
     final ms = widget.ms(), still = MediaQuery.disableAnimationsOf(context);
-    final calm = !running && ms == _ms && !_jump && _off.abs() < .3 && _fling.abs() < 8 && (_walker?.resting ?? true) && _line(_now).light >= 1;
-    final dt = _pace.take(gone, calm: calm);
-    if (dt <= 0) return;
     final jumped = _jump;
     // The line lights up a moment before its first word, as the eye needs time.
     final now = widget.lyrics.phraseAt(ms + 140);
-    var moved = ms != _ms || jumped;
+    final said = widget.lyrics.wordAt(ms + 60), glow = said * 10 + ((ms + 60 - widget.lyrics.words[said].start) / 180 * 9).clamp(0, 9).toInt();
+    var moved = glow != _glow || jumped;
+    _glow = glow;
     _ms = ms;
     if (now != _now || jumped) {
       if (!_free) {
@@ -220,6 +220,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     if (moved) _words.value++;
     _walk(dt, ms, running, jumped);
     _jump = false;
+    return !running && !moved && _fling.abs() < 8 && (_walker?.resting ?? true);
   }
 
   void _walk(double dt, int ms, bool running, bool jumped) {
@@ -255,6 +256,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   }
 
   void _loose() {
+    _beat.wake();
     _free = true;
     _speed = 0;
     _return?.cancel();
@@ -265,6 +267,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   }
 
   void _back() {
+    _beat.wake();
     _fling = 0;
     setState(() => _free = false);
     if ((_now - _anchor).abs() > 9) {
@@ -291,6 +294,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
       top += _pitch(i++);
     }
     widget.onSeek(_all[i].start);
+    _beat.wake();
     _return?.cancel();
     _free = false;
     for (var k = _anchor; k < _now; k++) {

@@ -11,7 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../audio/sentences.dart';
 import '../audio/sound.dart';
-import '../buddy/buddy.dart' show Pace, speciesOf;
+import '../buddy/buddy.dart' show Beat, speciesOf;
 import '../data/fmt.dart';
 import '../data/library.dart';
 import '../data/models.dart';
@@ -75,11 +75,13 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   Timer? _beat, _idle;
 
   // Reading aloud
-  late final Ticker _ticker = createTicker(_walk);
+  late final _legs = Beat(this, (dt) {
+    _walk(dt);
+    final n = app.narrator;
+    return !n.playing && n.sentence == _spoken && _guide.resting && !_pager.moving;
+  });
   final _guide = Guide();
-  final _pace = Pace();
   bool _aloud = false, _away = false, _auto = false, _starting = false;
-  Duration _lastTick = Duration.zero;
   Sentence? _spoken;
   String? _told;
 
@@ -128,7 +130,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _legs.dispose();
     app.narrator.removeListener(_heard);
     _beat?.cancel();
     _idle?.cancel();
@@ -307,11 +309,10 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       _save();
       _sitting.rest();
       n.addListener(_heard);
-      _lastTick = Duration.zero;
-      if (!_ticker.isActive) _ticker.start();
+      _legs.start();
     } else {
       n.removeListener(_heard);
-      _ticker.stop();
+      _legs.stop();
       _guide.hide();
       _marks
         ..sentence = null
@@ -356,11 +357,8 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     }
   }
 
-  void _walk(Duration t) {
+  void _walk(double dt) {
     final n = app.narrator, x = n.sentence;
-    final dt = _pace.take((t - _lastTick).inMicroseconds / 1e6, calm: !n.playing && x == _spoken && _guide.resting && !_pager.moving);
-    _lastTick = t;
-    if (dt <= 0) return;
     if (n.item?.id != item.id || x == null || _layouts[n.section] == null && n.section == _s) return;
     final line = n.sentenceRun!, w = n.word;
     final word = w == null ? null : Run(n.section, x.from + w.from, x.from + w.to);

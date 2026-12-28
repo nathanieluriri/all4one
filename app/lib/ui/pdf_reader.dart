@@ -2,14 +2,13 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../audio/sentences.dart';
 import '../audio/sound.dart';
-import '../buddy/buddy.dart' show Pace;
+import '../buddy/buddy.dart' show Beat;
 import '../data/fmt.dart';
 import '../data/library.dart';
 import '../data/models.dart';
@@ -64,13 +63,15 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   final _reflowed = GlobalKey<ReflowState>();
 
   // Reading out loud
-  late final Ticker _ticker = createTicker(_walk);
+  late final _legs = Beat(this, (dt) {
+    _walk(dt);
+    final n = app.narrator;
+    return !n.playing && n.sentence == _spoken && (_voice.walker?.resting ?? true);
+  });
   late final _voice = PageVoice(app.narrator);
-  final _pace = Pace();
   bool _aloud = false, _away = false, _starting = false;
   Sentence? _spoken;
   String? _told;
-  Duration _last = Duration.zero;
   double _zoom = 0;
   int _following = 0;
 
@@ -100,7 +101,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _legs.dispose();
     app.narrator.removeListener(_heard);
     _voice.dispose();
     _beat?.cancel();
@@ -231,13 +232,12 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     if (on) {
       _sitting.rest();
       n.addListener(_heard);
-      _last = Duration.zero;
       _zoom = 0;
       _following = 0;
-      if (!_ticker.isActive) _ticker.start();
+      _legs.start();
     } else {
       n.removeListener(_heard);
-      _ticker.stop();
+      _legs.stop();
       _voice.clear();
       _spoken = null;
     }
@@ -267,11 +267,9 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     return Rect.fromPoints(_c.documentToLocal(r.topLeft), _c.documentToLocal(r.bottomRight));
   }
 
-  void _walk(Duration t) {
+  void _walk(double dt) {
     final n = app.narrator, x = n.sentence;
-    final dt = _pace.take((t - _last).inMicroseconds / 1e6, calm: !n.playing && x == _spoken && (_voice.walker?.resting ?? true));
-    _last = t;
-    if (dt <= 0 || n.item?.id != item.id || x == null) return;
+    if (n.item?.id != item.id || x == null) return;
     if (x != _spoken && _away) _away = false;
     _spoken = x;
     _voice.look();
