@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui';
 
 import '../data/fmt.dart';
 import '../data/models.dart';
@@ -476,19 +475,7 @@ class _Backdrop extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Opacity(
-                opacity: .2,
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 20, sigmaY: 20, tileMode: TileMode.clamp),
-                  child: LayoutBuilder(
-                    builder: (context, box) => OverflowBox(
-                      maxHeight: double.infinity,
-                      alignment: const Alignment(0, .4),
-                      child: Cover(item, width: box.maxWidth, radius: 0),
-                    ),
-                  ),
-                ),
-              ),
+              SoftCover(item),
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:window_manager/legacy.dart';
+import 'package:window_manager/window_manager.dart';
 
 final canFullScreen = Platform.isLinux || Platform.isWindows;
 

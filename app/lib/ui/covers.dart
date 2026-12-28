@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
+
 
 import 'package:flutter/widgets.dart';
 
@@ -370,6 +372,70 @@ class Cover extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A blurred cover to put behind a page. It is blurred once, at the size of a
+/// stamp, so scrolling over it costs nothing.
+class SoftCover extends StatefulWidget {
+  const SoftCover(this.item, {super.key});
+  final Item item;
+
+  @override
+  State<SoftCover> createState() => _SoftCoverState();
+}
+
+class _SoftCoverState extends State<SoftCover> {
+  ui.Image? _image;
+  String? _of;
+
+  @override
+  void initState() {
+    super.initState();
+    _make();
+  }
+
+  @override
+  void didUpdateWidget(SoftCover old) {
+    super.didUpdateWidget(old);
+    _make();
+  }
+
+  Future<void> _make() async {
+    const w = 48, h = 72;
+    final item = widget.item, file = app.lib.coverPath(item), of = '${item.id}|$file|${item.title}';
+    if (_of == of) return;
+    _of = of;
+    final recorder = ui.PictureRecorder(), soft = Canvas(recorder);
+    soft.saveLayer(null, Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: 2.4, sigmaY: 2.4, tileMode: TileMode.clamp));
+    try {
+      if (file == null) throw const FileSystemException();
+      final codec = await ui.instantiateImageCodec(await File(file).readAsBytes(), targetWidth: w);
+      final cover = (await codec.getNextFrame()).image;
+      paintImage(canvas: soft, rect: const Rect.fromLTWH(0, 0, 48, 72), image: cover, fit: BoxFit.cover);
+    } on Object {
+      _PosterPainter(_posters[posterFor(item)]!, '', '', false).paint(soft, const Size(48, 72));
+    }
+    soft.restore();
+    final image = await recorder.endRecording().toImage(w, h);
+    if (!mounted || _of != of) return image.dispose();
+    setState(() {
+      _image?.dispose();
+      _image = image;
+    });
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _image == null
+      ? const SizedBox.expand()
+      : SizedBox.expand(
+          child: RawImage(image: _image, fit: BoxFit.cover, alignment: const Alignment(0, .4), filterQuality: FilterQuality.medium, opacity: const AlwaysStoppedAnimation(.2)),
+        );
 }
 
 class FormatBadge extends StatelessWidget {
