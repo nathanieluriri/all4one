@@ -2,7 +2,7 @@ name: app
 
 on:
   push:
-    paths: ['app/**', '.github/workflows/app.yml']
+    paths: ['app/**', '!app/tool/buddies/**', '.github/workflows/app.yml']
   workflow_dispatch:
 
 concurrency:
