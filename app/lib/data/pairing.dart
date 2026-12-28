@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import '../reader/document.dart' show romanNumber;
+import 'roman.dart';
 import 'library.dart';
 import 'models.dart';
 

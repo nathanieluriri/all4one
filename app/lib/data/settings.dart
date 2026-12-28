@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import 'db.dart';
@@ -11,6 +13,8 @@ class Settings extends ChangeNotifier {
   Settings(this._store) : _v = _store.settings();
   final Store _store;
   final Map<String, Object?> _v;
+
+  static final _desk = Platform.isLinux || Platform.isWindows;
 
   T _get<T>(String key, T or) {
     final v = _v[key];
@@ -60,8 +64,8 @@ class Settings extends ChangeNotifier {
   String get tapZones => _get('tapZones', 'sides');
 
   String get comicMode => _get('comicMode', 'ltr');
-  String get comicLayout => _get('comicLayout', 'single');
-  String get comicScale => _get('comicScale', 'width');
+  String get comicLayout => _get('comicLayout', _desk ? 'auto' : 'single');
+  String get comicScale => _get('comicScale', _desk ? 'page' : 'width');
   bool get comicCrop => _get('comicCrop', false);
   bool get comicAwake => _get('comicAwake', true);
 

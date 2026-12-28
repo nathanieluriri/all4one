@@ -90,7 +90,7 @@ class Narrator extends Sound {
     return hit;
   }
 
-  Run? get sentenceRun => sentence == null ? null : Run(section, sentence!.from, sentence!.to);
+  Run? get sentenceRun => sentence == null ? null : Run(section, sentence!.start, sentence!.end);
   Run? get wordRun {
     final w = word, s = sentence;
     return w == null || s == null ? null : Run(section, s.from + w.from, s.from + w.to);
@@ -255,7 +255,7 @@ class Narrator extends Sound {
     }
     if (round != _round) return;
     _length = clip.ms;
-    words = timeWords(x.text, clip.ms, clip.quiet);
+    words = timeWords(x.text, clip.ms, clip.quiet, clip.weights);
     final m = await _engine();
     waiting = false;
     _sitting?.go();
@@ -342,7 +342,10 @@ class Narrator extends Sound {
 
   Future<void> _step(int by) async {
     final round = ++_round;
-    final to = _at + by;
+    int head(int i) => _list.indexWhere((x) => x.start == _list[i].start);
+    var to = head(_at);
+    if (by < 0) to = to == 0 ? -1 : head(to - 1);
+    if (by > 0) to = _list.lastIndexWhere((x) => x.start == _list[_at].start) + 1;
     if (to < 0) return _section(-1, round);
     if (to >= _list.length) return _section(1, round);
     _at = to;
@@ -350,7 +353,7 @@ class Narrator extends Sound {
   }
 
   @override
-  Future<void> back() => _step(sentenceMs > 2500 ? 0 : -1);
+  Future<void> back() => _step(sentenceMs > 2500 || (sentence != null && sentence!.from > sentence!.start) ? 0 : -1);
   @override
   Future<void> forward() => _step(1);
 

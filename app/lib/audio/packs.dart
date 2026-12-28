@@ -17,7 +17,7 @@ class Pack {
 
   /// Kokoro 82M, reduced to 8-bit numbers, with every English voice.
   static final voices = Pack('kokoro', '$_from/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2', 132371493,
-      (n) => n.contains('espeak-ng-data/') || const {'model.int8.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE'}.contains(n));
+      (n) => const {'model.int8.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE'}.contains(n));
 
   /// A small English speech recogniser that also says when each word was said.
   static final ears = Pack('zipformer-en', '$_from/asr-models/sherpa-onnx-zipformer-small-en-2023-06-26.tar.bz2', 112232184,

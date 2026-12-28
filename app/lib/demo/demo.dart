@@ -257,10 +257,10 @@ Future<void> goDemo() async {
         ),
         tall: true,
       );
-    case 'open':
+    case 'open' || 'narrate':
       final i = lib.everything.reduce((a, b) => a.addedAt.isAfter(b.addedAt) || a.id.length > 11 && b.id.length < 11 ? a : b);
       final at = rest.elementAtOrNull(0)?.split(',').map(int.parse).toList();
-      await openBook(context, i, place: at == null ? null : {'s': at[0], 'o': at[1], 'page': at[0], 'ms': at[0]});
+      await openBook(context, i, place: at == null ? null : {'s': at[0], 'o': at[1], 'page': at[0], 'ms': at[0]}, narrate: name == 'narrate');
     case 'along':
       final a = lib.everything.where((i) => i.isAudio).reduce((a, b) => a.addedAt.isAfter(b.addedAt) ? a : b);
       app.use(app.player);

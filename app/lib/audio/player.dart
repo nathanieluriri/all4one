@@ -164,6 +164,11 @@ class Player extends Sound {
   }
 
   Future<void> _load({required bool play}) async {
+    if (_tracks.isEmpty) {
+      problem = 'The audio file is missing';
+      notifyListeners();
+      return;
+    }
     final p = await _engine();
     _track = _trackAt(ms);
     final t = _tracks[_track];
@@ -261,7 +266,7 @@ class Player extends Sound {
   Future<void> pause() async => _mk?.pause();
 
   Future<void> seek(int to) async {
-    if (item == null) return;
+    if (item == null || _tracks.isEmpty) return;
     ms = to.clamp(0, max(0, total - 1));
     final t = _trackAt(ms);
     notifyListeners();

@@ -10,6 +10,7 @@ import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'buddies.dart';
+import 'guide.dart';
 import 'widgets.dart';
 
 class _Row {
@@ -160,7 +161,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     if (want) {
       final s = speciesOf(set.buddy);
       if (_walker?.species != s) _walker = Walker(s);
-      final walk = _walker!..scale = _size / 24 * buddyScale(set.buddySize);
+      final walk = _walker!..scale = _size / 24 * Guide.sizeOf(set.buddySize);
       final box = _box(w), done = ((ms - w.start) / max(1, w.end - w.start)).clamp(0.0, 1.0);
       final still = set.buddyReduceMotion && MediaQuery.disableAnimationsOf(context);
       final x = still ? 40 * walk.scale : box.left + box.width * done;
@@ -275,7 +276,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   }
 }
 
-double buddyScale(String size) => switch (size) { 'medium' => 1.18, 'large' => 1.36, _ => 1.0 };
+
 
 class _LyricsPainter extends CustomPainter {
   _LyricsPainter(this.s, this.left, this.colors) : super(repaint: s._paint);

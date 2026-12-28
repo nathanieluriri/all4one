@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import 'say.dart';
+
 class Voice {
   const Voice(this.id, this.name, this.accent, {this.sid = -1});
   final String id, name, accent;
@@ -34,10 +36,13 @@ const naturalVoices = [
 
 /// A spoken sentence as a sound file, with where its quiet parts are.
 class Clip {
-  const Clip(this.path, this.ms, this.quiet);
+  const Clip(this.path, this.ms, this.quiet, [this.weights]);
   final String path;
   final int ms;
   final List<(int, int)> quiet;
+
+  /// How long each word is compared with the others, when the voice knows.
+  final List<double>? weights;
 }
 
 /// Voices that come with the device: Android's and Windows' own, and espeak-ng
@@ -126,16 +131,18 @@ class NaturalSpeaker {
   static void _run((SendPort, String, int) start) {
     final (to, dir, threads) = start;
     final sherpa.OfflineTts tts;
+    final lists = <bool, Lexicon>{};
+    final Lexicon Function(bool british) lexicon;
     try {
       sherpa.initBindings();
       String at(String n) => p.join(dir, n);
+      lexicon = (gb) => lists[gb] ??= Lexicon.read(at(gb ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt'), british: gb);
       tts = sherpa.OfflineTts(sherpa.OfflineTtsConfig(
         model: sherpa.OfflineTtsModelConfig(
           kokoro: sherpa.OfflineTtsKokoroModelConfig(
             model: at('model.int8.onnx'),
             voices: at('voices.bin'),
             tokens: at('tokens.txt'),
-            dataDir: at('espeak-ng-data'),
             lexicon: at('lexicon-us-en.txt'),
           ),
           numThreads: threads,
@@ -152,15 +159,33 @@ class NaturalSpeaker {
     from.listen((m) {
       final a = m as _Ask;
       try {
-        final audio = tts.generate(text: a.text, sid: a.sid);
+        final said = lexicon(a.sid >= 20).say(a.text);
+        if (said.sounds.isEmpty) throw StateError('nothing to say');
+        final audio = tts.generateWithConfig(text: '', config: sherpa.OfflineTtsGenerationConfig(sid: a.sid, phonemeCodepoints: [said.sounds.runes.toList()]));
         if (audio.samples.isEmpty) throw StateError('no sound');
-        writeWav(a.out, audio.samples, audio.sampleRate);
+        File('${a.out}.words').writeAsStringSync(said.weights.join(' '));
+        writeWav(a.out, _trim(audio.samples, audio.sampleRate, a.text), audio.sampleRate);
         to.send((a.id, null));
       } on Object catch (e) {
         to.send((a.id, '$e'));
       }
     });
   }
+}
+
+/// Takes off the silence around a sentence and puts back a natural pause.
+Float32List _trim(Float32List s, int rate, String text) {
+  var a = 0, z = s.length;
+  while (a < z && s[a].abs() < .008) {
+    a++;
+  }
+  while (z > a && s[z - 1].abs() < .008) {
+    z--;
+  }
+  final part = RegExp(r'[,;:—][”"’]?$').hasMatch(text.trim());
+  final lead = rate ~/ 25, tail = (rate * (part ? .16 : .34)).round();
+  final from = max(0, a - lead), to = min(s.length, z + rate ~/ 50);
+  return Float32List(to - from + tail)..setRange(0, to - from, s, from);
 }
 
 void writeWav(String path, Float32List samples, int rate) {
@@ -197,7 +222,8 @@ void writeWav(String path, Float32List samples, int rate) {
 
 /// Reads a sound file's length and its quiet stretches.
 Future<Clip> readClip(String path) => Isolate.run(() {
-      final bytes = File(path).readAsBytesSync(), v = ByteData.sublistView(bytes);
+      final bytes = File(path).readAsBytesSync(), v = ByteData.sublistView(bytes), known = File('$path.words');
+      final weights = known.existsSync() ? [for (final w in known.readAsStringSync().split(' ')) ?double.tryParse(w)] : null;
       var at = 12, rate = 24000, channels = 1, bits = 16, data = 44, size = max(0, bytes.length - 44);
       while (at + 8 <= bytes.length) {
         final id = String.fromCharCodes(bytes, at, at + 4), len = v.getUint32(at + 4, Endian.little);
@@ -212,7 +238,7 @@ Future<Clip> readClip(String path) => Isolate.run(() {
         }
         at += 8 + len + (len & 1);
       }
-      if (bits != 16) return Clip(path, size * 1000 ~/ max(1, rate * channels * bits ~/ 8), const []);
+      if (bits != 16) return Clip(path, size * 1000 ~/ max(1, rate * channels * bits ~/ 8), const [], weights);
       final step = rate ~/ 100 * channels, n = size ~/ 2 ~/ max(1, step);
       final loud = List.filled(n, 0.0);
       var top = 0.0;
@@ -236,5 +262,5 @@ Future<Clip> readClip(String path) => Isolate.run(() {
           from = -1;
         }
       }
-      return Clip(path, n * 10, quiet);
+      return Clip(path, n * 10, quiet, weights);
     });

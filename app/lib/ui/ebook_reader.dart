@@ -4,11 +4,14 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../audio/sentences.dart';
 import '../audio/sound.dart';
+import '../buddy/buddy.dart' show speciesOf;
 import '../data/fmt.dart';
 import '../data/library.dart';
 import '../data/models.dart';
@@ -24,12 +27,16 @@ import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'buddies.dart';
 import 'contents_panel.dart';
+import 'guide.dart';
 import 'marks_sheet.dart';
+import 'narration_bar.dart';
 import 'open.dart';
 import 'reader_chrome.dart';
 import 'reader_look.dart';
 import 'reader_menu.dart';
+import 'voice_sheet.dart';
 import 'widgets.dart';
 
 class EbookReader extends StatefulWidget {
@@ -41,7 +48,7 @@ class EbookReader extends StatefulWidget {
   State<EbookReader> createState() => _EbookReaderState();
 }
 
-class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
+class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   Item get item => widget.item;
   Library get lib => app.lib;
   Document? _doc;
@@ -65,6 +72,14 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
   final _back = <(int, int)>[];
   late final _sitting = Sitting(lib, item, Act.read, () => item.progress);
   Timer? _beat, _idle;
+
+  // Reading aloud
+  late final Ticker _ticker = createTicker(_walk);
+  final _guide = Guide();
+  bool _aloud = false, _away = false, _auto = false, _starting = false;
+  Duration _lastTick = Duration.zero;
+  Sentence? _spoken;
+  String? _told;
 
   @override
   void initState() {
@@ -101,10 +116,18 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
       setState(() => _problem = 'This book couldn\'t be opened. The file may be damaged.');
     }
     _marked();
+    if (_doc == null || !mounted) return;
+    if (widget.place?['here'] == true && app.narrator.item?.id == item.id) {
+      _setAloud(true);
+    } else if (widget.narrate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _narrate());
+    }
   }
 
   @override
   void dispose() {
+    _ticker.dispose();
+    app.narrator.removeListener(_heard);
     _beat?.cancel();
     _idle?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -131,6 +154,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
 
   /// Time only counts while somebody turns pages: it stops after 5 minutes.
   void _touch() {
+    if (_aloud) return;
     _sitting.go();
     _idle?.cancel();
     _idle = Timer(const Duration(minutes: 5), _sitting.rest);
@@ -153,7 +177,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
 
   void _save({bool quiet = false}) {
     final d = _doc;
-    if (d == null) return;
+    if (d == null || _aloud) return;
     final done = _atEnd(d);
     lib.moveTo(item, place: {'s': _s, 'o': _o}, progress: done ? 1 : min(.99, d.progress(_s, _o)), unit: d.chapterAt(_s, _o), quiet: quiet);
     final audio = lib[item.pair];
@@ -248,12 +272,14 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
       final l = await _lay(s);
       if (!mounted) return;
       _goTo(s, p == -2 ? l.pages[(l.pages.length - 1) ~/ _spread * _spread].start : 0, remember: false);
-      return;
+    } else {
+      _goTo(s, _layouts[s]!.pages[p].start, remember: false);
     }
-    _goTo(s, _layouts[s]!.pages[p].start, remember: false);
+    _auto = false;
   }
 
   void _goTo(int s, int o, {bool remember = true}) {
+    if (!_auto) _away = _aloud;
     if (remember && (s, o) != (_s, _o)) {
       _back.add((_s, _o));
       if (_back.length > 20) _back.removeAt(0);
@@ -266,6 +292,115 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
     if (!_paged) _scroll.currentState?.jump(s, o);
     _touch();
     _save(quiet: true);
+  }
+
+  // Reading aloud
+
+  void _setAloud(bool on) {
+    if (_aloud == on) return;
+    final n = app.narrator;
+    if (on) {
+      _save();
+      _sitting.rest();
+      n.addListener(_heard);
+      _lastTick = Duration.zero;
+      if (!_ticker.isActive) _ticker.start();
+    } else {
+      n.removeListener(_heard);
+      _ticker.stop();
+      _guide.hide();
+      _marks
+        ..sentence = null
+        ..word = null
+        ..changed();
+    }
+    setState(() {
+      _aloud = on;
+      _away = false;
+      _chrome = false;
+      _unselect();
+    });
+    if (!on) {
+      _touch();
+      _save();
+    }
+  }
+
+  Future<void> _narrate() async {
+    if (_aloud) return _hush();
+    if (!await readyVoice(context) || !mounted) return;
+    app.use(app.narrator);
+    _starting = true;
+    _setAloud(true);
+    await app.narrator.start(item, s: _s, o: _o);
+    _starting = false;
+    _heard();
+  }
+
+  Future<void> _hush() async {
+    _setAloud(false);
+    await app.narrator.close();
+  }
+
+  void _heard() {
+    final n = app.narrator;
+    if (_starting) return;
+    if (n.item?.id != item.id) return _setAloud(false);
+    if (n.problem != null && n.problem != _told) {
+      _told = n.problem;
+      showNote(n.problem!);
+    }
+  }
+
+  void _walk(Duration t) {
+    final dt = min(.05, (t - _lastTick).inMicroseconds / 1e6);
+    _lastTick = t;
+    final n = app.narrator, x = n.sentence;
+    if (n.item?.id != item.id || x == null || _layouts[n.section] == null && n.section == _s) return;
+    final line = n.sentenceRun!, w = n.word;
+    final word = w == null ? null : Run(n.section, x.from + w.from, x.from + w.to);
+    if (_marks.sentence != line || _marks.word != word) {
+      _marks
+        ..sentence = line
+        ..word = word
+        ..changed();
+    }
+    final spot = word?.from ?? x.from;
+    final piece = _pieces.of(n.section).where((p) => p.baselineAt(spot) != null).firstOrNull;
+    final shown = piece != null && _onPage(n.section, spot);
+    if (_away) {
+      if (shown && x != _spoken) setState(() => _away = false);
+    } else if (!shown && !_pager.moving) {
+      _show(n.section, spot);
+    }
+    _spoken = x;
+    final set = app.settings;
+    if (!shown || !set.buddyOn || !buddyOpen(set.buddy)) return _guide.hide();
+    final at = word ?? Run(n.section, x.from, x.from + 1);
+    final done = w == null ? 0.0 : ((n.sentenceMs - w.start) / max(1, w.end - w.start)).clamp(0.0, 1.0);
+    _guide.follow(dt, piece, at, done, species: speciesOf(set.buddy), scale: Guide.sizeOf(set.buddySize), still: set.buddyReduceMotion && MediaQuery.disableAnimationsOf(context));
+  }
+
+  bool _onPage(int s, int o) {
+    if (!_paged) return _scroll.currentState?.shows(s, o) ?? false;
+    final l = _layouts[s];
+    if (s != _s || l == null) return false;
+    final first = l.pageOf(_o) ~/ _spread * _spread, p = l.pageOf(o);
+    return p >= first && p < first + _spread;
+  }
+
+  void _show(int s, int o) {
+    _auto = true;
+    final l = _layouts[s], next = _paged && l != null ? _spot(1) : null;
+    if (next != null && next.$2 >= 0 && next.$1 == s && l!.pageOf(o) ~/ _spread * _spread == next.$2) {
+      _pager.turn(1);
+    } else if (_paged) {
+      _goTo(s, l == null ? o : l.pages[l.pageOf(o) ~/ _spread * _spread].start, remember: false);
+      _auto = false;
+    } else {
+      _scroll.currentState?.reveal(s, o);
+      _auto = false;
+    }
   }
 
   void _flash(Run r) {
@@ -296,15 +431,17 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
       lib.dropSaved(old);
     } else {
       final d = _doc!, doc = await d.doc(_s);
-      lib.putSaved(Saved(
-        id: newId(),
-        item: item.id,
-        kind: MarkKind.bookmark,
-        place: {'s': _s, 'o': _o, 'cfi': ?doc.cfi(_s, _o)},
-        at: d.progress(_s, _o),
-        text: doc.textBetween(_o, min(doc.length, _o + 120)).replaceAll('\n', ' ').trim(),
-        createdAt: clock(),
-      ));
+      lib.putSaved(
+        Saved(
+          id: newId(),
+          item: item.id,
+          kind: MarkKind.bookmark,
+          place: {'s': _s, 'o': _o, 'cfi': ?doc.cfi(_s, _o)},
+          at: d.progress(_s, _o),
+          text: doc.textBetween(_o, min(doc.length, _o + 120)).replaceAll('\n', ' ').trim(),
+          createdAt: clock(),
+        ),
+      );
     }
     setState(() {});
   }
@@ -411,8 +548,16 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
         return;
       }
       final o = piece.offsetAt(local);
+      if (_aloud && piece.onText(local)) {
+        _away = false;
+        unawaited(app.narrator.jump(piece.widget.section, o));
+        return;
+      }
       final mark = piece.onText(local)
-          ? lib.savedIn(item).where((s) => s.kind != MarkKind.bookmark && s.place['s'] == piece.widget.section && (s.place['o'] as int) <= o && (s.place['e'] as int? ?? 0) > o).firstOrNull
+          ? lib
+                .savedIn(item)
+                .where((s) => s.kind != MarkKind.bookmark && s.place['s'] == piece.widget.section && (s.place['o'] as int) <= o && (s.place['e'] as int? ?? 0) > o)
+                .firstOrNull
           : null;
       if (mark != null) {
         setState(() {
@@ -457,14 +602,22 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
     if (!mounted) return;
     if (note && RegExp(r'^\W*(\d+|[*†‡]|[ivx]+)\W').hasMatch('${b.text} ')) {
       final go = await openSheet<bool>(
-          context,
-          (context) => ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
-                Text('Note', style: T.titleL.copyWith(color: context.c.text)),
-                const SizedBox(height: 12),
-                Text(b.text, style: T.bodyL.copyWith(color: context.c.text2)),
-                const SizedBox(height: 12),
-                Align(alignment: Alignment.centerLeft, child: A4Button('Go there', () => Navigator.pop(context, true), look: Look.text)),
-              ]));
+        context,
+        (context) => ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          children: [
+            Text('Note', style: T.titleL.copyWith(color: context.c.text)),
+            const SizedBox(height: 12),
+            Text(b.text, style: T.bodyL.copyWith(color: context.c.text2)),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: A4Button('Go there', () => Navigator.pop(context, true), look: Look.text),
+            ),
+          ],
+        ),
+      );
       if (go != true) return;
     }
     _goTo(s, o);
@@ -486,6 +639,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
   Future<void> _contents({bool search = false}) async {
     final go = await openContents(context, _doc!, item, s: _s, o: _o, search: search);
     if (go == null) return;
+    if (_aloud) return app.narrator.jump(go.section, go.from);
     _goTo(go.section, go.from);
     if (go.to > go.from) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _flash(go));
@@ -499,7 +653,9 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
       _save();
       Navigator.pop(context);
       openPlayer(app.rootContext, audio, at: at);
+      return;
     }
+    _narrate();
   }
 
   @override
@@ -507,25 +663,22 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
     final set = app.settings, c = context.c;
     final ink = PageInk.of(context, set.readerTheme);
     if (_problem != null) {
-      return A4Page(bar: TopBar(item.title), children: [
-        const SizedBox(height: 120),
-        Empty(A4Icons.fileText, 'Couldn\'t open this book', _problem!),
-      ]);
+      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.fileText, 'Couldn\'t open this book', _problem!)]);
     }
     final d = _doc;
     if (d == null) return ColoredBox(color: ink.paper, child: const SizedBox.expand());
     final size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context);
     final spread = set.readerTwoPage && size.width >= Gap.expanded && size.width > size.height ? 2 : 1;
-    final margin = max(set.readerMargin, size.width >= Gap.wide ? 40.0 : 0.0);
+    final margin = max(_aloud ? max(26.0, set.readerMargin) : set.readerMargin, size.width >= Gap.wide ? 40.0 : 0.0);
     final gutter = margin * 2;
     final column = min(720.0, (size.width - margin * 2 - (spread - 1) * gutter) / spread);
     final paged = set.readerStyle == PageStyle.paged;
-    final top = max(pad.top, 24.0) + 20, bottom = pad.bottom + 44;
+    final top = _aloud ? pad.top + 76 : max(pad.top, 24.0) + 20, bottom = pad.bottom + (_aloud ? NarrationBar.height + 16 : 44);
     final look = PageLook(
       family: set.readerFont == 'book' ? 'Literata' : set.readerFont,
       own: set.readerFont == 'book',
       size: MediaQuery.textScalerOf(context).scale(set.readerSize),
-      line: set.readerLine,
+      line: _aloud ? max(2.0, set.readerLine) : set.readerLine,
       gap: set.readerGap,
       justify: set.readerJustify,
       text: ink.text,
@@ -537,6 +690,12 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
       ..textSize = look.size
       ..paper = ink.paper
       ..selectionColor = c.accent.withValues(alpha: .32);
+    final tint = ink.dark ? A4Colors.night : A4Colors.day;
+    _guide.colors = tint;
+    _marks
+      ..band = tint.listenBand
+      ..wordBox = tint.listenBox
+      ..wordText = tint.onListenBox;
     if (_layouts[_s] == null) WidgetsBinding.instance.addPostFrameCallback((_) => _warm());
     WidgetsBinding.instance.addPostFrameCallback((_) => _warm());
 
@@ -550,7 +709,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
     Widget piece(int s, int p) {
       final l = _layouts[s];
       if (l == null || p < 0 || p >= l.pages.length) return const SizedBox();
-      return Piece(key: ValueKey((s, p, _round)), section: s, layout: l, slices: l.pages[p].slices, marks: _marks, pieces: _pieces, look: look);
+      return Piece(key: ValueKey((s, p, _round)), section: s, layout: l, slices: l.pages[p].slices, marks: _marks, pieces: _pieces, look: look, under: _aloud ? _guide : null);
     }
 
     Widget? sheet(int distance) {
@@ -563,20 +722,28 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
           padding: EdgeInsets.only(top: top, bottom: bottom),
           child: p < 0
               ? const SizedBox.expand()
-              : Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  for (var n = 0; n < spread; n++) ...[
-                    if (n > 0) SizedBox(width: gutter),
-                    SizedBox(width: column, height: _page.height, child: piece(s, p + n)),
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var n = 0; n < spread; n++) ...[if (n > 0) SizedBox(width: gutter), SizedBox(width: column, height: _page.height, child: piece(s, p + n))],
                   ],
-                ]),
+                ),
         ),
       );
     }
 
     final body = paged
-        ? Pager(controller: _pager, page: sheet, onTurn: _turned, still: MediaQuery.disableAnimationsOf(context), swipe: _sel == null, onEdge: (dir) {
-            if (dir > 0) _finished();
-          })
+        ? Pager(
+            controller: _pager,
+            page: sheet,
+            onTurn: _turned,
+            still: MediaQuery.disableAnimationsOf(context),
+            swipe: _sel == null,
+            onEdge: (dir) {
+              if (dir > 0) _finished();
+            },
+          )
         : _ScrollPages(
             key: _scroll,
             doc: d,
@@ -587,7 +754,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
             bottom: bottom,
             lay: _lay,
             ready: (s) => _layouts[s],
-            piece: (s, l, slices, h) => Piece(section: s, layout: l, slices: slices, marks: _marks, pieces: _pieces, look: look, height: h),
+            piece: (s, l, slices, h) => Piece(section: s, layout: l, slices: slices, marks: _marks, pieces: _pieces, look: look, height: h, under: _aloud ? _guide : null),
             onMove: (s, o) {
               _s = s;
               _o = o;
@@ -601,121 +768,213 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver {
       value: ink.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: ColoredBox(
         color: ink.paper,
-        child: Stack(children: [
-          Positioned.fill(
-            child: _Touch(
-              onTap: _tap,
-              onHold: (at, {required bool start}) {
-                final hit = _pieces.at(at);
-                if (hit == null) return;
-                final (piece, local) = hit;
-                if (start) {
-                  if (!piece.onText(local)) return;
-                  HapticFeedback.selectionClick();
-                  setState(() => _select(piece.wordAt(local)));
-                  _anchorRun = _sel;
-                } else if (_anchorRun case final a? when a.section == piece.widget.section) {
-                  final w = piece.wordAt(local);
-                  setState(() => _select(Run(a.section, min(a.from, w.from), max(a.to, w.to))));
-                }
-              },
-              onDrag: (at, {required bool start}) {
-                final hit = _pieces.at(at);
-                if (hit == null) return;
-                final (piece, local) = hit;
-                final o = piece.offsetAt(local);
-                if (start) {
-                  _dragFrom = Run(piece.widget.section, o, o);
-                } else if (_dragFrom case final a? when a.section == piece.widget.section) {
-                  setState(() => _select(a.from == o ? null : Run(a.section, min(a.from, o), max(a.from, o))));
-                }
-              },
-              onDouble: (at) {
-                final hit = _pieces.at(at);
-                if (hit == null || !hit.$1.onText(hit.$2)) return;
-                setState(() {
-                  _chrome = false;
-                  _select(hit.$1.wordAt(hit.$2));
-                });
-              },
-              onWheel: paged ? (dy) => _turn(dy > 0 ? 1 : -1) : null,
-              child: body,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: _Touch(
+                onTap: _tap,
+                onHold: (at, {required bool start}) {
+                  final hit = _pieces.at(at);
+                  if (hit == null) return;
+                  final (piece, local) = hit;
+                  if (start) {
+                    if (!piece.onText(local)) return;
+                    HapticFeedback.selectionClick();
+                    setState(() => _select(piece.wordAt(local)));
+                    _anchorRun = _sel;
+                  } else if (_anchorRun case final a? when a.section == piece.widget.section) {
+                    final w = piece.wordAt(local);
+                    setState(() => _select(Run(a.section, min(a.from, w.from), max(a.to, w.to))));
+                  }
+                },
+                onDrag: (at, {required bool start}) {
+                  final hit = _pieces.at(at);
+                  if (hit == null) return;
+                  final (piece, local) = hit;
+                  final o = piece.offsetAt(local);
+                  if (start) {
+                    _dragFrom = Run(piece.widget.section, o, o);
+                  } else if (_dragFrom case final a? when a.section == piece.widget.section) {
+                    setState(() => _select(a.from == o ? null : Run(a.section, min(a.from, o), max(a.from, o))));
+                  }
+                },
+                onDouble: (at) {
+                  final hit = _pieces.at(at);
+                  if (hit == null || !hit.$1.onText(hit.$2)) return;
+                  setState(() {
+                    _chrome = false;
+                    _select(hit.$1.wordAt(hit.$2));
+                  });
+                },
+                onWheel: paged ? (dy) => _turn(dy > 0 ? 1 : -1) : null,
+                child: body,
+              ),
             ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: bottom,
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 150),
-                opacity: _chrome ? 0 : 1,
-                child: ColoredBox(
-                  color: paged ? const Color(0x00000000) : ink.paper.withValues(alpha: .9),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(max(margin, 16), 12, max(margin, 16), 0),
-                    child: Center(
-                      heightFactor: 1,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: column * spread + gutter * (spread - 1)),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: ink.quiet))),
-                          const SizedBox(width: 12),
-                          Text(paged && pages > 1 ? '${pages - page - 1 <= 0 ? 'Last page' : '${many(pages - page - 1, 'page')} left'} · ${percent(progress)}' : percent(progress),
-                              style: T.bodyS.copyWith(color: ink.quiet)),
-                        ]),
+            if (!_aloud)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: bottom,
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 150),
+                    opacity: _chrome ? 0 : 1,
+                    child: ColoredBox(
+                      color: paged ? const Color(0x00000000) : ink.paper.withValues(alpha: .9),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(max(margin, 16), 12, max(margin, 16), 0),
+                        child: Center(
+                          heightFactor: 1,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: column * spread + gutter * (spread - 1)),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: T.bodyS.copyWith(color: ink.quiet),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  paged && pages > 1
+                                      ? '${pages - page - 1 <= 0 ? 'Last page' : '${many(pages - page - 1, 'page')} left'} · ${percent(progress)}'
+                                      : percent(progress),
+                                  style: T.bodyS.copyWith(color: ink.quiet),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-          if (_bookmark != null)
-            Positioned(right: 20, top: pad.top, child: IgnorePointer(child: A4Icon(A4Icons.bookmark, color: c.accent, size: 20, filled: true))),
-          ReaderChrome(
-            show: _chrome,
-            title: item.title,
-            sub: name,
-            marked: _bookmark != null,
-            onMark: _toggleBookmark,
-            value: slide,
-            count: 1001,
-            left: percent(slide / 1000),
-            right: '100%',
-            onSlide: (v) => setState(() => _slide = v),
-            onSlideEnd: (v) {
-              final (s, o) = d.at(v / 1000);
-              _slide = null;
-              _goTo(s, o);
-            },
-            onPrevious: () {
-              if (d.chapters.isEmpty) return;
-              final on = d.chapters[chapter];
-              final to = on.a == _s && on.b >= _o - 1 ? max(0, chapter - 1) : chapter;
-              _goTo(d.chapters[to].a, d.chapters[to].b);
-            },
-            onNext: chapter + 1 < d.chapters.length ? () => _goTo(d.chapters[chapter + 1].a, d.chapters[chapter + 1].b) : null,
-            tools: [
-              Tool(A4Icons.list, 'Contents', _contents),
-              Tool(A4Icons.type, 'Text and page', () => openSheet<void>(context, (_) => const _LookSheet(), tall: true)),
-              if (audio != null) Tool(A4Icons.headphones, 'Listen from here', _listen, color: c.listenText),
-              Tool(A4Icons.highlighter, 'Highlights and bookmarks', () async {
-                await openSheet<void>(context, (_) => MarksSheet(item, onGo: (s) {
-                  final p = s.place;
-                  if (p['s'] == null) return;
-                  _goTo(p['s'] as int, p['o'] as int);
-                  if (p['e'] != null) _flash(Run(p['s'] as int, p['o'] as int, p['e'] as int));
-                }), tall: true);
-              }),
-              if (canFullScreen) const Tool(A4Icons.maximize, 'Full screen', toggleFullScreen),
-            ],
-          ),
-          if (_sel != null) _selection(context),
-        ]),
+            if (_aloud) ..._aloudBars(context, ink, name),
+            if (_bookmark != null && !_aloud)
+              Positioned(
+                right: 20,
+                top: pad.top,
+                child: IgnorePointer(child: A4Icon(A4Icons.bookmark, color: c.accent, size: 20, filled: true)),
+              ),
+            if (!_aloud)
+              ReaderChrome(
+                show: _chrome,
+                title: item.title,
+                sub: name,
+                marked: _bookmark != null,
+                onMark: _toggleBookmark,
+                value: slide,
+                count: 1001,
+                left: percent(slide / 1000),
+                right: '100%',
+                onSlide: (v) => setState(() => _slide = v),
+                onSlideEnd: (v) {
+                  final (s, o) = d.at(v / 1000);
+                  _slide = null;
+                  _goTo(s, o);
+                },
+                onPrevious: () {
+                  if (d.chapters.isEmpty) return;
+                  final on = d.chapters[chapter];
+                  final to = on.a == _s && on.b >= _o - 1 ? max(0, chapter - 1) : chapter;
+                  _goTo(d.chapters[to].a, d.chapters[to].b);
+                },
+                onNext: chapter + 1 < d.chapters.length ? () => _goTo(d.chapters[chapter + 1].a, d.chapters[chapter + 1].b) : null,
+                tools: [
+                  Tool(A4Icons.list, 'Contents', _contents),
+                  Tool(A4Icons.type, 'Text and page', () => openSheet<void>(context, (_) => const _LookSheet(), tall: true)),
+                  Tool(A4Icons.headphones, audio != null ? 'Listen from here' : 'Read aloud', _listen, color: c.listenText),
+                  Tool(A4Icons.highlighter, 'Highlights and bookmarks', _openMarks),
+                  if (canFullScreen) const Tool(A4Icons.maximize, 'Full screen', toggleFullScreen),
+                ],
+              ),
+            if (_sel != null) _selection(context),
+          ],
+        ),
       ),
     );
+  }
+
+  void _openMarks() => openSheet<void>(
+    context,
+    (_) => MarksSheet(
+      item,
+      onGo: (s) {
+        final p = s.place;
+        if (p['s'] == null) return;
+        _goTo(p['s'] as int, p['o'] as int);
+        if (p['e'] != null) _flash(Run(p['s'] as int, p['o'] as int, p['e'] as int));
+      },
+    ),
+    tall: true,
+  );
+
+  /// While a book is read out its title stays on top and the voice at the bottom.
+  List<Widget> _aloudBars(BuildContext context, PageInk ink, String name) {
+    final c = ink.dark == context.c.dark ? context.c : (ink.dark ? A4Colors.night : A4Colors.day), pad = MediaQuery.paddingOf(context);
+    return [
+      Positioned(
+        left: 0,
+        right: 0,
+        top: 0,
+        child: A4Theme(
+          colors: c,
+          child: Container(
+            color: ink.paper,
+            padding: EdgeInsets.only(top: pad.top),
+            child: Builder(
+              builder: (context) => TopBar(
+                item.title,
+                sub: name,
+                actions: [
+                  IconBtn(
+                    A4Icons.bookmark,
+                    _bookmark != null ? 'Take the bookmark off' : 'Bookmark this page',
+                    _toggleBookmark,
+                    filled: _bookmark != null,
+                    color: _bookmark != null ? c.accent : c.text2,
+                  ),
+                  Builder(
+                    builder: (context) => IconBtn(
+                      A4Icons.ellipsisVertical,
+                      'More options',
+                      () => openMenu(context, [
+                        MenuItem('Contents', A4Icons.list, _contents),
+                        MenuItem('Text and page', A4Icons.type, () => openSheet<void>(this.context, (_) => const _LookSheet(), tall: true)),
+                        MenuItem('Highlights and bookmarks', A4Icons.highlighter, _openMarks),
+                        MenuItem('Stop reading aloud', A4Icons.x, _hush),
+                      ]),
+                      color: c.text2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      if (_away)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: pad.bottom + NarrationBar.height + 12,
+          child: Center(
+            child: A4Button('Back to the voice', () => setState(() => _away = false), icon: A4Icons.headphones, look: Look.listen),
+          ),
+        ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        child: NarrationBar(marked: _bookmark != null, onMark: _toggleBookmark, onStop: _hush),
+      ),
+    ];
   }
 
   Run? _anchorRun, _dragFrom;
@@ -793,39 +1052,44 @@ class _Touch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Listener(
-        onPointerSignal: onWheel == null
-            ? null
-            : (e) {
-                if (e is PointerScrollEvent) GestureBinding.instance.pointerSignalResolver.register(e, (_) => _wheel(e.scrollDelta.dy));
-              },
-        child: RawGestureDetector(
-          behavior: HitTestBehavior.opaque,
-          gestures: {
-            TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(TapGestureRecognizer.new, (r) => r.onTapUp = (d) {
-                      final now = DateTime.now();
-                      final at = d.globalPosition;
-                      if (d.kind != PointerDeviceKind.mouse) return onTap(at);
-                      _later?.cancel();
-                      if (now.difference(_tapped).inMilliseconds < 350 && (at - _spot).distance < 8) return onDouble(at);
-                      _tapped = now;
-                      _spot = at;
-                      _later = Timer(const Duration(milliseconds: 260), () => onTap(at));
-                    }),
-            LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                LongPressGestureRecognizer.new,
-                (r) => r
-                  ..onLongPressStart = ((d) => onHold(d.globalPosition, start: true))
-                  ..onLongPressMoveUpdate = ((d) => onHold(d.globalPosition, start: false))),
-            PanGestureRecognizer: GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
-                () => PanGestureRecognizer(supportedDevices: const {PointerDeviceKind.mouse}),
-                (r) => r
-                  ..dragStartBehavior = DragStartBehavior.down
-                  ..onStart = ((d) => onDrag(d.globalPosition, start: true))
-                  ..onUpdate = ((d) => onDrag(d.globalPosition, start: false))),
+    onPointerSignal: onWheel == null
+        ? null
+        : (e) {
+            if (e is PointerScrollEvent) GestureBinding.instance.pointerSignalResolver.register(e, (_) => _wheel(e.scrollDelta.dy));
           },
-          child: child,
+    child: RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      gestures: {
+        TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+          TapGestureRecognizer.new,
+          (r) => r.onTapUp = (d) {
+            final now = DateTime.now();
+            final at = d.globalPosition;
+            if (d.kind != PointerDeviceKind.mouse) return onTap(at);
+            _later?.cancel();
+            if (now.difference(_tapped).inMilliseconds < 350 && (at - _spot).distance < 8) return onDouble(at);
+            _tapped = now;
+            _spot = at;
+            _later = Timer(const Duration(milliseconds: 260), () => onTap(at));
+          },
         ),
-      );
+        LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+          LongPressGestureRecognizer.new,
+          (r) => r
+            ..onLongPressStart = ((d) => onHold(d.globalPosition, start: true))
+            ..onLongPressMoveUpdate = ((d) => onHold(d.globalPosition, start: false)),
+        ),
+        PanGestureRecognizer: GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
+          () => PanGestureRecognizer(supportedDevices: const {PointerDeviceKind.mouse}),
+          (r) => r
+            ..dragStartBehavior = DragStartBehavior.down
+            ..onStart = ((d) => onDrag(d.globalPosition, start: true))
+            ..onUpdate = ((d) => onDrag(d.globalPosition, start: false)),
+        ),
+      },
+      child: child,
+    ),
+  );
 
   static DateTime _last = DateTime(0), _tapped = DateTime(0);
   static Offset _spot = Offset.zero;
@@ -840,7 +1104,19 @@ class _Touch extends StatelessWidget {
 
 /// The whole book as one long page.
 class _ScrollPages extends StatefulWidget {
-  const _ScrollPages({super.key, required this.doc, required this.round, required this.start, required this.width, required this.top, required this.bottom, required this.lay, required this.ready, required this.piece, required this.onMove});
+  const _ScrollPages({
+    super.key,
+    required this.doc,
+    required this.round,
+    required this.start,
+    required this.width,
+    required this.top,
+    required this.bottom,
+    required this.lay,
+    required this.ready,
+    required this.piece,
+    required this.onMove,
+  });
   final Document doc;
   final int round;
   final (int, int) start;
@@ -887,10 +1163,40 @@ class _ScrollPagesState extends State<_ScrollPages> {
   }
 
   void jump(int s, int o) => _begin(s, o);
+
+  double? _yOf(int s, int o) {
+    for (final r in _down.followedBy(_up)) {
+      final b = r.laid.block;
+      if (r.s != s || o < b.start || o > b.end) continue;
+      return r.top + r.laid.gap + (r.laid.lines.isEmpty ? 0 : r.laid.lines[r.laid.lineAt(o - b.start)].top);
+    }
+    return null;
+  }
+
+  bool shows(int s, int o) {
+    final y = _yOf(s, o);
+    if (y == null || !_c.hasClients) return false;
+    final d = y - _c.position.pixels, room = _c.position.viewportDimension - widget.top - widget.bottom;
+    return d >= -4 && d < room * .8;
+  }
+
+  void reveal(int s, int o) {
+    final y = _yOf(s, o);
+    if (y == null) {
+      jump(s, o);
+      return;
+    }
+    if (_c.position.isScrollingNotifier.value) return;
+    unawaited(_c.animateTo(max(_c.position.minScrollExtent, y - _c.position.viewportDimension * .12), duration: const Duration(milliseconds: 420), curve: Curves.easeInOutCubic));
+  }
+
   void page(int dir) {
     final p = _c.position;
-    _c.animateTo((p.pixels + dir * (p.viewportDimension - widget.top - widget.bottom - 40)).clamp(p.minScrollExtent, p.maxScrollExtent),
-        duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    _c.animateTo(
+      (p.pixels + dir * (p.viewportDimension - widget.top - widget.bottom - 40)).clamp(p.minScrollExtent, p.maxScrollExtent),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Future<void> _begin(int s, int o) async {
@@ -994,26 +1300,26 @@ class _ScrollPagesState extends State<_ScrollPages> {
   }
 
   Widget _build(_Row r) => Center(
-        child: SizedBox(
-          width: widget.width,
-          height: r.height,
-          child: Padding(
-            padding: EdgeInsets.only(top: r.laid.gap),
-            child: widget.piece(r.s, r.layout, [Slice(r.index, 0, max(0, r.laid.lines.length - 1), 0)], r.laid.height),
-          ),
-        ),
-      );
+    child: SizedBox(
+      width: widget.width,
+      height: r.height,
+      child: Padding(
+        padding: EdgeInsets.only(top: r.laid.gap),
+        child: widget.piece(r.s, r.layout, [Slice(r.index, 0, max(0, r.laid.lines.length - 1), 0)], r.laid.height),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => CustomScrollView(
-        key: ValueKey(_c),
-        controller: _c,
-        center: _center,
-        anchor: widget.top / MediaQuery.sizeOf(context).height,
-        slivers: [
-          SliverList.builder(itemCount: _up.length, itemBuilder: (_, i) => _build(_up[i])),
-          SliverList.builder(key: _center, itemCount: _down.length, itemBuilder: (_, i) => _build(_down[i])),
-          SliverToBoxAdapter(child: SizedBox(height: widget.bottom + 40)),
-        ],
-      );
+    key: ValueKey(_c),
+    controller: _c,
+    center: _center,
+    anchor: widget.top / MediaQuery.sizeOf(context).height,
+    slivers: [
+      SliverList.builder(itemCount: _up.length, itemBuilder: (_, i) => _build(_up[i])),
+      SliverList.builder(key: _center, itemCount: _down.length, itemBuilder: (_, i) => _build(_down[i])),
+      SliverToBoxAdapter(child: SizedBox(height: widget.bottom + 40)),
+    ],
+  );
 }
