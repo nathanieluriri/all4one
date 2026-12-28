@@ -212,10 +212,31 @@ class Narrator extends Sound {
 
   String _file(Sentence x) => p.join(cache, item!.id, '${sha1.convert('${voice!.id}|${x.text}'.codeUnits).toString().substring(0, 20)}.wav');
 
+  int _made = 0;
+
+  /// Keeps the newest hour or so of speech, since a whole book takes gigabytes.
+  Future<void> _tidy() async {
+    if (_made++ % 40 != 0) return;
+    try {
+      final all = [
+        await for (final f in Directory(cache).list(recursive: true))
+          if (f is File) (f, await f.stat()),
+      ]..sort((a, b) => b.$2.modified.compareTo(a.$2.modified));
+      var kept = 0;
+      for (final (f, s) in all) {
+        kept += s.size;
+        if (kept > 200 << 20) await f.delete();
+      }
+    } on FileSystemException {
+      return;
+    }
+  }
+
   Future<Clip> _clip(int s, int n, Sentence x) => _clips[(s, n)] ??= () async {
         final file = File(_file(x)), v = voice!;
         if (!file.existsSync()) {
           await file.parent.create(recursive: true);
+          unawaited(_tidy());
           final text = x.text.replaceAll(RegExp(r'[_*]+'), ' ').replaceAll('\n', ' ');
           final watch = Stopwatch()..start();
           if (v.natural) {

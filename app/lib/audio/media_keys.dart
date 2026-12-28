@@ -32,9 +32,10 @@ class MediaKeys {
       } else if (Platform.isAndroid || _hasBus) {
         _handler = await AudioService.init(
           builder: () => _Handler(this),
-          config: const AudioServiceConfig(
+          config: AudioServiceConfig(
             androidNotificationChannelId: 'com.nathanieluriri.all4one.listening',
-            androidNotificationChannelName: 'Listening',
+            // Linux shows this as the name of the app.
+            androidNotificationChannelName: Platform.isLinux ? 'all4one' : 'Listening',
             androidNotificationIcon: 'drawable/ic_listening',
             androidStopForegroundOnPause: true,
           ),
@@ -96,8 +97,8 @@ class MediaKeys {
     }
     final title = s.heading, chapter = s is Player ? 'Chapter ${s.chapterIndex + 1}' : (s as Narrator).chapterTitle;
     final key = '${i.id}|$chapter|${s.playing}|${s.speed}|${s.chapterLengthMs}';
-    // The system counts on by itself, so it only hears about jumps.
-    final passed = s.playing ? (_clock.elapsedMilliseconds * s.speed).round() : 0;
+    // Android and Windows count on by themselves, so they only hear about jumps.
+    final passed = s.playing && !Platform.isLinux ? (_clock.elapsedMilliseconds * s.speed).round() : 0;
     if (key == _shown && (s.chapterMs - _at - passed).abs() < 1500) return;
     _shown = key;
     _at = s.chapterMs;
