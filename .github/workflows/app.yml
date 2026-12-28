@@ -70,7 +70,7 @@ jobs:
       - *flutter
       - run: flutter build windows --release
       - name: Add the C++ files that some PCs lack
-        run: cp "$(ls -d '/c/Program Files/Microsoft Visual Studio'/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT | tail -1)"/{msvcp140,vcruntime140}*.dll build/windows/x64/runner/Release/
+        run: cp "$(ls -d '/c/Program Files/Microsoft Visual Studio'/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT | tail -1)"/{msvcp140,vcruntime140}*.dll build/windows/x64/runner/Release/ && rm -f build/windows/x64/runner/Release/*.lib
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -108,6 +108,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
       - *flutter
       - run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-name=$VERSION --build-number=$GITHUB_RUN_NUMBER
       - run: |
@@ -152,13 +153,28 @@ jobs:
         run: |
           flutter build apk --release --target-platform android-x64
           adb install -r build/app/outputs/flutter-apk/app-release.apk
-          adb push test/fixtures/tiny.epub /sdcard/Download/
+          adb push test/fixtures/tiny.epub test/fixtures/tiny.fb2 /sdcard/Download/
           adb logcat -c
           adb shell am start -W -n com.nathanieluriri.all4one/.MainActivity
           sleep 15
           adb exec-out screencap -p > shots/start.png
           adb logcat -d | grep -E 'AndroidRuntime|flutter' | tail -40 || true
           adb shell pidof com.nathanieluriri.all4one
+      - name: Add a book with the phone's file picker, and from another app
+        run: |
+          adb shell input tap 540 1132
+          sleep 6
+          adb exec-out screencap -p > shots/pick-1.png
+          adb shell uiautomator dump /sdcard/ui.xml > /dev/null
+          at=$(adb shell cat /sdcard/ui.xml | grep -oP 'text="tiny\.epub"[^>]*bounds="\K[^"]+' | head -1 | sed -E 's/\[([0-9]+),([0-9]+)\].*/\1 \2/')
+          adb shell input tap $at
+          sleep 6
+          adb exec-out screencap -p > shots/pick-2.png
+          id=$(adb shell "content query --uri content://media/external/file --projection _id --where \"_display_name='tiny.fb2'\"" | grep -oP '_id=\K\d+' | head -1)
+          adb shell am start -W -a android.intent.action.VIEW -d "content://media/external/file/$id" -t application/x-fictionbook+xml --grant-read-uri-permission com.nathanieluriri.all4one
+          sleep 8
+          adb exec-out screencap -p > shots/open-with.png
+          adb logcat -d | grep -E 'AndroidRuntime|flutter' | tail -20 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
