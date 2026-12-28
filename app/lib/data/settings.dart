@@ -27,6 +27,15 @@ class Settings extends ChangeNotifier {
 
   Object? raw(String key) => _v[key];
 
+  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview'};
+  void reset() {
+    for (final k in _v.keys.where((k) => !_kept.contains(k)).toList()) {
+      _v.remove(k);
+      _store.setSetting(k, null);
+    }
+    notifyListeners();
+  }
+
   ThemePick get theme => ThemePick.values.byName(_get('theme', 'dark'));
   int get coverSize => _get('coverSize', 1);
   String get dateFormat => _get('dateFormat', 'd MMM y');

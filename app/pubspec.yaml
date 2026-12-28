@@ -46,6 +46,7 @@ flutter:
     - assets/fonts/OFL-RedditSans.txt
     - assets/fonts/OFL-atkinsonhyperlegiblenext.txt
     - assets/fonts/OFL-literata.txt
+    - assets/licences/
   fonts:
     - family: Reddit Sans
       fonts:

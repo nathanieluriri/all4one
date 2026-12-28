@@ -70,6 +70,34 @@ class A4Colors {
     listenText: Color(0xFFFFC15C),
   );
 
+  /// For OLED screens. Not in the design file, where only two modes exist.
+  static final black = A4Colors(
+    dark: true,
+    canvas: const Color(0xFF000000),
+    surface: const Color(0xFF0B0A0F),
+    surface2: const Color(0xFF121118),
+    surface3: night.surface3,
+    text: night.text,
+    text2: night.text2,
+    text3: night.text3,
+    inverse: night.inverse,
+    icon: night.icon,
+    accent: night.accent,
+    onAccent: night.onAccent,
+    accentBox: night.accentBox,
+    onAccentBox: night.onAccentBox,
+    line: night.line,
+    lineStrong: night.lineStrong,
+    track: night.track,
+    error: night.error,
+    success: night.success,
+    listen: night.listen,
+    listenBox: night.listenBox,
+    onListenBox: night.onListenBox,
+    listenBand: night.listenBand,
+    listenText: night.listenText, //
+  );
+
   static const day = A4Colors(
     dark: false,
     canvas: Color(0xFFF8F7FB),
@@ -98,7 +126,7 @@ class A4Colors {
   );
 }
 
-abstract final class Ink {
+abstract final class Dye {
   static const vermilion = Color(0xFFD9482B);
   static const navy = Color(0xFF1F4E8C);
   static const mustard = Color(0xFFE8C547);
@@ -116,8 +144,7 @@ class A4Theme extends InheritedWidget {
   const A4Theme({super.key, required this.colors, required super.child});
   final A4Colors colors;
 
-  static A4Colors of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<A4Theme>()?.colors ?? A4Colors.night;
+  static A4Colors of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<A4Theme>()?.colors ?? A4Colors.night;
 
   @override
   bool updateShouldNotify(A4Theme old) => old.colors != colors;
@@ -130,16 +157,15 @@ extension A4Context on BuildContext {
 abstract final class T {
   static const _even = TextLeadingDistribution.even;
 
-  static TextStyle _s(double size, double line, FontWeight w, double tracking, [String family = 'Reddit Sans']) =>
-      TextStyle(
-        fontFamily: family,
-        fontSize: size,
-        height: line / size,
-        fontWeight: w,
-        letterSpacing: size * tracking / 100,
-        leadingDistribution: _even,
-        decoration: TextDecoration.none,
-      );
+  static TextStyle _s(double size, double line, FontWeight w, double tracking, [String family = 'Reddit Sans']) => TextStyle(
+    fontFamily: family,
+    fontSize: size,
+    height: line / size,
+    fontWeight: w,
+    letterSpacing: size * tracking / 100,
+    leadingDistribution: _even,
+    decoration: TextDecoration.none,
+  );
 
   static final display = _s(34, 40, FontWeight.w700, -1.47);
   static final headline = _s(24, 30, FontWeight.w600, -1.04);
@@ -152,8 +178,7 @@ abstract final class T {
   static final labelL = _s(14, 20, FontWeight.w500, 0.714);
   static final labelM = _s(12, 16, FontWeight.w500, 2.5);
   static final labelS = _s(11, 14, FontWeight.w600, 3.636);
-  static final timer = _s(13, 16, FontWeight.w500, 1.538)
-      .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+  static final timer = _s(13, 16, FontWeight.w500, 1.538).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
   static final badge = _s(11, 14, FontWeight.w700, 4, 'Reddit Sans Condensed');
   static final readerBody = _s(18, 29, FontWeight.w400, 0);
   static final readerHeading = _s(26, 32, FontWeight.w700, -1.15);

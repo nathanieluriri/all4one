@@ -47,8 +47,9 @@ class MemoryBook extends RawBook {
 }
 
 final _chapterLine = RegExp(
-    r'^\s*((chapter|book|part|letter|canto|act|volume)\s+([ivxlcdm]+|\d+|[a-z]+)\b.{0,60}|prologue|epilogue|preface|introduction|[ivxlcdm]{1,7}\.?)\s*$',
-    caseSensitive: false);
+  r'^\s*((chapter|book|part|letter|canto|act|volume)\s+([ivxlcdm]+|\d+|[a-z]+)\b.{0,60}|prologue|epilogue|preface|introduction|[ivxlcdm]{1,7}\.?)\s*$',
+  caseSensitive: false,
+);
 
 MemoryBook parseTxt(Uint8List bytes, String fallbackTitle) {
   final text = decodeText(bytes).replaceAll('\r\n', '\n').replaceAll('\r', '\n');
@@ -100,9 +101,7 @@ MemoryBook parseTxt(Uint8List bytes, String fallbackTitle) {
 
 String _titleCase(String s) {
   final roman = RegExp(r'^[IVXLCDM]+\W*$');
-  String word(String w) => w.length > 1 && w == w.toUpperCase() && !roman.hasMatch(w)
-      ? w[0] + w.substring(1).toLowerCase()
-      : w;
+  String word(String w) => w.length > 1 && w == w.toUpperCase() && !roman.hasMatch(w) ? w[0] + w.substring(1).toLowerCase() : w;
   return s.split(' ').map(word).join(' ');
 }
 
@@ -231,21 +230,17 @@ Future<MemoryBook> parseFb2(Uint8List bytes) async {
     ..year = int.tryParse(RegExp(r'\d{4}').stringMatch(at(info, 'date')?.innerText ?? '') ?? '');
   final authors = [
     for (final a in info?.childElements.where((c) => c.name.local == 'author') ?? const <XmlElement>[])
-      [for (final n in ['first-name', 'middle-name', 'last-name', 'nickname']) at(a, n)?.innerText.trim() ?? '']
-          .where((s) => s.isNotEmpty)
-          .join(' '),
+      [
+        for (final n in ['first-name', 'middle-name', 'last-name', 'nickname']) at(a, n)?.innerText.trim() ?? '',
+      ].where((s) => s.isNotEmpty).join(' '),
   ].where((s) => s.isNotEmpty);
   if (authors.isNotEmpty) meta.author = authors.join(', ');
   final seq = at(info, 'sequence');
   meta
     ..series = seq?.getAttribute('name')
     ..seriesNo = double.tryParse(seq?.getAttribute('number') ?? '');
-  meta.subjects = [
-    for (final g in info?.childElements.where((c) => c.name.local == 'genre') ?? const <XmlElement>[])
-      g.innerText.replaceAll('_', ' ').trim(),
-  ];
-  String ref(XmlElement e) =>
-      e.attributes.where((a) => a.name.local == 'href').map((a) => a.value).firstOrNull ?? '';
+  meta.subjects = [for (final g in info?.childElements.where((c) => c.name.local == 'genre') ?? const <XmlElement>[]) g.innerText.replaceAll('_', ' ').trim()];
+  String ref(XmlElement e) => e.attributes.where((a) => a.name.local == 'href').map((a) => a.value).firstOrNull ?? '';
   final cover = at(at(info, 'coverpage'), 'image');
   final images = {
     for (final b in root.childElements.where((c) => c.name.local == 'binary'))
@@ -259,7 +254,8 @@ Future<MemoryBook> parseFb2(Uint8List bytes) async {
     final idAttr = id == null ? '' : ' id="${_escapeAttr(id)}"';
     String kids([int? d]) => n.children.map((c) => render(c, d ?? depth)).join();
     return switch (n.name.local) {
-      'title' => '<h${depth.clamp(1, 6)}$idAttr>${n.childElements.map((p) => p.children.map((c) => render(c, depth)).join()).join('<br/>')}</h${depth.clamp(1, 6)}>',
+      'title' =>
+        '<h${depth.clamp(1, 6)}$idAttr>${n.childElements.map((p) => p.children.map((c) => render(c, depth)).join()).join('<br/>')}</h${depth.clamp(1, 6)}>',
       'subtitle' => '<h5$idAttr>${kids()}</h5>',
       'section' => '<div$idAttr>${kids(depth + 1)}</div>',
       'p' => '<p$idAttr>${kids()}</p>',
@@ -309,12 +305,12 @@ Future<MemoryBook> parseFb2(Uint8List bytes) async {
 }
 
 String _cp1251(Uint8List b) {
-  const high = '\u0402\u0403\u201a\u0453\u201e\u2026\u2020\u2021\u20ac\u2030\u0409\u2039\u040a\u040c\u040b\u040f'
+  const high =
+      '\u0402\u0403\u201a\u0453\u201e\u2026\u2020\u2021\u20ac\u2030\u0409\u2039\u040a\u040c\u040b\u040f'
       '\u0452\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u0098\u2122\u0459\u203a\u045a\u045c\u045b\u045f'
       '\u00a0\u040e\u045e\u0408\u00a4\u0490\u00a6\u00a7\u0401\u00a9\u0404\u00ab\u00ac\u00ad\u00ae\u0407'
       '\u00b0\u00b1\u0406\u0456\u0491\u00b5\u00b6\u00b7\u0451\u2116\u0454\u00bb\u0458\u0405\u0455\u0457';
-  return String.fromCharCodes(
-      b.map((c) => c < 0x80 ? c : (c >= 0xc0 ? 0x410 + c - 0xc0 : high.codeUnitAt(c - 0x80))));
+  return String.fromCharCodes(b.map((c) => c < 0x80 ? c : (c >= 0xc0 ? 0x410 + c - 0xc0 : high.codeUnitAt(c - 0x80))));
 }
 
 Future<MemoryBook> parseDocx(Uint8List bytes, String fallbackTitle) async {

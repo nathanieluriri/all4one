@@ -14,14 +14,7 @@ const fileKinds = {
 };
 
 class Item {
-  Item({
-    required this.id,
-    required this.kind,
-    required this.fmt,
-    required this.title,
-    this.author = '',
-    required this.addedAt,
-  });
+  Item({required this.id, required this.kind, required this.fmt, required this.title, this.author = '', required this.addedAt});
 
   final String id;
   final Kind kind;
@@ -61,46 +54,46 @@ class Item {
   bool get finished => status == Status.finished;
 
   Map<String, Object?> toRow() => {
-        'id': id,
-        'kind': kind.name,
-        'fmt': fmt,
-        'title': title,
-        'author': author,
-        'series': series,
-        'series_no': seriesNo,
-        'year': year,
-        'language': language,
-        'description': description,
-        'tags': jsonEncode(tags),
-        'units': units,
-        'duration_ms': durationMs,
-        'size': size,
-        'progress': progress,
-        'place': place == null ? null : jsonEncode(place),
-        'unit': unit,
-        'status': status.name,
-        'added_at': addedAt.millisecondsSinceEpoch,
-        'opened_at': openedAt?.millisecondsSinceEpoch,
-        'started_at': startedAt?.millisecondsSinceEpoch,
-        'finished_at': finishedAt?.millisecondsSinceEpoch,
-        'moved_at': movedAt?.millisecondsSinceEpoch,
-        'file': file,
-        'cover': cover,
-        'hash': hash,
-        'pair': pair,
-        'extra': jsonEncode(extra),
-      };
+    'id': id,
+    'kind': kind.name,
+    'fmt': fmt,
+    'title': title,
+    'author': author,
+    'series': series,
+    'series_no': seriesNo,
+    'year': year,
+    'language': language,
+    'description': description,
+    'tags': jsonEncode(tags),
+    'units': units,
+    'duration_ms': durationMs,
+    'size': size,
+    'progress': progress,
+    'place': place == null ? null : jsonEncode(place),
+    'unit': unit,
+    'status': status.name,
+    'added_at': addedAt.millisecondsSinceEpoch,
+    'opened_at': openedAt?.millisecondsSinceEpoch,
+    'started_at': startedAt?.millisecondsSinceEpoch,
+    'finished_at': finishedAt?.millisecondsSinceEpoch,
+    'moved_at': movedAt?.millisecondsSinceEpoch,
+    'file': file,
+    'cover': cover,
+    'hash': hash,
+    'pair': pair,
+    'extra': jsonEncode(extra),
+  };
 
   static Item fromRow(Map<String, Object?> r) {
     DateTime? at(String k) => r[k] == null ? null : DateTime.fromMillisecondsSinceEpoch(r[k]! as int);
     return Item(
-      id: r['id']! as String,
-      kind: Kind.values.byName(r['kind']! as String),
-      fmt: r['fmt']! as String,
-      title: r['title']! as String,
-      author: r['author']! as String,
-      addedAt: at('added_at')!,
-    )
+        id: r['id']! as String,
+        kind: Kind.values.byName(r['kind']! as String),
+        fmt: r['fmt']! as String,
+        title: r['title']! as String,
+        author: r['author']! as String,
+        addedAt: at('added_at')!,
+      )
       ..series = r['series'] as String?
       ..seriesNo = (r['series_no'] as num?)?.toDouble()
       ..year = r['year'] as int?

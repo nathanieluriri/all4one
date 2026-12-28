@@ -66,8 +66,7 @@ class Stats {
 
   Session? get last => lib.sessions.isEmpty
       ? null
-      : lib.sessions.reduce((a, b) =>
-          a.start.add(Duration(seconds: a.seconds)).isAfter(b.start.add(Duration(seconds: b.seconds))) ? a : b);
+      : lib.sessions.reduce((a, b) => a.start.add(Duration(seconds: a.seconds)).isAfter(b.start.add(Duration(seconds: b.seconds))) ? a : b);
 
   /// Shares that add up to 100, by largest remainder.
   Map<String, int> get shares {

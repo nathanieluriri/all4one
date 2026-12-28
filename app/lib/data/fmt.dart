@@ -19,11 +19,11 @@ String timer(int ms) {
 String dayName(DateTime d) => '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
 
 String date(DateTime d, [String pattern = 'd MMM y']) => switch (pattern) {
-      'MMM d, y' => '${_months[d.month - 1]} ${d.day}, ${d.year}',
-      'y-MM-dd' => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
-      'dd/MM/y' => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
-      _ => '${d.day} ${_months[d.month - 1]} ${d.year}',
-    };
+  'MMM d, y' => '${_months[d.month - 1]} ${d.day}, ${d.year}',
+  'y-MM-dd' => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+  'dd/MM/y' => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+  _ => '${d.day} ${_months[d.month - 1]} ${d.year}',
+};
 
 String when(DateTime d, [String pattern = 'd MMM y']) {
   final now = clock();
@@ -58,15 +58,15 @@ extension ItemWords on Item {
 
   /// The small count on the cover: chapters, pages or running time.
   String get count => switch (kind) {
-        Kind.audio => span(durationMs ~/ 1000),
-        Kind.ebook => '$units ch',
-        _ => '$units p',
-      };
+    Kind.audio => span(durationMs ~/ 1000),
+    Kind.ebook => '$units ch',
+    _ => extra['issues'] == null ? '$units p' : '${extra['issues']} ch',
+  };
 
   String get place$ => switch (kind) {
-        Kind.audio || Kind.ebook => 'Chapter ${unit + 1} of $units',
-        _ => 'Page ${unit + 1} of $units',
-      };
+    Kind.audio || Kind.ebook => 'Chapter ${unit + 1} of $units',
+    _ => 'Page ${unit + 1} of $units',
+  };
 
   String get unitsLong => kind == Kind.ebook || kind == Kind.audio ? many(units, 'chapter') : many(units, 'page');
 }

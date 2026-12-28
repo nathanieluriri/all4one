@@ -57,9 +57,7 @@ class EpubBook extends RawBook {
 
     Iterable<XmlElement> all(String name) => opf.descendantElements.where((e) => e.name.local == name);
     String? dc(String name) {
-      final e = opf.descendantElements
-          .where((e) => e.name.local == name && (e.name.prefix == 'dc' || e.namespaceUri?.contains('purl') == true))
-          .firstOrNull;
+      final e = opf.descendantElements.where((e) => e.name.local == name && (e.name.prefix == 'dc' || e.namespaceUri?.contains('purl') == true)).firstOrNull;
       final t = e?.innerText.replaceAll(RegExp(r'\s+'), ' ').trim();
       return t == null || t.isEmpty ? null : t;
     }
@@ -88,8 +86,7 @@ class EpubBook extends RawBook {
     for (final e in all('item')) {
       final id = e.getAttribute('id'), href = e.getAttribute('href');
       if (id == null || href == null) continue;
-      _items[id] = _Item(id, resolvePath(opfPath, href), e.getAttribute('media-type') ?? '',
-          {...(e.getAttribute('properties') ?? '').split(' ')});
+      _items[id] = _Item(id, resolvePath(opfPath, href), e.getAttribute('media-type') ?? '', {...(e.getAttribute('properties') ?? '').split(' ')});
     }
     final styles = <String, Future<String>>{};
     for (final ref in all('itemref')) {
@@ -108,12 +105,10 @@ class EpubBook extends RawBook {
     }
 
     final coverId = all('meta').where((m) => m.getAttribute('name') == 'cover').firstOrNull?.getAttribute('content');
-    _coverHref = _items.values.where((i) => i.props.contains('cover-image')).firstOrNull?.href ??
+    _coverHref =
+        _items.values.where((i) => i.props.contains('cover-image')).firstOrNull?.href ??
         (_items[coverId]?.type.startsWith('image') ?? false ? _items[coverId]!.href : null) ??
-        _items.values
-            .where((i) => i.type.startsWith('image') && i.href.toLowerCase().contains('cover'))
-            .firstOrNull
-            ?.href;
+        _items.values.where((i) => i.type.startsWith('image') && i.href.toLowerCase().contains('cover')).firstOrNull?.href;
 
     await _readToc(all('spine').firstOrNull?.getAttribute('toc'));
   }
@@ -147,8 +142,7 @@ class EpubBook extends RawBook {
       css.writeln(await (styles[path] ??= _zip.text(path).then((v) => v ?? '')));
     }
     if (css.isEmpty) return source;
-    return source.replaceFirst(RegExp('</head>', caseSensitive: false),
-        '<style>${css.toString().replaceAll('</style', '')}</style></head>');
+    return source.replaceFirst(RegExp('</head>', caseSensitive: false), '<style>${css.toString().replaceAll('</style', '')}</style></head>');
   }
 
   Future<void> _readToc(String? ncxId) async {

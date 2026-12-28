@@ -10,8 +10,7 @@ class _Simple {
   final String? tag, id;
   final List<String> classes;
 
-  bool matches(CssNode n) =>
-      (tag == null || tag == n.tag) && (id == null || id == n.id) && classes.every(n.classes.contains);
+  bool matches(CssNode n) => (tag == null || tag == n.tag) && (id == null || id == n.id) && classes.every(n.classes.contains);
 }
 
 class CssNode {

@@ -141,14 +141,16 @@ class Library extends ChangeNotifier {
   }
 
   List<Item> inTab(ShelfTab t) => switch (t.kind) {
-        TabKind.all => titles.toList(),
-        TabKind.unsorted => titles.where((i) => !tabs.any((t) => t.items.contains(i.id))).toList(),
-        TabKind.custom => titles.where((i) => t.items.contains(i.id)).toList(),
-      };
+    TabKind.all => titles.toList(),
+    TabKind.unsorted => titles.where((i) => !tabs.any((t) => t.items.contains(i.id))).toList(),
+    TabKind.custom => titles.where((i) => t.items.contains(i.id)).toList(),
+  };
 
   /// Returns what is needed to undo it.
   Map<String, Set<String>> placeInTabs(Iterable<String> ids, Set<String> tabIds) {
-    final before = {for (final t in tabs) t.id: {...t.items}};
+    final before = {
+      for (final t in tabs) t.id: {...t.items},
+    };
     for (final t in tabs.where((t) => tabIds.contains(t.id))) {
       t.items.addAll(ids);
     }
@@ -165,8 +167,8 @@ class Library extends ChangeNotifier {
 
   // Places and progress
 
-  void moveTo(Item i, {required Map<String, dynamic> place, required double progress, required int unit}) {
-    final now = clock();
+  void moveTo(Item i, {required Map<String, dynamic> place, required double progress, required int unit, bool quiet = false}) {
+    final now = clock(), opened = i.openedAt;
     i
       ..place = place
       ..progress = progress.clamp(0, 1)
@@ -180,8 +182,9 @@ class Library extends ChangeNotifier {
     } else {
       i.status = Status.reading;
     }
+    if (settings.incognito) i.openedAt = opened;
     store.putItem(i);
-    notifyListeners();
+    if (!quiet) notifyListeners();
   }
 
   void setStatus(Iterable<Item> list, Status s) {
@@ -233,8 +236,16 @@ class Library extends ChangeNotifier {
 
   void addSession(Session s) {
     if (settings.incognito || s.seconds < 5) return;
-    sessions.add(s);
+    sessions
+      ..removeWhere((x) => x.id == s.id)
+      ..add(s);
     store.putSession(s);
+    notifyListeners();
+  }
+
+  void clearSessions() {
+    sessions.clear();
+    store.clearSessions();
     notifyListeners();
   }
 
@@ -280,14 +291,15 @@ class Library extends ChangeNotifier {
       String cell(Object? v) => '"${'$v'.replaceAll('"', '""')}"';
       return [
         ['Type', 'Position', 'Text', 'Note', 'Created'].map(cell).join(','),
-        for (final s in list)
-          [s.kind.name, '${(s.at * 100).toStringAsFixed(1)}%', s.text, s.note, s.createdAt.toIso8601String()].map(cell).join(','),
+        for (final s in list) [s.kind.name, '${(s.at * 100).toStringAsFixed(1)}%', s.text, s.note, s.createdAt.toIso8601String()].map(cell).join(','),
       ].join('\r\n');
     }
     final out = StringBuffer('# ${i.title}\n\n${i.author}\n');
     for (final s in list) {
-      out.write('\n## ${const LineSplitter().convert(s.kind.name.replaceRange(0, 1, s.kind.name[0].toUpperCase())).first}'
-          ' at ${(s.at * 100).toStringAsFixed(1)}%\n\n');
+      out.write(
+        '\n## ${const LineSplitter().convert(s.kind.name.replaceRange(0, 1, s.kind.name[0].toUpperCase())).first}'
+        ' at ${(s.at * 100).toStringAsFixed(1)}%\n\n',
+      );
       if (s.text.isNotEmpty) out.write('${s.text.split('\n').map((l) => '> $l').join('\n')}\n');
       if (s.note.isNotEmpty) out.write('\n${s.note}\n');
     }

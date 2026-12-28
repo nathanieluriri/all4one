@@ -29,18 +29,7 @@ class _Style {
   final String? align, href;
   final bool pre, upper;
 
-  _Style copy({
-    int? marks,
-    double? scale,
-    String? align,
-    double? indent,
-    double? left,
-    double? right,
-    bool? pre,
-    bool? upper,
-    String? href,
-    int? level,
-  }) =>
+  _Style copy({int? marks, double? scale, String? align, double? indent, double? left, double? right, bool? pre, bool? upper, String? href, int? level}) =>
       _Style(
         marks: marks ?? this.marks,
         scale: scale ?? this.scale,
@@ -177,12 +166,28 @@ class _Builder {
             };
       double? em(String key, int i) => Css.length(css[key] ?? side(i));
       final heading = tag.length == 2 && tag[0] == 'h' ? int.tryParse(tag[1]) ?? 0 : 0;
-      before = em('margin-top', 0) ??
-          (heading > 0 ? 1.2 : {'p', 'blockquote', 'ul', 'ol', 'pre', 'figure', 'dl', 'table'}.contains(tag) ? 0.6 : 0);
-      after = em('margin-bottom', 2) ??
-          (heading > 0 ? 0.7 : {'p', 'blockquote', 'ul', 'ol', 'pre', 'figure', 'dl', 'table'}.contains(tag) ? 0.6 : 0);
-      final left = em('margin-left', 3) ??
-          switch (tag) { 'blockquote' || 'dd' => 1.6, 'ul' || 'ol' => 1.6, 'figure' => 0, _ => 0 };
+      before =
+          em('margin-top', 0) ??
+          (heading > 0
+              ? 1.2
+              : {'p', 'blockquote', 'ul', 'ol', 'pre', 'figure', 'dl', 'table'}.contains(tag)
+              ? 0.6
+              : 0);
+      after =
+          em('margin-bottom', 2) ??
+          (heading > 0
+              ? 0.7
+              : {'p', 'blockquote', 'ul', 'ol', 'pre', 'figure', 'dl', 'table'}.contains(tag)
+              ? 0.6
+              : 0);
+      final left =
+          em('margin-left', 3) ??
+          switch (tag) {
+            'blockquote' || 'dd' => 1.6,
+            'ul' || 'ol' => 1.6,
+            'figure' => 0,
+            _ => 0,
+          };
       final right = em('margin-right', 1) ?? (tag == 'blockquote' ? 1.2 : 0);
       final pad = tag == 'ul' || tag == 'ol' ? 0 : (Css.length(css['padding-left']) ?? 0);
       st = _Style(
@@ -224,9 +229,8 @@ class _Builder {
       case 'br':
         if (_open != null && _at > 0) _append('\n', st, null, 0);
       case 'img' || 'image':
-        final src = e.attributes['src'] ??
-            e.attributes['href'] ??
-            e.attributes.entries.where((a) => '${a.key}'.endsWith('href')).map((a) => a.value).firstOrNull;
+        final src =
+            e.attributes['src'] ?? e.attributes['href'] ?? e.attributes.entries.where((a) => '${a.key}'.endsWith('href')).map((a) => a.value).firstOrNull;
         if (src != null) {
           if (_text.toString().trim().isEmpty) {
             _single(BlockKind.image, st, src);

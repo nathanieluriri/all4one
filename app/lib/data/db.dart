@@ -53,43 +53,40 @@ class Store {
 
   void _put(String table, Map<String, Object?> row) {
     final keys = row.keys.toList();
-    db.execute(
-      'INSERT OR REPLACE INTO $table(${keys.join(', ')}) VALUES(${List.filled(keys.length, '?').join(', ')})',
-      row.values.toList(),
-    );
+    db.execute('INSERT OR REPLACE INTO $table(${keys.join(', ')}) VALUES(${List.filled(keys.length, '?').join(', ')})', row.values.toList());
   }
 
   List<Item> items() => [for (final r in db.select('SELECT * FROM items')) Item.fromRow(r)];
   void putItem(Item i) => _put('items', i.toRow());
   void dropItem(String id) => write(() {
-        for (final t in ['chapters', 'tracks', 'tab_items', 'words']) {
-          db.execute('DELETE FROM $t WHERE item = ?', [id]);
-        }
-        db.execute('UPDATE saved SET deleted = 1, updated_at = ? WHERE item = ?', [clock().millisecondsSinceEpoch, id]);
-        db.execute('DELETE FROM items WHERE id = ?', [id]);
-      });
+    for (final t in ['chapters', 'tracks', 'tab_items', 'words']) {
+      db.execute('DELETE FROM $t WHERE item = ?', [id]);
+    }
+    db.execute('UPDATE saved SET deleted = 1, updated_at = ? WHERE item = ?', [clock().millisecondsSinceEpoch, id]);
+    db.execute('DELETE FROM items WHERE id = ?', [id]);
+  });
 
   List<Chapter> chapters(String item) => [
-        for (final r in db.select('SELECT * FROM chapters WHERE item = ? ORDER BY idx', [item]))
-          Chapter(r['title'] as String, r['a'] as int, r['b'] as int, depth: r['depth'] as int),
-      ];
+    for (final r in db.select('SELECT * FROM chapters WHERE item = ? ORDER BY idx', [item]))
+      Chapter(r['title'] as String, r['a'] as int, r['b'] as int, depth: r['depth'] as int),
+  ];
   void setChapters(String item, List<Chapter> list) => write(() {
-        db.execute('DELETE FROM chapters WHERE item = ?', [item]);
-        for (final (i, c) in list.indexed) {
-          _put('chapters', {'item': item, 'idx': i, 'title': c.title, 'a': c.a, 'b': c.b, 'depth': c.depth});
-        }
-      });
+    db.execute('DELETE FROM chapters WHERE item = ?', [item]);
+    for (final (i, c) in list.indexed) {
+      _put('chapters', {'item': item, 'idx': i, 'title': c.title, 'a': c.a, 'b': c.b, 'depth': c.depth});
+    }
+  });
 
   List<Track> tracks(String item) => [
-        for (final r in db.select('SELECT * FROM tracks WHERE item = ? ORDER BY idx', [item]))
-          Track(r['file'] as String, r['start_ms'] as int, r['duration_ms'] as int),
-      ];
+    for (final r in db.select('SELECT * FROM tracks WHERE item = ? ORDER BY idx', [item]))
+      Track(r['file'] as String, r['start_ms'] as int, r['duration_ms'] as int),
+  ];
   void setTracks(String item, List<Track> list) => write(() {
-        db.execute('DELETE FROM tracks WHERE item = ?', [item]);
-        for (final (i, t) in list.indexed) {
-          _put('tracks', {'item': item, 'idx': i, 'file': t.file, 'start_ms': t.startMs, 'duration_ms': t.durationMs});
-        }
-      });
+    db.execute('DELETE FROM tracks WHERE item = ?', [item]);
+    for (final (i, t) in list.indexed) {
+      _put('tracks', {'item': item, 'idx': i, 'file': t.file, 'start_ms': t.startMs, 'duration_ms': t.durationMs});
+    }
+  });
 
   List<ShelfTab> tabs() {
     final out = [
@@ -104,79 +101,76 @@ class Store {
   }
 
   void setTabs(List<ShelfTab> tabs) => write(() {
-        db.execute('DELETE FROM tabs');
-        db.execute('DELETE FROM tab_items');
-        for (final (i, t) in tabs.indexed) {
-          t.pos = i;
-          _put('tabs', {'id': t.id, 'name': t.name, 'kind': t.kind.name, 'pos': i});
-          for (final item in t.items) {
-            _put('tab_items', {'tab': t.id, 'item': item});
-          }
-        }
-      });
+    db.execute('DELETE FROM tabs');
+    db.execute('DELETE FROM tab_items');
+    for (final (i, t) in tabs.indexed) {
+      t.pos = i;
+      _put('tabs', {'id': t.id, 'name': t.name, 'kind': t.kind.name, 'pos': i});
+      for (final item in t.items) {
+        _put('tab_items', {'tab': t.id, 'item': item});
+      }
+    }
+  });
 
   static Saved _saved(Map<String, Object?> r) => Saved(
-        id: r['id']! as String,
-        item: r['item']! as String,
-        kind: MarkKind.values.byName(r['kind']! as String),
-        place: jsonDecode(r['place']! as String) as Map<String, dynamic>,
-        at: (r['at']! as num).toDouble(),
-        text: r['text']! as String,
-        note: r['note']! as String,
-        color: r['color']! as int,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at']! as int),
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(r['updated_at']! as int),
-      );
+    id: r['id']! as String,
+    item: r['item']! as String,
+    kind: MarkKind.values.byName(r['kind']! as String),
+    place: jsonDecode(r['place']! as String) as Map<String, dynamic>,
+    at: (r['at']! as num).toDouble(),
+    text: r['text']! as String,
+    note: r['note']! as String,
+    color: r['color']! as int,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at']! as int),
+    updatedAt: DateTime.fromMillisecondsSinceEpoch(r['updated_at']! as int),
+  );
   List<Saved> saved() => [for (final r in db.select('SELECT * FROM saved WHERE deleted = 0 ORDER BY at')) _saved(r)];
   void putSaved(Saved s, {bool deleted = false}) => _put('saved', {
-        'id': s.id,
-        'item': s.item,
-        'kind': s.kind.name,
-        'place': jsonEncode(s.place),
-        'at': s.at,
-        'text': s.text,
-        'note': s.note,
-        'color': s.color,
-        'created_at': s.createdAt.millisecondsSinceEpoch,
-        'updated_at': s.updatedAt.millisecondsSinceEpoch,
-        'deleted': deleted ? 1 : 0,
-      });
+    'id': s.id,
+    'item': s.item,
+    'kind': s.kind.name,
+    'place': jsonEncode(s.place),
+    'at': s.at,
+    'text': s.text,
+    'note': s.note,
+    'color': s.color,
+    'created_at': s.createdAt.millisecondsSinceEpoch,
+    'updated_at': s.updatedAt.millisecondsSinceEpoch,
+    'deleted': deleted ? 1 : 0,
+  });
   Map<String, int> deletedSaved() => {
-        for (final r in db.select('SELECT id, updated_at FROM saved WHERE deleted = 1')) r['id'] as String: r['updated_at'] as int,
-      };
+    for (final r in db.select('SELECT id, updated_at FROM saved WHERE deleted = 1')) r['id'] as String: r['updated_at'] as int,
+  };
 
   List<Session> sessions() => [
-        for (final r in db.select('SELECT * FROM sessions ORDER BY start'))
-          Session(
-            id: r['id'] as String,
-            item: r['item'] as String,
-            fmt: r['fmt'] as String,
-            act: Act.values.byName(r['act'] as String),
-            start: DateTime.fromMillisecondsSinceEpoch(r['start'] as int),
-            seconds: r['seconds'] as int,
-            from: (r['p0'] as num).toDouble(),
-            to: (r['p1'] as num).toDouble(),
-            device: r['device'] as String,
-          ),
-      ];
+    for (final r in db.select('SELECT * FROM sessions ORDER BY start'))
+      Session(
+        id: r['id'] as String,
+        item: r['item'] as String,
+        fmt: r['fmt'] as String,
+        act: Act.values.byName(r['act'] as String),
+        start: DateTime.fromMillisecondsSinceEpoch(r['start'] as int),
+        seconds: r['seconds'] as int,
+        from: (r['p0'] as num).toDouble(),
+        to: (r['p1'] as num).toDouble(),
+        device: r['device'] as String,
+      ),
+  ];
   void putSession(Session s) => _put('sessions', {
-        'id': s.id,
-        'item': s.item,
-        'fmt': s.fmt,
-        'act': s.act.name,
-        'start': s.start.millisecondsSinceEpoch,
-        'seconds': s.seconds,
-        'p0': s.from,
-        'p1': s.to,
-        'device': s.device,
-      });
+    'id': s.id,
+    'item': s.item,
+    'fmt': s.fmt,
+    'act': s.act.name,
+    'start': s.start.millisecondsSinceEpoch,
+    'seconds': s.seconds,
+    'p0': s.from,
+    'p1': s.to,
+    'device': s.device,
+  });
 
-  Map<String, Object?> settings() => {
-        for (final r in db.select('SELECT * FROM settings')) r['key'] as String: jsonDecode(r['value'] as String),
-      };
-  void setSetting(String key, Object? value) => value == null
-      ? db.execute('DELETE FROM settings WHERE key = ?', [key])
-      : _put('settings', {'key': key, 'value': jsonEncode(value)});
+  Map<String, Object?> settings() => {for (final r in db.select('SELECT * FROM settings')) r['key'] as String: jsonDecode(r['value'] as String)};
+  void setSetting(String key, Object? value) =>
+      value == null ? db.execute('DELETE FROM settings WHERE key = ?', [key]) : _put('settings', {'key': key, 'value': jsonEncode(value)});
 
   (String, List<dynamic>)? words(String item, int chapter) {
     final r = db.select('SELECT source, data FROM words WHERE item = ? AND chapter = ?', [item, chapter]).firstOrNull;
@@ -187,6 +181,8 @@ class Store {
       _put('words', {'item': item, 'chapter': chapter, 'source': source, 'data': jsonEncode(data)});
   void dropWords(String item) => db.execute('DELETE FROM words WHERE item = ?', [item]);
   int wordChapters(String item) => db.select('SELECT count(*) AS n FROM words WHERE item = ?', [item]).first['n'] as int;
+
+  void clearSessions() => db.execute('DELETE FROM sessions');
 
   void close() => db.close();
 }

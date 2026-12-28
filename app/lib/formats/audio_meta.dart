@@ -219,7 +219,13 @@ Future<void> _mp3(RandomAccessFile f, AudioInfo info) async {
     const v1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
     const v2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
     final kbps = (version == 3 ? v1 : v2)[rateIndex];
-    final rate = const [44100, 48000, 32000][hz] ~/ (version == 3 ? 1 : version == 2 ? 2 : 4);
+    final rate =
+        const [44100, 48000, 32000][hz] ~/
+        (version == 3
+            ? 1
+            : version == 2
+            ? 2
+            : 4);
     final perFrame = version == 3 ? 1152 : 576;
     final mono = b[i + 3] >> 6 == 3;
     final side = version == 3 ? (mono ? 17 : 32) : (mono ? 9 : 17);
@@ -258,9 +264,7 @@ void _id3(Uint8List b, int version, AudioInfo info) {
         size = b[p + 3] << 16 | b[p + 4] << 8 | b[p + 5];
         head = 6;
       } else {
-        size = version == 4
-            ? b[p + 4] << 21 | b[p + 5] << 14 | b[p + 6] << 7 | b[p + 7]
-            : b[p + 4] << 24 | b[p + 5] << 16 | b[p + 6] << 8 | b[p + 7];
+        size = version == 4 ? b[p + 4] << 21 | b[p + 5] << 14 | b[p + 6] << 7 | b[p + 7] : b[p + 4] << 24 | b[p + 5] << 16 | b[p + 6] << 8 | b[p + 7];
         head = 10;
       }
       if (size <= 0 || p + head + size > b.length) return;

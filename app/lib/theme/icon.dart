@@ -64,13 +64,10 @@ class A4Icon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: label,
-        excludeSemantics: true,
-        child: CustomPaint(
-          size: Size.square(size),
-          painter: _IconPainter(icon, color ?? context.c.icon, rest, filled),
-        ),
-      );
+    label: label,
+    excludeSemantics: true,
+    child: CustomPaint(size: Size.square(size), painter: _IconPainter(icon, color ?? context.c.icon, rest, filled)),
+  );
 }
 
 class _IconPainter extends CustomPainter {
@@ -97,6 +94,5 @@ class _IconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_IconPainter old) =>
-      old.icon != icon || old.color != color || old.rest != rest || old.filled != filled;
+  bool shouldRepaint(_IconPainter old) => old.icon != icon || old.color != color || old.rest != rest || old.filled != filled;
 }

@@ -103,9 +103,7 @@ class MobiBook extends RawBook {
     }
     final n = v.getUint16(76);
     final at = [for (var i = 0; i < n; i++) v.getUint32(78 + i * 8), file.length];
-    final records = [
-      for (var i = 0; i < n; i++) Uint8List.sublistView(file, at[i], at[i + 1] < at[i] ? at[i] : at[i + 1]),
-    ];
+    final records = [for (var i = 0; i < n; i++) Uint8List.sublistView(file, at[i], at[i + 1] < at[i] ? at[i] : at[i + 1])];
     return MobiBook._(records).._read();
   }
 
@@ -145,10 +143,12 @@ class MobiBook extends RawBook {
     if (sections.isEmpty) throw const FormatException('This book has no text');
   }
 
-  static String? _names(List<Uint8List>? names, _Head h) => names?.map((b) {
+  static String? _names(List<Uint8List>? names, _Head h) => names
+      ?.map((b) {
         final p = h.text(b).split(',');
         return p.length == 2 ? '${p[1].trim()} ${p[0].trim()}' : h.text(b).trim();
-      }).join(', ');
+      })
+      .join(', ');
 
   Uint8List _text() {
     final out = BytesBuilder(copy: false);
@@ -435,12 +435,12 @@ class MobiBook extends RawBook {
           .replaceAllMapped(RegExp('filepos\\s*=\\s*["\']?(\\d+)["\']?', caseSensitive: false), (m) => 'href="#f${int.parse(m[1]!)}"')
           .replaceAllMapped(RegExp('(?:hi|lo)?recindex\\s*=\\s*["\']?(\\d+)["\']?', caseSensitive: false), (m) => 'src="rec:${int.parse(m[1]!)}"')
           .replaceAllMapped(RegExp(r'<(p|div|blockquote)\b([^>]*)>', caseSensitive: false), (m) {
-        final a = m[2]!;
-        String? unit(String k) => RegExp('$k\\s*=\\s*["\']?(-?[\\d.]+(?:em|pt|px|%)?)').firstMatch(a)?[1];
-        final top = unit('height'), indent = unit('width');
-        if (top == null && indent == null) return m[0]!;
-        return '<${m[1]}$a style="${top == null ? '' : 'margin-top:$top;'}${indent == null ? '' : 'text-indent:$indent;'}">';
-      });
+            final a = m[2]!;
+            String? unit(String k) => RegExp('$k\\s*=\\s*["\']?(-?[\\d.]+(?:em|pt|px|%)?)').firstMatch(a)?[1];
+            final top = unit('height'), indent = unit('width');
+            if (top == null && indent == null) return m[0]!;
+            return '<${m[1]}$a style="${top == null ? '' : 'margin-top:$top;'}${indent == null ? '' : 'text-indent:$indent;'}">';
+          });
       sections.add(RawSection('$n', () async => s));
     }
     for (final (label, pos, depth) in entries) {

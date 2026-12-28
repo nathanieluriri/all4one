@@ -109,7 +109,9 @@ class Importer {
     final audio = files.where((f) => fileKinds[extOf(f)] == Kind.audio && extOf(f) != 'm4b').toList();
     final pictures = files.where(isPicture).toList();
     final others = files.where((f) => supported(f) && !audio.contains(f)).toList();
-    jobs.addAll([for (final f in others) _Job([f], p.basename(f))]);
+    jobs.addAll([
+      for (final f in others) _Job([f], p.basename(f)),
+    ]);
     if (audio.isNotEmpty) jobs.addAll(await _audioGroups(audio));
     if (audio.isEmpty && others.isEmpty && pictures.length >= 3) {
       jobs.add(_Job(pictures, p.basename(dir.path), folder: true));
@@ -164,7 +166,11 @@ class Importer {
     final dir = Directory(p.join(lib.root, id));
     try {
       if (!job.folder && !fileKinds.containsKey(fmt)) {
-        final real = switch (await sniff(source)) { 'pdf' => 'pdf', 'mobi' => 'mobi', _ => null };
+        final real = switch (await sniff(source)) {
+          'pdf' => 'pdf',
+          'mobi' => 'mobi',
+          _ => null,
+        };
         if (real == null) throw FormatException(_unsupported(fmt));
         fmt = real;
       }
@@ -188,7 +194,7 @@ class Importer {
           chapters.addAll(await _pdf(item, dir.path));
         case Kind.comic:
           item.file = 'book.cbz';
-          await _comic(item, job, dir.path, move);
+          chapters.addAll(await _comic(item, job, dir.path, move));
         case Kind.audio:
           await _audio(item, job, dir.path, move, chapters, tracks);
       }
@@ -212,12 +218,12 @@ class Importer {
   }
 
   static String _unsupported(String fmt) => switch (fmt) {
-        'acsm' => 'This is an Adobe download ticket, not a book. Locked store files can\'t be opened here',
-        'kfx' || 'azw4' || 'aax' || 'aa' => 'This file is locked by its store, so it can\'t be opened here',
-        'doc' => 'Old Word files aren\'t supported. Save it as DOCX first',
-        '' => 'This kind of file isn\'t supported',
-        _ => '${fmt.toUpperCase()} files aren\'t supported',
-      };
+    'acsm' => 'This is an Adobe download ticket, not a book. Locked store files can\'t be opened here',
+    'kfx' || 'azw4' || 'aax' || 'aa' => 'This file is locked by its store, so it can\'t be opened here',
+    'doc' => 'Old Word files aren\'t supported. Save it as DOCX first',
+    '' => 'This kind of file isn\'t supported',
+    _ => '${fmt.toUpperCase()} files aren\'t supported',
+  };
 
   static Future<void> _take(String from, String to, bool move) async {
     if (move) {
@@ -246,7 +252,10 @@ class Importer {
       _details(item, book.meta);
       final lens = <int>[];
       final anchors = <(int, String), int>{};
-      final wanted = {for (final t in book.toc) if (t.anchor != null) (t.section, t.anchor!)};
+      final wanted = {
+        for (final t in book.toc)
+          if (t.anchor != null) (t.section, t.anchor!),
+      };
       final heads = <(int, String?)>[];
       for (var i = 0; i < book.sections.length; i++) {
         final doc = await loadSection(book, i);
@@ -268,7 +277,10 @@ class Importer {
       if (list.where((c) => c.depth >= 0).length < 2) {
         list
           ..clear()
-          ..addAll([for (final (i, h) in heads) if (lens[i] > 60) Chapter(h ?? 'Part ${i + 1}', i, 0)]);
+          ..addAll([
+            for (final (i, h) in heads)
+              if (lens[i] > 60) Chapter(h ?? 'Part ${i + 1}', i, 0),
+          ]);
       }
       if (list.isEmpty) list.add(Chapter(item.title, 0, 0));
       item.units = list.where((c) => c.depth >= 0).length;
@@ -317,7 +329,7 @@ class Importer {
     }
   }
 
-  Future<void> _comic(Item item, _Job job, String dir, bool move) async {
+  Future<List<Chapter>> _comic(Item item, _Job job, String dir, bool move) async {
     final out = p.join(dir, item.file);
     if (job.folder) {
       await packFolder(job.files, out);
@@ -333,6 +345,16 @@ class Importer {
       item.units = comic.pages.length;
       if (comic.rightToLeft) item.extra['mode'] = 'rtl';
       await _cover(item, dir, await comic.page(0));
+      final issues = <Chapter>[];
+      String? last;
+      for (final (n, page) in comic.pages.indexed) {
+        final folder = p.posix.dirname(page);
+        if (folder != last) issues.add(Chapter(p.posix.basename(folder), n, 0));
+        last = folder;
+      }
+      if (issues.length < 2) return const [];
+      item.extra['issues'] = issues.length;
+      return issues;
     } finally {
       await comic.close();
     }

@@ -19,8 +19,7 @@ class ComicBook {
 
   static Future<ComicBook> open(String path) async {
     final zip = await ZipReader.open(path);
-    final pages = zip.entries.keys.where((n) => _image.hasMatch(n) && !n.contains('__MACOSX') && !p.basename(n).startsWith('.')).toList()
-      ..sort(naturalCompare);
+    final pages = zip.entries.keys.where((n) => _image.hasMatch(n) && !n.contains('__MACOSX') && !p.basename(n).startsWith('.')).toList()..sort(naturalCompare);
     if (pages.isEmpty) {
       await zip.close();
       throw const FormatException('There are no pictures in this comic');
