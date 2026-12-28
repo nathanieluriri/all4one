@@ -1,0 +1,57 @@
+import 'dart:ffi';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:ffi/ffi.dart';
+
+import 'book.dart';
+
+@Native<Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Int32>)>(symbol: 'a4_unpack')
+external int _unpack(Pointer<Utf8> path, Pointer<Utf8> dir, Pointer<Utf8> ends, Pointer<Int32> state);
+
+const imageEnds = '.jpg|.jpeg|.png|.gif|.webp|.bmp|comicinfo.xml';
+
+/// Takes the pictures out of a RAR, 7z or tar file. Returns their names; file
+/// number i in [dir] belongs to name i.
+Future<List<String>> unpackArchive(String path, String dir, {String ends = imageEnds}) async {
+  await Directory(dir).create(recursive: true);
+  final code = await Isolate.run(() {
+    final a = path.toNativeUtf8(), b = dir.toNativeUtf8(), c = ends.toNativeUtf8();
+    final state = calloc<Int32>(2);
+    try {
+      return _unpack(a, b, c, state);
+    } finally {
+      malloc
+        ..free(a)
+        ..free(b)
+        ..free(c);
+      calloc.free(state);
+    }
+  });
+  if (code == 2) throw const FormatException('This archive has a password or a method that can\'t be read');
+  if (code == 3) throw FileSystemException('Couldn\'t write the pages', dir);
+  if (code != 0) throw const FormatException('This archive is damaged');
+  final names = await File('$dir/names').readAsString();
+  return names.split('\n').where((n) => n.isNotEmpty).toList();
+}
+
+/// What a file really is, whatever its name says. Many .cbr files are zips.
+Future<String?> sniff(String path) async {
+  final f = await File(path).open();
+  try {
+    final h = await f.read(300);
+    if (h.length < 8) return null;
+    bool at(int o, List<int> m) => h.length >= o + m.length && [for (var i = 0; i < m.length; i++) h[o + i] == m[i]].every((x) => x);
+    if (at(0, [0x50, 0x4b, 3, 4])) return 'zip';
+    if (at(0, [0x52, 0x61, 0x72, 0x21])) return 'rar';
+    if (at(0, [0x37, 0x7a, 0xbc, 0xaf])) return '7z';
+    if (at(257, 'ustar'.codeUnits)) return 'tar';
+    if (at(0, '%PDF'.codeUnits)) return 'pdf';
+    if (at(60, 'BOOKMOBI'.codeUnits)) return 'mobi';
+    if (at(0, 'TPZ0'.codeUnits) || at(0, [0xea, 0x44, 0x52, 0x4d])) throw const LockedFile();
+    if (at(4, 'ftypaax'.codeUnits)) throw const LockedFile();
+    return null;
+  } finally {
+    await f.close();
+  }
+}
