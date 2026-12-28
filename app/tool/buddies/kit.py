@@ -82,8 +82,8 @@ def scene(w, h, span, ground, samples):
 
     lamp((1.6, -4.2, 4.6), 2.6, 270, (1, .95, .88))
     lamp((5, -2.5, 1.2), 3, 70, (.82, .8, 1))
-    lamp((-3.4, 3.8, 2.4), 1.6, 230, (1, .84, .62), size_y=3.4)
-    lamp((3.6, 4.0, 2.2), 1.4, 170, (.80, .76, 1), size_y=3.4)
+    lamp((-3.4, 3.8, 2.4), 1.6, 165, (1, .84, .62), size_y=3.4)
+    lamp((3.6, 4.0, 2.2), 1.4, 120, (.80, .76, 1), size_y=3.4)
     return s
 
 
@@ -368,13 +368,21 @@ def eye(at, r, gaze, iris='B4640F', lid=0.0, lid_skin=None, white=True, pupil=.4
         w = unit(gaze + side * x + top * z)
         ball('spark', np.asarray(at) + w * r * .985, (r * .04, r * s, r * s), skin('spark', color=(1, 1, 1), glow=1.6, rough=.4), turn=tuple(Vector(w).to_track_quat('X', 'Z').to_euler()), fine=(20, 12))
     if lid > 0 and lid_skin is not None:
+        lid = min(1, lid / .92)
         for s in (1, -1):
-            shut = (1 - lid) * math.pi / 2 * 1.02
+            hood('lid', at, r * 1.05, gaze, s, (1 - lid) * math.pi / 2 * 1.02 + lid * SEAM[0] * s, lid_skin, lid_paint)
+        if lid > .97:
+            w = gaze * math.cos(SEAM[0]) + top * math.sin(SEAM[0])
+            x = np.linspace(-1.12, 1.12, 24)
+            tube('lash', [np.asarray(at) + r * 1.09 * (w * math.cos(k) + side * math.sin(k)) for k in x], lambda u: r * (.030 + .045 * np.sin(np.pi * u)), skin('lash', color=INK * 1.4, rough=.5), sides=10)
 
-            def cap(d, p, s=s, shut=shut):
-                return p
 
-            hood('lid', at, r * 1.05, gaze, s, shut, lid_skin, lid_paint)
+# Where closed lids meet: above the middle for a happy eye, below for a sleepy one.
+SEAM = [-.2]
+
+
+def mood(kind):
+    SEAM[0] = {'listen': .34, 'sleep': -.46}.get(kind, -.2)
 
 
 def hood(name, at, r, gaze, s, open_, mat, paint=None):
@@ -397,13 +405,13 @@ def hood(name, at, r, gaze, s, open_, mat, paint=None):
     return o
 
 
-def headphones(at, m, wide, tall, back=0.0, size=1.0):
+def headphones(at, m, wide, tall, back=0.0, size=1.0, over=None):
     """For listening. [wide] and [tall] are how far the ears and the top are from [at]."""
     at, m = np.asarray(at, float), np.asarray(m, float)
     violet = skin('violet', color=rgb('8B6CF0'), rough=.28, coat=.8)
     soft_ = skin('cushion', color=rgb('2A2140'), rough=.7)
     a = np.linspace(-.12 * math.pi, 1.12 * math.pi, 40)
-    band = np.array([at + m @ np.array([back, math.cos(x) * wide * 1.06, max(math.sin(x), -.3) * tall * 1.07]) for x in a])
+    band = np.asarray(over) if over is not None else np.array([at + m @ np.array([back, math.cos(x) * wide * 1.06, max(math.sin(x), -.3) * tall * 1.07]) for x in a])
     tube('band', band, lambda u: .034 * size, violet, sides=16, wide=1.5, high=.75, up=tuple(m @ np.array([1, 0, 0])))
     for q in (1, -1):
         c = at + m @ np.array([back, wide * 1.04 * q, -.02])
@@ -427,6 +435,20 @@ def turn_all(yaw):
             o.matrix_world = m @ o.matrix_world
 
 
-def shoot(path):
-    bpy.context.scene.render.filepath = path
+def shoot(path, shadow=False):
+    """The buddy without its shadow, or the shadow by itself, which is soft
+    enough for a small picture."""
+    s = bpy.context.scene
+    keep = s.cycles.samples, s.render.resolution_percentage
+    for o in bpy.data.objects:
+        if o.type in ('CAMERA', 'LIGHT'):
+            continue
+        if o.name == 'floor':
+            o.hide_render = not shadow
+        else:
+            o.visible_camera = not shadow
+    if shadow:
+        s.cycles.samples, s.render.resolution_percentage = 12, 40
+    s.render.filepath = path
     bpy.ops.render.render(write_still=True)
+    s.cycles.samples, s.render.resolution_percentage = keep

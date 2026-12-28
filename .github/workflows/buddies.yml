@@ -18,6 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         name: [silk, pip, inko, tako, lumen]
+        part: [0, 1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,15 +27,30 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -yqq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0
           pip install -q bpy==5.3.1 numpy pillow
-      - run: python app/tool/buddies/make.py ${{ matrix.name }} out | grep -v "Saved\|^Fra"
+      - run: python app/tool/buddies/make.py ${{ matrix.name }} shots ${{ matrix.part }} 2 | grep -v "Saved\|^Fra"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.name }}-${{ matrix.part }}
+          path: shots
+          retention-days: 3
+
+  pack:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shots-*
+          merge-multiple: true
+          path: shots
       # Kept on a draft release, which only people with access to this repository see.
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          for n in 1 2 3 4 5 6; do
-            gh release view buddies-work > /dev/null 2>&1 && break
-            [ "${{ matrix.name }}" = silk ] && gh release create buddies-work --draft --prerelease --title "Buddy pictures" --notes "Made by app/tool/buddies" && break
-            sleep 10
-          done
+          pip install -q numpy pillow
+          for n in silk pip inko tako lumen; do python app/tool/buddies/pack.py shots/$n out; done
+          gh release view buddies-work > /dev/null 2>&1 || gh release create buddies-work --draft --prerelease --title "Buddy pictures" --notes "Made by app/tool/buddies"
+          (cd shots && zip -qr0 ../out/shots.zip .)
           gh release upload buddies-work out/* --clobber

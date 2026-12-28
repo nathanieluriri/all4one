@@ -56,8 +56,8 @@ def build(kind, t):
         front, back, lift = .58, -.80, .26 + .02 * math.sin(ph)
     if kind == 'air':
         # Tucked into a ball.
-        a = np.linspace(-.35 * math.pi, 1.42 * math.pi, 80)
-        body = np.stack([-.06 - .40 * np.cos(a + ph * 0), np.zeros(80), .98 + .40 * np.sin(a)], 1)[::-1]
+        a = np.linspace(-.80 * math.pi, .78 * math.pi, 80) + .10 * math.sin(ph)
+        body = np.stack([-.10 - .40 * np.cos(a), np.zeros(80), .92 + .40 * np.sin(a)], 1)
     else:
         body = arch(back, front, LONG if kind != 'sleep' else 1.98, lift)
         body[:, 2] += r * .98
@@ -100,9 +100,9 @@ def build(kind, t):
     # Head
     c, f, side, top = at(1)
     up = np.array([0, 0, 1.0])
-    face = unit(np.array([1, -.16, .02])) if kind not in ('air', 'sleep') else unit(np.array([1, 0, -.10 if kind == 'sleep' else -.8]))
+    face = unit(np.array([1, -.16, .02])) if kind not in ('air', 'sleep') else unit(np.array([1, -.16, -.10 if kind == 'sleep' else -.12]))
     R = .345
-    h = c + face * .20 + up * (.10 if kind != 'air' else -.06)
+    h = c + face * .20 + up * (.10 if kind != 'air' else -.02)
     if kind == 'sleep':
         h = c + face * .24 + up * .07
     pitch = -math.asin(face[2])
