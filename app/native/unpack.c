@@ -39,10 +39,11 @@ static FILE *open_utf8(const char *path, const char *mode) {
 #endif
 }
 
-/* ends is a list such as ".jpg|.png|comicinfo.xml", in lower case. */
+/* ends is a list such as ".jpg|.png|comicinfo.xml", in lower case. Empty takes everything. */
 static int wanted(const Out *out, const char *name) {
   size_t n = strlen(name);
   if (strstr(name, "__MACOSX")) return 0;
+  if (!*out->ends) return 1;
   for (const char *e = out->ends; *e;) {
     size_t m = strcspn(e, "|"), k = 0;
     while (n >= m && k < m) {
@@ -71,6 +72,7 @@ static FILE *next_file(Out *out, const char *name) {
 static int unpack_archive(const char *path, Out *out) {
   struct archive *a = archive_read_new();
   int result = A4_OK;
+  archive_read_support_filter_bzip2(a);
   archive_read_support_format_rar(a);
   archive_read_support_format_rar5(a);
   archive_read_support_format_tar(a);

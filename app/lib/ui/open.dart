@@ -45,10 +45,7 @@ Future<void> _slideUp(BuildContext context, Widget page) => Navigator.of(context
   ),
 );
 
-void openSound(BuildContext context, Sound sound) {
-  if (sound is Player) {
-    _slideUp(context, const PlayerScreen());
-  } else if (sound.item case final i?) {
-    openBook(context, i, place: const {'here': true});
-  }
+Future<void> openSound(BuildContext context, Sound sound, {bool along = false}) async {
+  if (sound is Player) return _slideUp(context, PlayerScreen(along: along));
+  if (sound.item case final i?) await openBook(context, i, place: const {'here': true});
 }

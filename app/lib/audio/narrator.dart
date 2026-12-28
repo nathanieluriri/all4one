@@ -1,0 +1,435 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:media_kit/media_kit.dart' as mk;
+import 'package:path/path.dart' as p;
+
+import '../data/library.dart';
+import '../data/models.dart';
+import '../data/settings.dart';
+import '../platform/files.dart';
+import '../reader/document.dart';
+import '../reader/piece.dart' show Run;
+import 'packs.dart';
+import 'player.dart' show Sleep;
+import 'sentences.dart';
+import 'sound.dart';
+import 'voices.dart';
+
+/// Reads an ebook out loud, sentence by sentence, with speech made on this
+/// device. Finished sentences are kept, so going back is instant.
+class Narrator extends Sound {
+  Narrator(this.lib, this.settings, this.packs, this.cache);
+  final Library lib;
+  final Settings settings;
+  final PackStore packs;
+  final String cache;
+
+  @override
+  Item? item;
+  Document? doc;
+  int section = 0, _at = 0;
+  List<Sentence> _list = const [];
+  List<Spoken> words = const [];
+
+  /// Getting the next sentence ready.
+  bool waiting = false;
+  String? problem;
+  @override
+  bool playing = false;
+  @override
+  double speed = 1;
+  Sleep? sleep;
+  DateTime? _sleepAt;
+  Voice? voice;
+
+  mk.Player? _mk;
+  NaturalSpeaker? _speaker;
+  Future<NaturalSpeaker>? _starting;
+  final _clips = <(int, int), Future<Clip>>{};
+  final _clock = Stopwatch();
+  int _base = 0, _length = 0, _round = 0;
+  Sitting? _sitting;
+  int _slow = 0;
+
+  Sentence? get sentence => _at < _list.length ? _list[_at] : null;
+  int get chapter => doc == null ? 0 : doc!.chapterAt(section, sentence?.from ?? 0);
+
+  @override
+  String get heading => item?.title ?? '';
+  String get chapterTitle => doc == null || doc!.chapters.isEmpty ? '' : chapterName(doc!.chapters[chapter].title, chapter);
+  @override
+  String get line => chapterTitle.isEmpty ? 'Narrating' : chapterTitle;
+  @override
+  double get part => doc == null ? 0 : doc!.partOf(chapter, section, sentence?.from ?? 0);
+  @override
+  int get chapterLengthMs {
+    final d = doc;
+    if (d == null || d.chapters.isEmpty) return 1;
+    final (s, o) = d.endOf(chapter);
+    return max(1, (d.global(s, o) - d.global(d.chapters[chapter].a, d.chapters[chapter].b)) * 68);
+  }
+
+  @override
+  int get chapterMs => (part * chapterLengthMs).round();
+
+  /// Milliseconds into the sentence, smooth between the engine's reports.
+  int get sentenceMs => min(_length, _base + (_clock.isRunning ? (_clock.elapsedMicroseconds * speed / 1000).round() : 0));
+  int get sentenceLength => _length;
+
+  Spoken? get word {
+    final now = sentenceMs;
+    Spoken? hit;
+    for (final w in words) {
+      if (w.start > now) break;
+      hit = w;
+    }
+    return hit;
+  }
+
+  Run? get sentenceRun => sentence == null ? null : Run(section, sentence!.from, sentence!.to);
+  Run? get wordRun {
+    final w = word, s = sentence;
+    return w == null || s == null ? null : Run(section, s.from + w.from, s.from + w.to);
+  }
+
+  String? get sleepLabel => sleep == null
+      ? null
+      : sleep!.chapter
+          ? 'End of ch.'
+          : '${max(1, (_sleepAt!.difference(DateTime.now()).inSeconds / 60).ceil())} min';
+
+  void setSleep(Sleep? s) {
+    sleep = s;
+    _sleepAt = s == null || s.chapter ? null : DateTime.now().add(Duration(minutes: s.minutes));
+    notifyListeners();
+  }
+
+  /// The voice from the settings, if it can speak right now.
+  Future<Voice?> pickVoice() async {
+    final want = settings.voice;
+    final natural = packs.ready(Pack.voices);
+    if (natural && !want.startsWith('sys:') && !(settings.systemVoiceOnSlow && await Files.lowMemory && (await SystemVoices.all()).isNotEmpty)) {
+      return naturalVoices.firstWhere((v) => v.id == want, orElse: () => naturalVoices.first);
+    }
+    final all = await SystemVoices.all();
+    if (all.isEmpty) return natural ? naturalVoices.first : null;
+    return all.where((v) => v.id == want).firstOrNull ?? all.first;
+  }
+
+  /// Starts at the sentence that holds [offset].
+  Future<void> start(Item book, {int? s, int? o}) async {
+    final v = await pickVoice();
+    if (v == null) return;
+    voice = v;
+    if (item?.id != book.id || doc == null) {
+      await close();
+      item = book;
+      doc = await Document.open(lib, book);
+      speed = (book.extra['speed'] as num?)?.toDouble() ?? settings.speed;
+      _sitting = Sitting(lib, book, Act.listen, () => book.progress);
+      setSleep(Sleep.parse(settings.sleep));
+    }
+    await jump(s ?? book.place?['s'] as int? ?? 0, o ?? book.place?['o'] as int? ?? 0);
+  }
+
+  Future<void> jump(int s, int o) async {
+    final d = doc;
+    if (d == null) return;
+    final round = ++_round;
+    _stopClock(0);
+    words = const [];
+    if (s != section || _list.isEmpty) {
+      section = s;
+      _list = sentencesOf(await d.doc(s));
+      if (round != _round) return;
+    }
+    _at = 0;
+    for (final (i, x) in _list.indexed) {
+      if (x.from <= o || i == 0) _at = i;
+    }
+    if (_list.isEmpty) return _section(1, round);
+    await _say(round);
+  }
+
+  Future<void> _section(int dir, int round) async {
+    final d = doc!;
+    var s = section + dir;
+    while (s >= 0 && s < d.sections) {
+      final l = sentencesOf(await d.doc(s));
+      if (round != _round) return;
+      if (l.isNotEmpty) {
+        section = s;
+        _list = l;
+        _at = dir > 0 ? 0 : l.length - 1;
+        return _say(round);
+      }
+      s += dir;
+    }
+    await _finish();
+  }
+
+  Future<void> _finish() async {
+    playing = false;
+    _stopClock(_length);
+    _sitting?.rest();
+    final i = item!;
+    lib.moveTo(i, place: i.place!, progress: 1, unit: max(0, i.units - 1));
+    notifyListeners();
+  }
+
+  Future<mk.Player> _engine() async {
+    if (_mk case final m?) return m;
+    final m = _mk = mk.Player(configuration: const mk.PlayerConfiguration(title: 'all4one'));
+    final n = m.platform! as mk.NativePlayer;
+    await n.setProperty('audio-client-name', 'all4one');
+    // Keeps the device open between sentences.
+    await n.setProperty('gapless-audio', 'yes');
+    await n.setProperty('audio-stream-silence', 'yes');
+    m.stream.position.listen((d) {
+      if (!playing || waiting) return;
+      _base = d.inMilliseconds;
+      _clock
+        ..reset()
+        ..start();
+    });
+    m.stream.completed.listen((v) {
+      if (v && playing && !waiting) _next();
+    });
+    return m;
+  }
+
+  void _stopClock(int at) {
+    _clock
+      ..stop()
+      ..reset();
+    _base = at;
+  }
+
+  String _file(Sentence x) => p.join(cache, item!.id, '${sha1.convert('${voice!.id}|${x.text}'.codeUnits).toString().substring(0, 20)}.wav');
+
+  Future<Clip> _clip(int s, int n, Sentence x) => _clips[(s, n)] ??= () async {
+        final file = File(_file(x)), v = voice!;
+        if (!file.existsSync()) {
+          await file.parent.create(recursive: true);
+          final text = x.text.replaceAll(RegExp(r'[_*]+'), ' ').replaceAll('\n', ' ');
+          final watch = Stopwatch()..start();
+          if (v.natural) {
+            _starting ??= NaturalSpeaker.start(packs.dir(Pack.voices));
+            _speaker = await _starting!;
+            await _speaker!.make(text, v.sid, file.path);
+          } else {
+            await SystemVoices.make(text, v.id, file.path);
+          }
+          final clip = await readClip(file.path);
+          if (v.natural && clip.ms > 1500) _slow = watch.elapsedMilliseconds > clip.ms * 1.1 ? _slow + 1 : 0;
+          return clip;
+        }
+        return readClip(file.path);
+      }();
+
+  Future<void> _say(int round) async {
+    final x = _list[_at];
+    waiting = true;
+    playing = true;
+    problem = null;
+    words = const [];
+    _stopClock(0);
+    notifyListeners();
+    final Clip clip;
+    try {
+      clip = await _clip(section, _at, x);
+    } on Object catch (e) {
+      if (round != _round) return;
+      debugPrint('narrate: $e');
+      _clips.clear();
+      _starting = null;
+      playing = waiting = false;
+      problem = 'This voice couldn\'t speak. Try another one in Listening settings.';
+      _sitting?.rest();
+      notifyListeners();
+      return;
+    }
+    if (round != _round) return;
+    _length = clip.ms;
+    words = timeWords(x.text, clip.ms, clip.quiet);
+    final m = await _engine();
+    waiting = false;
+    _sitting?.go();
+    _sitting?.tick();
+    await m.open(mk.Media(Uri.file(clip.path).toString()), play: playing);
+    await m.setRate(speed);
+    if (playing) _clock.start();
+    final d = doc!;
+    lib.moveTo(item!, place: {'s': section, 'o': x.from}, progress: min(.99, d.progress(section, x.from)), unit: d.chapterAt(section, x.from), quiet: true);
+    notifyListeners();
+    unawaited(_ahead(round));
+    if (_slow >= 3 && settings.systemVoiceOnSlow) {
+      _slow = 0;
+      final all = await SystemVoices.all();
+      if (all.isNotEmpty && voice!.natural) {
+        voice = all.first;
+        _clips.clear();
+        problem = 'This device makes natural speech too slowly, so ${all.first.name} took over. You can turn that off in Listening settings.';
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Makes the next few sentences while this one plays.
+  Future<void> _ahead(int round) async {
+    for (var i = _at + 1; i < min(_list.length, _at + 4); i++) {
+      if (round != _round) return;
+      try {
+        await _clip(section, i, _list[i]);
+      } on Object {
+        unawaited(_clips.remove((section, i)));
+        return;
+      }
+    }
+    if (_clips.length > 60) _clips.remove(_clips.keys.first);
+  }
+
+  Future<void> _next() async {
+    final round = ++_round, before = chapter;
+    if (_sleepAt != null && !DateTime.now().isBefore(_sleepAt!)) {
+      setSleep(null);
+      return pause();
+    }
+    if (_at + 1 < _list.length) {
+      final gap = _list[_at].heading || _list[_at + 1].heading;
+      if ((sleep?.chapter ?? false) && doc!.chapterAt(section, _list[_at + 1].from) != before) {
+        setSleep(null);
+        return pause();
+      }
+      if (gap) await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (round != _round) return;
+      _at++;
+      return _say(round);
+    }
+    if (sleep?.chapter ?? false) {
+      setSleep(null);
+      return pause();
+    }
+    await _section(1, round);
+  }
+
+  @override
+  Future<void> play() async {
+    if (item == null || playing) return;
+    if (_mk == null || _length == 0 || (_mk!.state.completed && !waiting)) return _say(++_round);
+    playing = true;
+    _sitting?.go();
+    _clock.start();
+    notifyListeners();
+    await _mk!.play();
+  }
+
+  @override
+  Future<void> pause() async {
+    playing = false;
+    _base = sentenceMs;
+    _clock
+      ..stop()
+      ..reset();
+    _sitting?.rest();
+    notifyListeners();
+    await _mk?.pause();
+  }
+
+  Future<void> _step(int by) async {
+    final round = ++_round;
+    final to = _at + by;
+    if (to < 0) return _section(-1, round);
+    if (to >= _list.length) return _section(1, round);
+    _at = to;
+    await _say(round);
+  }
+
+  @override
+  Future<void> back() => _step(sentenceMs > 2500 ? 0 : -1);
+  @override
+  Future<void> forward() => _step(1);
+
+  @override
+  Future<void> nextChapter() async {
+    final d = doc;
+    if (d == null || chapter + 1 >= d.chapters.length) return;
+    final c = d.chapters[chapter + 1];
+    await jump(c.a, c.b);
+  }
+
+  @override
+  Future<void> previousChapter() async {
+    final d = doc;
+    if (d == null || d.chapters.isEmpty) return;
+    final here = d.chapters[chapter];
+    final start = here.a == section && _at < _list.length && _list.take(_at).where((x) => x.from >= here.b).length < 2;
+    final c = d.chapters[max(0, start ? chapter - 1 : chapter)];
+    await jump(c.a, c.b);
+  }
+
+  @override
+  Future<void> seekInChapter(int ms) async {
+    final d = doc;
+    if (d == null || d.chapters.isEmpty) return;
+    final c = d.chapters[chapter];
+    final (es, eo) = d.endOf(chapter);
+    final a = d.global(c.a, c.b), b = d.global(es, eo);
+    final (s, o) = d.at((a + (b - a) * ms / chapterLengthMs) / d.total);
+    await jump(s, o);
+  }
+
+  Future<void> setSpeed(double v) async {
+    speed = double.parse(v.clamp(.5, 3).toStringAsFixed(2));
+    item?.extra['speed'] = speed;
+    if (item != null) lib.store.putItem(item!);
+    _base = sentenceMs;
+    if (_clock.isRunning) _clock.reset();
+    await _mk?.setRate(speed);
+    notifyListeners();
+  }
+
+  Future<void> setVoice(Voice v) async {
+    settings.set('voice', v.id);
+    final use = await pickVoice();
+    if (use == null || item == null) return;
+    voice = v.natural == use.natural ? v : use;
+    _clips.clear();
+    if (playing) {
+      await _say(++_round);
+    } else {
+      _length = 0;
+      notifyListeners();
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    _round++;
+    playing = waiting = false;
+    _sitting?.rest();
+    _sitting = null;
+    await _mk?.stop();
+    _speaker?.stop();
+    _speaker = null;
+    _starting = null;
+    _clips.clear();
+    final d = doc;
+    doc = null;
+    item = null;
+    _list = const [];
+    words = const [];
+    await d?.close();
+    notifyListeners();
+  }
+
+  Future<void> shutDown() async {
+    await close();
+    await _mk?.dispose();
+    _mk = null;
+  }
+}

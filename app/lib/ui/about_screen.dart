@@ -54,7 +54,7 @@ class _LicencesScreenState extends State<LicencesScreen> {
     for (final (n, f) in const [('Reddit Sans', 'RedditSans'), ('Literata', 'literata'), ('Atkinson Hyperlegible', 'atkinsonhyperlegiblenext')]) {
       by['$n (font)'] = StringBuffer(await rootBundle.loadString('assets/fonts/OFL-$f.txt'));
     }
-    for (final (n, f) in const [('libarchive', 'libarchive'), ('Lucide (icons)', 'lucide')]) {
+    for (final (n, f) in const [('libarchive', 'libarchive'), ('bzip2', 'bzip2'), ('Lucide (icons)', 'lucide')]) {
       by[n] = StringBuffer(await rootBundle.loadString('assets/licences/$f.txt'));
     }
     final names = by.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));

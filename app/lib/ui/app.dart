@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../audio/matcher.dart';
+import '../audio/narrator.dart';
+import '../audio/packs.dart';
 import '../audio/player.dart';
 import '../audio/sound.dart';
 import '../data/db.dart';
@@ -14,9 +17,10 @@ import '../data/settings.dart';
 
 /// Everything that lives as long as the app does.
 class App {
-  App._(this.dir, this.store, this.settings, this.lib) : importer = Importer(lib), player = Player(lib, settings) {
+  App._(this.dir, this.store, this.settings, this.lib) : importer = Importer(lib), player = Player(lib, settings), packs = PackStore(p.join(dir, 'models')) {
     Importer.measure = Player.measure;
     player.addListener(_follow);
+    narrator.addListener(_follow);
   }
 
   factory App.open(String dir) {
@@ -32,13 +36,19 @@ class App {
   final Library lib;
   final Importer importer;
   final Player player;
+  final PackStore packs;
+  late final narrator = Narrator(lib, settings, packs, p.join(dir, 'speech'));
+
+  late final matcher = Matcher(lib, packs, p.join(dir, 'models'));
 
   /// The audiobook or narration that the mini player shows.
   final sound = ValueNotifier<Sound?>(null);
 
   void _follow() {
-    if (player.item != null && sound.value != player && player.playing) use(player);
-    if (player.item == null && sound.value == player) sound.value = null;
+    for (final s in <Sound>[player, narrator]) {
+      if (s.item != null && sound.value != s && s.playing) use(s);
+      if (s.item == null && sound.value == s) sound.value = null;
+    }
   }
 
   /// Only one thing talks at a time.
@@ -55,6 +65,7 @@ class App {
   Item? get nowPlaying => sound.value?.item;
 
   Future<void> close() async {
+    await narrator.shutDown();
     await player.shutDown();
     store.close();
   }

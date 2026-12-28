@@ -118,22 +118,34 @@ class Pairing {
   int msAt(int section, int offset) {
     final g = globalOf(section, offset);
     if (total == 0) return 0;
+    for (final points in _anchors.values) {
+      if (points.length < 2 || g < points.first.$2 || g > points.last.$2) continue;
+      return _between(points, g);
+    }
     for (final e in chapterOf.entries) {
       final s = startOf(e.value), t = endOf(e.value);
       if (g < s || g >= t) continue;
       final a = audioChapters[e.key];
-      final points = _anchors[e.key];
-      if (points != null && points.length > 1) {
-        for (var k = 1; k < points.length; k++) {
-          final (m1, c1) = points[k];
-          final (m0, c0) = points[k - 1];
-          if (g <= c1) return m0 + ((m1 - m0) * (g - c0) / max(1, c1 - c0)).round().clamp(0, m1 - m0);
-        }
-        return points.last.$1;
-      }
       return a.a + ((a.b - a.a) * (g - s) / max(1, t - s)).round();
     }
     return (audio.durationMs * g / total).round();
+  }
+
+  static int _between(List<(int, int)> points, int g) {
+    var lo = 0, hi = points.length - 1;
+    while (lo + 1 < hi) {
+      final m = (lo + hi) ~/ 2;
+      points[m].$2 <= g ? lo = m : hi = m;
+    }
+    final (m0, c0) = points[lo];
+    final (m1, c1) = points[hi];
+    return m0 + ((m1 - m0) * (g - c0) / max(1, c1 - c0)).round().clamp(0, max(0, m1 - m0));
+  }
+
+  /// The part of the text that a matched chapter covers.
+  (int, int)? matchedRange(int audioChapter) {
+    final p = _anchors[audioChapter];
+    return p == null || p.length < 2 ? null : (p.first.$2, p.last.$2 + 1);
   }
 
   double progressOf(int section, int offset) => total == 0 ? 0 : globalOf(section, offset) / total;

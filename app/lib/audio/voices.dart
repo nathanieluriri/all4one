@@ -1,0 +1,240 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
+
+class Voice {
+  const Voice(this.id, this.name, this.accent, {this.sid = -1});
+  final String id, name, accent;
+
+  /// Its number in the Kokoro pack, or -1 for a voice of the system.
+  final int sid;
+  bool get natural => sid >= 0;
+}
+
+const naturalVoices = [
+  Voice('af_heart', 'Heart', 'US English', sid: 3),
+  Voice('af_bella', 'Bella', 'US English', sid: 2),
+  Voice('af_nicole', 'Nicole', 'US English, whispered', sid: 6),
+  Voice('af_sarah', 'Sarah', 'US English', sid: 9),
+  Voice('af_nova', 'Nova', 'US English', sid: 7),
+  Voice('am_michael', 'Michael', 'US English', sid: 16),
+  Voice('am_fenrir', 'Fenrir', 'US English', sid: 14),
+  Voice('am_puck', 'Puck', 'US English', sid: 18),
+  Voice('bf_emma', 'Emma', 'British English', sid: 21),
+  Voice('bf_isabella', 'Isabella', 'British English', sid: 22),
+  Voice('bm_george', 'George', 'British English', sid: 26),
+  Voice('bm_fable', 'Fable', 'British English', sid: 25),
+];
+
+/// A spoken sentence as a sound file, with where its quiet parts are.
+class Clip {
+  const Clip(this.path, this.ms, this.quiet);
+  final String path;
+  final int ms;
+  final List<(int, int)> quiet;
+}
+
+/// Voices that come with the device: Android's and Windows' own, and espeak-ng
+/// on Linux when it is installed.
+abstract final class SystemVoices {
+  static const _channel = MethodChannel('all4one/speech');
+  static List<Voice>? _all;
+
+  static Future<List<Voice>> all() async {
+    if (_all != null) return _all!;
+    try {
+      if (Platform.isLinux) {
+        final has = await Process.run('espeak-ng', ['--version']);
+        return _all = has.exitCode == 0
+            ? const [Voice('sys:en-us', 'espeak US', 'Built into Linux, robotic'), Voice('sys:en-gb', 'espeak UK', 'Built into Linux, robotic')]
+            : const [];
+      }
+      final list = await _channel.invokeListMethod<Map<Object?, Object?>>('voices') ?? const [];
+      return _all = [for (final v in list) Voice('sys:${v['id']}', '${v['name']}', '${v['lang']}')];
+    } on Object {
+      return _all = const [];
+    }
+  }
+
+  static Future<void> make(String text, String voice, String out) async {
+    final id = voice.startsWith('sys:') ? voice.substring(4) : '';
+    if (Platform.isLinux) {
+      final r = await Process.run('espeak-ng', ['-v', id.isEmpty ? 'en-us' : id, '-s', '160', '-w', out, '--', text]);
+      if (r.exitCode != 0) throw ProcessException('espeak-ng', const [], '${r.stderr}');
+    } else {
+      await _channel.invokeMethod<void>('say', {'text': text, 'voice': id, 'path': out});
+    }
+  }
+}
+
+class _Ask {
+  _Ask(this.id, this.text, this.sid, this.out);
+  final int id, sid;
+  final String text, out;
+}
+
+/// Runs the Kokoro model away from the screen's own work.
+class NaturalSpeaker {
+  NaturalSpeaker._(this._isolate, this._to, this._from);
+  final Isolate _isolate;
+  final SendPort _to;
+  final ReceivePort _from;
+  final _waiting = <int, Completer<void>>{};
+  int _next = 0;
+
+  static Future<NaturalSpeaker> start(String dir) async {
+    final from = ReceivePort();
+    final first = Completer<Object?>();
+    late NaturalSpeaker me;
+    from.listen((m) {
+      if (!first.isCompleted) return first.complete(m);
+      final (int id, String? error) = m as (int, String?);
+      final c = me._waiting.remove(id);
+      error == null ? c?.complete() : c?.completeError(StateError(error));
+    });
+    final threads = max(1, min(4, Platform.numberOfProcessors ~/ 2));
+    final isolate = await Isolate.spawn(_run, (from.sendPort, dir, threads));
+    final hello = await first.future;
+    if (hello is! SendPort) {
+      from.close();
+      throw StateError('$hello');
+    }
+    return me = NaturalSpeaker._(isolate, hello, from);
+  }
+
+  Future<void> make(String text, int sid, String out) {
+    final id = _next++, c = _waiting[id] = Completer<void>();
+    _to.send(_Ask(id, text, sid, out));
+    return c.future;
+  }
+
+  void stop() {
+    _isolate.kill(priority: Isolate.immediate);
+    _from.close();
+    for (final c in _waiting.values) {
+      c.completeError(StateError('stopped'));
+    }
+    _waiting.clear();
+  }
+
+  static void _run((SendPort, String, int) start) {
+    final (to, dir, threads) = start;
+    final sherpa.OfflineTts tts;
+    try {
+      sherpa.initBindings();
+      String at(String n) => p.join(dir, n);
+      tts = sherpa.OfflineTts(sherpa.OfflineTtsConfig(
+        model: sherpa.OfflineTtsModelConfig(
+          kokoro: sherpa.OfflineTtsKokoroModelConfig(
+            model: at('model.int8.onnx'),
+            voices: at('voices.bin'),
+            tokens: at('tokens.txt'),
+            dataDir: at('espeak-ng-data'),
+            lexicon: at('lexicon-us-en.txt'),
+          ),
+          numThreads: threads,
+          debug: false,
+        ),
+        maxNumSentences: 1,
+      ));
+    } on Object catch (e) {
+      to.send('$e');
+      return;
+    }
+    final from = ReceivePort();
+    to.send(from.sendPort);
+    from.listen((m) {
+      final a = m as _Ask;
+      try {
+        final audio = tts.generate(text: a.text, sid: a.sid);
+        if (audio.samples.isEmpty) throw StateError('no sound');
+        writeWav(a.out, audio.samples, audio.sampleRate);
+        to.send((a.id, null));
+      } on Object catch (e) {
+        to.send((a.id, '$e'));
+      }
+    });
+  }
+}
+
+void writeWav(String path, Float32List samples, int rate) {
+  final n = samples.length;
+  final b = ByteData(44 + n * 2);
+  void tag(int at, String s) {
+    for (var i = 0; i < 4; i++) {
+      b.setUint8(at + i, s.codeUnitAt(i));
+    }
+  }
+
+  const e = Endian.little;
+  tag(0, 'RIFF');
+  b.setUint32(4, 36 + n * 2, e);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  b
+    ..setUint32(16, 16, e)
+    ..setUint16(20, 1, e)
+    ..setUint16(22, 1, e)
+    ..setUint32(24, rate, e)
+    ..setUint32(28, rate * 2, e)
+    ..setUint16(32, 2, e)
+    ..setUint16(34, 16, e);
+  tag(36, 'data');
+  b.setUint32(40, n * 2, e);
+  for (var i = 0; i < n; i++) {
+    b.setInt16(44 + i * 2, (samples[i].clamp(-1.0, 1.0) * 32767).round(), e);
+  }
+  File('$path.part')
+    ..writeAsBytesSync(b.buffer.asUint8List())
+    ..renameSync(path);
+}
+
+/// Reads a sound file's length and its quiet stretches.
+Future<Clip> readClip(String path) => Isolate.run(() {
+      final bytes = File(path).readAsBytesSync(), v = ByteData.sublistView(bytes);
+      var at = 12, rate = 24000, channels = 1, bits = 16, data = 44, size = max(0, bytes.length - 44);
+      while (at + 8 <= bytes.length) {
+        final id = String.fromCharCodes(bytes, at, at + 4), len = v.getUint32(at + 4, Endian.little);
+        if (id == 'fmt ') {
+          channels = v.getUint16(at + 10, Endian.little);
+          rate = v.getUint32(at + 12, Endian.little);
+          bits = v.getUint16(at + 22, Endian.little);
+        } else if (id == 'data') {
+          data = at + 8;
+          size = min(len, bytes.length - data);
+          break;
+        }
+        at += 8 + len + (len & 1);
+      }
+      if (bits != 16) return Clip(path, size * 1000 ~/ max(1, rate * channels * bits ~/ 8), const []);
+      final step = rate ~/ 100 * channels, n = size ~/ 2 ~/ max(1, step);
+      final loud = List.filled(n, 0.0);
+      var top = 0.0;
+      for (var i = 0; i < n; i++) {
+        var sum = 0.0;
+        for (var k = 0; k < step; k += channels) {
+          final s = v.getInt16(data + (i * step + k) * 2, Endian.little) / 32768;
+          sum += s * s;
+        }
+        loud[i] = sqrt(sum / (step / channels));
+        top = max(top, loud[i]);
+      }
+      final floor = max(.004, top * .045);
+      final quiet = <(int, int)>[];
+      var from = -1;
+      for (var i = 0; i <= n; i++) {
+        final still = i < n && loud[i] < floor;
+        if (still && from < 0) from = i;
+        if (!still && from >= 0) {
+          if (i - from >= 7 || from == 0 || i == n) quiet.add((from * 10, i * 10));
+          from = -1;
+        }
+      }
+      return Clip(path, n * 10, quiet);
+    });

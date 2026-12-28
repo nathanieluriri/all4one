@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import '../audio/player.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../ui/app.dart';
@@ -209,7 +210,9 @@ void _show(Library lib, String id) {
     ..item = i
     ..chapters = lib.store.chapters(id)
     ..ms = i.place!['ms'] as int
-    ..playing = true;
+    ..playing = true
+    ..sleep = const Sleep.chapterEnd()
+    ..reloadPairing();
   app.sound.value = p;
 }
 
@@ -258,6 +261,11 @@ Future<void> goDemo() async {
       final i = lib.everything.reduce((a, b) => a.addedAt.isAfter(b.addedAt) || a.id.length > 11 && b.id.length < 11 ? a : b);
       final at = rest.elementAtOrNull(0)?.split(',').map(int.parse).toList();
       await openBook(context, i, place: at == null ? null : {'s': at[0], 'o': at[1], 'page': at[0], 'ms': at[0]});
+    case 'along':
+      final a = lib.everything.where((i) => i.isAudio).reduce((a, b) => a.addedAt.isAfter(b.addedAt) ? a : b);
+      app.use(app.player);
+      await app.player.open(a, at: int.tryParse(rest.elementAtOrNull(0) ?? ''));
+      if (context.mounted) await openSound(context, app.player, along: true);
     case 'player':
       _show(lib, rest.first);
       openSound(context, app.player);

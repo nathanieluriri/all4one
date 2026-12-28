@@ -97,6 +97,7 @@ class Player extends Sound {
     await native.setProperty('volume-max', '200');
     await native.setProperty('audio-client-name', 'all4one');
     await native.setProperty('gapless-audio', 'weak');
+    await native.setProperty('audio-fallback-to-null', 'yes');
     await native.observeProperty('af-metadata/hush', _hush);
     _subs.addAll([
       p.stream.playing.listen((v) {
