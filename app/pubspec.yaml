@@ -1,5 +1,5 @@
 name: all4one
-description: "A new Flutter project."
+description: Reads every book, comic, paper and audiobook you own.
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -42,3 +42,56 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/OFL-RedditSans.txt
+    - assets/fonts/OFL-atkinsonhyperlegiblenext.txt
+    - assets/fonts/OFL-literata.txt
+  fonts:
+    - family: Reddit Sans
+      fonts:
+        - asset: assets/fonts/RedditSans-400.ttf
+          weight: 400
+        - asset: assets/fonts/RedditSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/RedditSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/RedditSans-700.ttf
+          weight: 700
+        - asset: assets/fonts/RedditSans-Italic-400.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/RedditSans-Italic-700.ttf
+          weight: 700
+          style: italic
+    - family: Reddit Sans Condensed
+      fonts:
+        - asset: assets/fonts/RedditSansCondensed-500.ttf
+          weight: 500
+        - asset: assets/fonts/RedditSansCondensed-700.ttf
+          weight: 700
+        - asset: assets/fonts/RedditSansCondensed-800.ttf
+          weight: 800
+    - family: Literata
+      fonts:
+        - asset: assets/fonts/Literata-400.ttf
+          weight: 400
+        - asset: assets/fonts/Literata-700.ttf
+          weight: 700
+        - asset: assets/fonts/Literata-Italic-400.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/Literata-Italic-700.ttf
+          weight: 700
+          style: italic
+    - family: Atkinson Hyperlegible
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegible-400.ttf
+          weight: 400
+        - asset: assets/fonts/AtkinsonHyperlegible-700.ttf
+          weight: 700
+        - asset: assets/fonts/AtkinsonHyperlegible-Italic-400.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/AtkinsonHyperlegible-Italic-700.ttf
+          weight: 700
+          style: italic
