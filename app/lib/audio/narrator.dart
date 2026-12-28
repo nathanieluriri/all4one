@@ -186,6 +186,7 @@ class Narrator extends Sound {
     final m = _mk = mk.Player(configuration: const mk.PlayerConfiguration(title: 'all4one'));
     final n = m.platform! as mk.NativePlayer;
     await n.setProperty('audio-client-name', 'all4one');
+    await n.setProperty('audio-fallback-to-null', 'yes');
     // Keeps the device open between sentences.
     await n.setProperty('gapless-audio', 'yes');
     await n.setProperty('audio-stream-silence', 'yes');

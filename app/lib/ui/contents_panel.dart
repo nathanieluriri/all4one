@@ -96,9 +96,11 @@ class _ContentsPanelState extends State<ContentsPanel> {
       if (job != _job || !mounted) return;
       for (final b in doc.blocks) {
         for (final m in want.allMatches(b.text)) {
-          final a = max(0, m.start - 40), z = min(b.text.length, m.end + 70);
+          var a = max(0, m.start - 40), z = min(b.text.length, m.end + 70);
+          if (a > 0) a = min(m.start, b.text.indexOf(' ', a) + 1);
+          if (z < b.text.length) z = max(m.end, b.text.lastIndexOf(' ', z));
           final ch = d.chapters.isEmpty ? '' : chapterName(d.chapters[d.chapterAt(s, b.start + m.start)].title, 0);
-          _hits.add(_Hit(Run(s, b.start + m.start, b.start + m.end), '${a > 0 ? '…' : ''}${b.text.substring(a, m.start)}', m[0]!, b.text.substring(m.end, z),
+          _hits.add(_Hit(Run(s, b.start + m.start, b.start + m.end), '${a > 0 ? '…' : ''}${b.text.substring(a, m.start)}', m[0]!, '${b.text.substring(m.end, z)}${z < b.text.length ? '…' : ''}',
               '${ch.isEmpty ? '' : '$ch · '}${percent(d.progress(s, b.start + m.start))}'));
         }
       }

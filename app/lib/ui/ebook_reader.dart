@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -746,7 +747,12 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
               if (dir > 0) _finished();
             },
           )
-        : _ScrollPages(
+        : NotificationListener<UserScrollNotification>(
+            onNotification: (n) {
+              if (_chrome && n.direction != ScrollDirection.idle) setState(() => _chrome = false);
+              return false;
+            },
+            child: _ScrollPages(
             key: _scroll,
             doc: d,
             round: _round,
@@ -764,6 +770,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
               setState(() {});
               _save(quiet: true);
             },
+            ),
           );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

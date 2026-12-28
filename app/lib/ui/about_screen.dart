@@ -54,8 +54,17 @@ class _LicencesScreenState extends State<LicencesScreen> {
     for (final (n, f) in const [('Reddit Sans', 'RedditSans'), ('Literata', 'literata'), ('Atkinson Hyperlegible', 'atkinsonhyperlegiblenext')]) {
       by['$n (font)'] = StringBuffer(await rootBundle.loadString('assets/fonts/OFL-$f.txt'));
     }
-    for (final (n, f) in const [('libarchive', 'libarchive'), ('bzip2', 'bzip2'), ('Lucide (icons)', 'lucide')]) {
-      by[n] = StringBuffer(await rootBundle.loadString('assets/licences/$f.txt'));
+    for (final (n, f, note) in const [
+      ('libarchive', 'libarchive', ''),
+      ('bzip2', 'bzip2', ''),
+      ('LZMA SDK', '', 'Igor Pavlov placed the LZMA SDK in the public domain. https://7-zip.org/sdk.html'),
+      ('Lucide (icons)', 'lucide', ''),
+      ('PDFium', 'pdfium', 'Draws PDF pages. https://pdfium.googlesource.com/pdfium'),
+      ('mpv and FFmpeg', 'lgpl', 'Plays audiobooks. Both are used unchanged, as separate library files. Their code is at https://github.com/mpv-player/mpv and https://ffmpeg.org'),
+      ('sherpa-onnx and Kokoro', 'apache', 'Make and hear speech on this device. https://github.com/k2-fsa/sherpa-onnx and https://huggingface.co/hexgrad/Kokoro-82M'),
+      ('ONNX Runtime', '', 'Copyright (c) Microsoft Corporation. MIT License. https://github.com/microsoft/onnxruntime'),
+    ]) {
+      by[n] = StringBuffer([if (note.isNotEmpty) note, if (f.isNotEmpty) await rootBundle.loadString('assets/licences/$f.txt')].join('\n\n'));
     }
     final names = by.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return [for (final n in names) (n, by[n].toString())];
