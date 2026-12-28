@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../reader/document.dart' show romanNumber;
 import 'library.dart';
 import 'models.dart';
 
@@ -35,19 +36,7 @@ class Pairing {
     final m = RegExp(r'\b(?:chapter|letter|part|book)?\s*(\d{1,3}|[ivxlc]+)\b', caseSensitive: false).firstMatch(t);
     if (m == null) return null;
     final s = m[1]!;
-    return int.tryParse(s) ?? roman(s);
-  }
-
-  static int? roman(String t) {
-    final s = t.toLowerCase();
-    if (!RegExp(r'^[ivxlc]+$').hasMatch(s)) return null;
-    const v = {'i': 1, 'v': 5, 'x': 10, 'l': 50, 'c': 100};
-    var out = 0;
-    for (var i = 0; i < s.length; i++) {
-      final a = v[s[i]]!, b = i + 1 < s.length ? v[s[i + 1]]! : 0;
-      out += a < b ? -a : a;
-    }
-    return out > 0 ? out : null;
+    return int.tryParse(s) ?? romanNumber(s);
   }
 
   static String _kind(String t) => RegExp(r'chapter|letter|part|book|volume').firstMatch(t.toLowerCase())?[0] ?? '';

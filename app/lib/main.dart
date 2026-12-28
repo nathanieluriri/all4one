@@ -30,8 +30,13 @@ Future<void> main(List<String> args) async {
   runApp(const All4one());
   final first = [...args.where((a) => !a.startsWith('-')), ...await Files.listen()];
   Files.incoming.listen((f) => importPaths(f, move: true));
-  if (demo) Timer(const Duration(milliseconds: 500), goDemo);
-  if (first.isNotEmpty) unawaited(importPaths(first, move: Files.copies));
+  if (first.isNotEmpty && !demo) unawaited(importPaths(first, move: Files.copies));
+  if (demo) {
+    Timer(const Duration(milliseconds: 500), () async {
+      if (first.isNotEmpty) await importPaths(first);
+      await goDemo();
+    });
+  }
 }
 
 Future<void> _window() async {

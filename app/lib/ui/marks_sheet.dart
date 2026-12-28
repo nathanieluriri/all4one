@@ -28,12 +28,15 @@ Future<void> exportMarks(BuildContext context, Item i) async {
 
 /// Highlights, notes and bookmarks of one book.
 class MarksSheet extends StatefulWidget {
-  const MarksSheet(this.item, {super.key, this.onGo, this.only});
+  const MarksSheet(this.item, {super.key, this.onGo, this.only, this.bare = false});
   final Item item;
 
   /// Inside a reader, jumps there instead of opening the book again.
   final void Function(Saved)? onGo;
   final MarkKind? only;
+
+  /// Leaves out the title and doesn't close anything itself.
+  final bool bare;
   @override
   State<MarksSheet> createState() => _MarksSheetState();
 }
@@ -90,7 +93,7 @@ class _MarksSheetState extends State<MarksSheet> {
                 list[n],
                 onTap: () {
                   final s = list[n];
-                  Navigator.pop(context);
+                  if (!widget.bare) Navigator.pop(context);
                   if (widget.onGo != null) {
                     widget.onGo!(s);
                   } else {

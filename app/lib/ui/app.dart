@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
 import '../audio/player.dart';
@@ -48,6 +48,9 @@ class App {
     sound.value = s;
     if (old != null) unawaited(old.pause());
   }
+
+  final navigator = GlobalKey<NavigatorState>();
+  BuildContext get rootContext => navigator.currentContext!;
 
   Item? get nowPlaying => sound.value?.item;
 

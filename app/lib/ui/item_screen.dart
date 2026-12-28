@@ -4,8 +4,8 @@ import 'dart:ui';
 import '../data/fmt.dart';
 import '../data/models.dart';
 import '../data/open_library.dart';
-import '../data/pairing.dart';
 import '../platform/files.dart';
+import '../reader/document.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
@@ -344,7 +344,7 @@ class _ItemScreenState extends State<ItemScreen> {
         final part = (ms - ch.a) / (ch.b - ch.a).clamp(1, 1 << 40);
         out.add(
           _ChapterRow$(
-            _named(ch.title, n, list.length),
+            chapterName(ch.title, n),
             here ? '${playing ? 'Listening' : 'Left off'} · ${timer(ch.b - ms)} left' : (i.finished || n < i.unit ? 'Finished' : span((ch.b - ch.a) ~/ 1000)),
             here ? (playing ? _State.sounding : _State.here) : (i.finished || n < i.unit ? _State.done : _State.none),
             () => openBook(context, i, place: {'ms': here ? ms : ch.a}),
@@ -372,7 +372,7 @@ class _ItemScreenState extends State<ItemScreen> {
       final part = b <= a ? 0.0 : ((here - a) / (b - a)).clamp(0.0, 1.0);
       out.add(
         _ChapterRow$(
-          _named(ch.title, n, leaves.length),
+          chapterName(ch.title, n),
           on ? '${playing ? 'Narrating' : 'Reading'} · ${percent(part)}' : (i.finished || n < i.unit ? 'Read' : 'Not started'),
           on ? (playing ? _State.sounding : _State.here) : (i.finished || n < i.unit ? _State.done : _State.none),
           () => openBook(context, i, place: on ? null : {'s': ch.a, 'o': ch.b}),
@@ -383,13 +383,6 @@ class _ItemScreenState extends State<ItemScreen> {
     return out;
   }
 
-  static String _named(String t, int n, int all) {
-    final m = RegExp(r'^\s*(chapter|letter|part|book)\s+(\d+|[ivxlc]+)\s*[.:·-]*\s*(.*)$', caseSensitive: false).firstMatch(t);
-    if (m == null) return t;
-    final no = int.tryParse(m[2]!) ?? Pairing.roman(m[2]!) ?? n + 1;
-    final kind = m[1]!.toLowerCase();
-    return '${kind[0].toUpperCase()}${kind.substring(1)} $no${m[3]!.isEmpty ? '' : ' · ${m[3]}'}';
-  }
 }
 
 enum _State { none, here, sounding, done, group }
