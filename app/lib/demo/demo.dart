@@ -1,19 +1,23 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import '../audio/player.dart';
 import '../data/library.dart';
 import '../data/models.dart';
+import '../data/sync.dart';
 import '../ui/app.dart';
 import '../ui/book_stats_screen.dart';
+import '../ui/buddies.dart';
 import '../ui/item_actions.dart';
 import '../data/open_library.dart';
 import '../ui/more_screen.dart';
 import '../ui/open.dart';
 import '../ui/settings_screen.dart';
 import '../ui/shell.dart';
+import '../ui/sync_screen.dart';
 import '../ui/tabs_screen.dart';
-import '../ui/widgets.dart' show openSheet;
+import '../ui/widgets.dart' show openCard, openSheet;
 
 /// `--dart-define=DEMO=true` fills the app with the sample library from
 /// design/demo-library.md, so each screen can be laid next to its Figma frame.
@@ -266,6 +270,16 @@ Future<void> goDemo() async {
       app.use(app.player);
       await app.player.open(a, at: int.tryParse(rest.elementAtOrNull(0) ?? ''));
       if (context.mounted) await openSound(context, app.player, along: true);
+    case 'sync':
+      goTo(const SyncScreen());
+    case 'ahead':
+      final t = lib['time']!;
+      await openCard<bool>(context, (_) => SyncPrompt(Ahead(t, 'tablet', clock().subtract(const Duration(minutes: 8)), const {'page': 209}, .88, 209)));
+    case 'pro':
+      await openPro(context);
+    case 'needs':
+      _show(lib, 'pride');
+      unawaited(openSound(context, app.player));
     case 'player':
       _show(lib, rest.first);
       openSound(context, app.player);

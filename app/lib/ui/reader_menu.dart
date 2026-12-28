@@ -16,14 +16,14 @@ import 'widgets.dart';
 
 /// The bar and the two handles around selected words.
 class SelectionBar extends StatefulWidget {
-  const SelectionBar({super.key, required this.boxes, this.open, required this.onHandle, required this.onColor, required this.onNote, required this.onCopy, required this.onLook, required this.onTranslate, this.onDelete, this.colors = true});
+  const SelectionBar({super.key, required this.boxes, this.open, required this.onHandle, required this.onColor, required this.onNote, required this.onCopy, required this.onLook, required this.onTranslate, this.onDelete, this.colors = true, this.handles = true});
   final List<Rect> Function() boxes;
   final Saved? open;
   final void Function(Offset at, {required bool end}) onHandle;
   final ValueChanged<int> onColor;
   final VoidCallback onNote, onCopy, onLook, onTranslate;
   final VoidCallback? onDelete;
-  final bool colors;
+  final bool colors, handles;
   @override
   State<SelectionBar> createState() => _SelectionBarState();
 }
@@ -84,7 +84,7 @@ class _SelectionBarState extends State<SelectionBar> {
           ),
         );
     return Stack(children: [
-      if (widget.open == null) ...[_handle(boxes.first, end: false), _handle(boxes.last, end: true)],
+      if (widget.open == null && widget.handles) ...[_handle(boxes.first, end: false), _handle(boxes.last, end: true)],
       Positioned(
         left: x,
         top: y,

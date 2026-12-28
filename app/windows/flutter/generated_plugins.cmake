@@ -5,7 +5,6 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
   file_selector_windows
-  flutter_tts
   media_kit_libs_windows_audio
   url_launcher_windows
 )

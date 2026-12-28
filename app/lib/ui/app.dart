@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
 import '../audio/matcher.dart';
+import '../audio/media_keys.dart';
 import '../audio/narrator.dart';
 import '../audio/packs.dart';
 import '../audio/player.dart';
@@ -14,6 +15,8 @@ import '../data/importer.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
+import '../data/sync.dart';
+import '../platform/files.dart';
 
 /// Everything that lives as long as the app does.
 class App {
@@ -41,6 +44,8 @@ class App {
 
   late final matcher = Matcher(lib, packs, p.join(dir, 'models'));
 
+  late final sync = Sync(lib, settings, read: Files.readSync, write: Files.writeSync);
+
   /// The audiobook or narration that the mini player shows.
   final sound = ValueNotifier<Sound?>(null);
 
@@ -59,6 +64,8 @@ class App {
     if (old != null) unawaited(old.pause());
   }
 
+  late final mediaKeys = MediaKeys(lib, sound);
+
   final navigator = GlobalKey<NavigatorState>();
   BuildContext get rootContext => navigator.currentContext!;
 
@@ -67,6 +74,7 @@ class App {
   Future<void> close() async {
     await narrator.shutDown();
     await player.shutDown();
+    await sync.run().timeout(const Duration(seconds: 4), onTimeout: () {});
     store.close();
   }
 }

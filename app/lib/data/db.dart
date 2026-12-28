@@ -59,10 +59,9 @@ class Store {
   List<Item> items() => [for (final r in db.select('SELECT * FROM items')) Item.fromRow(r)];
   void putItem(Item i) => _put('items', i.toRow());
   void dropItem(String id) => write(() {
-    for (final t in ['chapters', 'tracks', 'tab_items', 'words']) {
+    for (final t in ['chapters', 'tracks', 'tab_items', 'words', 'saved']) {
       db.execute('DELETE FROM $t WHERE item = ?', [id]);
     }
-    db.execute('UPDATE saved SET deleted = 1, updated_at = ? WHERE item = ?', [clock().millisecondsSinceEpoch, id]);
     db.execute('DELETE FROM items WHERE id = ?', [id]);
   });
 

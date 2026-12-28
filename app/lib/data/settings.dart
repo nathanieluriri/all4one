@@ -63,6 +63,9 @@ class Settings extends ChangeNotifier {
   bool get volumeKeys => _get('volumeKeys', false);
   String get tapZones => _get('tapZones', 'sides');
 
+  String get pdfLayout => _get('pdfLayout', 'scroll');
+  String get pdfPaper => _get('pdfPaper', 'original');
+
   String get comicMode => _get('comicMode', 'ltr');
   String get comicLayout => _get('comicLayout', _desk ? 'auto' : 'single');
   String get comicScale => _get('comicScale', _desk ? 'page' : 'width');

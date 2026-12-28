@@ -16,6 +16,7 @@ import 'theme/tokens.dart';
 import 'ui/app.dart';
 import 'ui/lock_screen.dart';
 import 'ui/shell.dart';
+import 'ui/sync_screen.dart';
 import 'ui/widgets.dart' show NoteLayer;
 
 Future<void> main(List<String> args) async {
@@ -28,6 +29,7 @@ Future<void> main(List<String> args) async {
   if (Platform.isLinux || Platform.isWindows) await _window();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   runApp(const All4one());
+  unawaited(app.mediaKeys.start());
   final first = [...args.where((a) => !a.startsWith('-')), ...await Files.listen()];
   Files.incoming.listen((f) => importPaths(f, move: true));
   if (first.isNotEmpty && !demo) unawaited(importPaths(first, move: Files.copies));
@@ -89,13 +91,27 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+    _again = Timer.periodic(const Duration(minutes: 5), (_) => _sync());
+  }
+
+  Timer? _again;
+
+  Future<void> _sync() async {
+    await app.sync.run();
+    // Nobody wants a question in the middle of a page.
+    final nav = app.navigator.currentState;
+    if (mounted && !_locked && nav != null && !nav.canPop() && app.sync.ahead.isNotEmpty) await askSync(app.rootContext);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       app.player.savePlace(quiet: true);
+      unawaited(app.sync.run());
       if (Platform.isAndroid && app.settings.pinHash != null) setState(() => _locked = true);
+    } else if (state == AppLifecycleState.resumed) {
+      _sync();
     }
   }
 
@@ -116,6 +132,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
         colors: c,
         child: MaterialApp(
           title: 'all4one',
+          navigatorKey: app.navigator,
           debugShowCheckedModeBanner: false,
           scrollBehavior: const _Scroll(),
           theme: ThemeData(
@@ -156,6 +173,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _again?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

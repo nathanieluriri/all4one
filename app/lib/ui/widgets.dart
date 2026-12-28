@@ -289,7 +289,7 @@ class Heading extends StatelessWidget {
     header: true,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
-      child: Text(text, style: T.labelS.copyWith(color: context.c.accent)),
+      child: Text(text.toUpperCase(), semanticsLabel: text, style: T.labelS.copyWith(color: context.c.accent)),
     ),
   );
 }
@@ -750,6 +750,28 @@ Future<bool> confirm(
       (yes, true),
     ], danger: danger) ??
     false;
+
+Future<V?> openCard<V>(BuildContext context, WidgetBuilder body) {
+  final c = context.c;
+  return showDialog<V>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: .6),
+    builder: (context) => A4Theme(
+      colors: c,
+      child: Center(
+        child: SingleChildScrollView(
+          child: Container(
+            width: 340,
+            margin: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(28)),
+            child: Material(type: MaterialType.transparency, child: Builder(builder: body)),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 Future<V?> openDialog<V>(BuildContext context, String title, WidgetBuilder body, List<(String, V)> actions, {bool danger = false}) {
   final c = context.c;

@@ -7,13 +7,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../audio/sound.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../formats/comic.dart';
 import '../platform/files.dart';
+import '../platform/awake.dart';
 import '../platform/window.dart';
 import '../reader/comic_page.dart';
 import '../reader/document.dart' show chapterName;
@@ -163,7 +163,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
     }
   }
 
-  void _awake() => unawaited(look.awake ? WakelockPlus.enable() : WakelockPlus.disable());
+  void _awake() => stayAwake(look.awake);
 
   @override
   void dispose() {
@@ -181,7 +181,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
       p.image?.dispose();
     }
     unawaited(_book?.close());
-    unawaited(WakelockPlus.disable());
+    stayAwake(false);
     if (Platform.isAndroid) SystemChrome.setPreferredOrientations(const []);
     immerse(false);
     super.dispose();

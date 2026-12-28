@@ -7,7 +7,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../audio/sentences.dart';
 import '../audio/sound.dart';
@@ -18,6 +17,7 @@ import '../data/models.dart';
 import '../data/pairing.dart';
 import '../data/settings.dart';
 import '../formats/book.dart';
+import '../platform/awake.dart';
 import '../platform/window.dart';
 import '../reader/document.dart';
 import '../reader/layout.dart';
@@ -108,7 +108,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
         return;
       }
       setState(() => _doc = d);
-      if (app.settings.readerAwake) unawaited(WakelockPlus.enable());
+      if (app.settings.readerAwake) stayAwake(true);
     } on LockedFile catch (e) {
       setState(() => _problem = '$e');
     } on Object catch (e) {
@@ -137,7 +137,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     _sitting.rest();
     _save();
     unawaited(_doc?.close());
-    unawaited(WakelockPlus.disable());
+    stayAwake(false);
     immerse(false);
     super.dispose();
   }

@@ -8,10 +8,13 @@ import 'comic_reader.dart';
 import 'ebook_reader.dart';
 import 'pdf_reader.dart';
 import 'player_screen.dart';
+import 'sync_screen.dart';
 import 'widgets.dart';
 
 /// Opens any item where it was left, or at [place].
 Future<void> openBook(BuildContext context, Item item, {Map<String, dynamic>? place, bool narrate = false}) async {
+  if (place == null && app.sync.ahead.isNotEmpty) await askSync(context, only: item);
+  if (!context.mounted) return;
   item
     ..openedAt = app.settings.incognito ? item.openedAt : clock()
     ..startedAt ??= clock();
