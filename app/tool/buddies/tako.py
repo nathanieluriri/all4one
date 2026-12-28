@@ -42,7 +42,7 @@ def build(kind, t):
     # Closer rings near the top keep it round.
     fine = lambda s: np.sin(np.asarray(s) * math.pi / 2)
     dome = np.stack([np.interp(fine(np.linspace(0, 1, 160)), np.linspace(0, 1, 220), path[:, k]) for k in range(3)], 1)
-    tube('bulb', dome, lambda s: np.interp(fine(s), *WIDE) * (1 - squash * .5), wet, paint=lambda U, A: paint(fine(U), A), sides=140)
+    tube('bulb', dome, lambda s: np.interp(fine(s), *WIDE) * (1 - squash * .5), wet, paint=lambda U, A: paint(fine(U), A), sides=140, up=(0, 1, 0))
 
     # Face
     shut = {'sleep': .95, 'listen': .95 * smooth(.35, .5, t) * smooth(.98, .86, t)}.get(kind, 0)
@@ -54,11 +54,16 @@ def build(kind, t):
         at = c + np.array([.300, .215 * q, .03])
         ball('brow', at - np.array([.035, .01 * q, -.012]), (.165, .185, .185), wet, paint=lambda d: np.broadcast_to(mix(SUN, CORAL, .45), d.shape))
         eye(at + np.array([.022, .018 * q, 0]), .172, (1, .30 * q, .04), iris='C4560F', white=True, pupil=.58, wide=1.14, lid=shut, lid_skin=lid)
-    if kind == 'listen':
-        big = lambda i: np.interp(i / 219, WIDE[0], WIDE[1]) * (1 - squash * .5) + .035
-        half = [path[i] + np.array([-.03, big(i), 0]) for i in range(76, 214, 8)]
-        top = path[-1] + np.array([-.03, 0, .06])
-        band = sweep(half + [top] + [p * [1, -1, 1] for p in half[::-1]], 90)
+    if kind in ('listen', 'walk', 'air'):
+        # The band follows the outline of the head, a little off the skin.
+        u = fine(np.linspace(.232, 1, 60))
+        mid = np.stack([np.interp(u, np.linspace(0, 1, 220), path[:, k]) for k in range(3)], 1)
+        w = np.interp(u, *WIDE) * (1 - squash * .5)
+        out_y, out_z = np.gradient(mid[:, 2]), -np.gradient(w)
+        n = np.hypot(out_y, out_z) + 1e-9
+        half = np.stack([mid[:, 0] - .03, w + .045 * out_y / n, mid[:, 2] + .045 * out_z / n], 1)[[*range(0, 56, 5), 59]]
+        half[-1, 1] = 0
+        band = sweep(list(half) + [p * [1, -1, 1] for p in half[-2::-1]], 90)
         headphones(c + np.array([-.03, 0, .06]), np.eye(3), .415, .80, size=1.05, over=band)
     m = c + np.array([.405, 0, -.150])
     if kind == 'air':

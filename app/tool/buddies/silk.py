@@ -70,7 +70,7 @@ def build(kind, t):
         at = head['at'] + f @ np.array([-.06, .36 * s, .265])
         eye(at, .040, f @ np.array([.2, .9 * s, .5]), iris='7A3F0C', white=False)
 
-    if hear:
+    if not sleep and not idle:
         headphones(head['at'], f, .47, .44, back=-.02, size=1.05)
 
     # Feelers under the face

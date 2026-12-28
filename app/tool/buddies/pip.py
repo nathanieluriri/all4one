@@ -92,7 +92,7 @@ def build(kind, t):
         at = c + side * .235 * q + top * .150 - f * .02
         ball('brow', at - top * .02 - side * .03 * q, (.215, .185, .185), hide, turn=(0, 0, math.atan2(f[1], f[0])), paint=lambda d: np.broadcast_to(SUN, d.shape))
         eye(at + side * .030 * q + top * .018 + f * .015, .182, f * .62 + side * .74 * q + top * .10, iris=LEAF, white=True, pupil=.56, wide=1.12, lid=shut, lid_skin=skin('gecko_lid', color=HONEY, rough=.45, sss=.2))
-    if kind == 'listen':
+    if kind in ('listen', 'walk', 'air'):
         c, f, side, top = on(.845)
         headphones(c + top * .03, np.stack([f, side, top], 1), .315, .30, size=.92)
     tip, f1, side1, top1 = on(.985)

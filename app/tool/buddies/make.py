@@ -16,12 +16,12 @@ FACING = {'idle': -.42, 'listen': -.34, 'sleep': -.30}
 FRONT = -math.radians(90 - 38)
 
 
-def join(body, shade, ground, w, h, high=False):
+def join(body, shade, ground, w, h, high=False, off=(0, .20)):
     """Puts the buddy on its shadow, which is kept light for white pages and ends
     before the edge of the picture."""
     s = np.asarray(shade.getchannel('A').resize((w, h), Image.BICUBIC)).astype(np.float32) / 255
     y, x = np.mgrid[0:h, 0:w]
-    edge = np.clip(1.25 - 1.25 * np.sqrt(((x / w - .5) / .47) ** 2 + ((y / h - ground) / .20) ** 2) ** 2.2, 0, 1)
+    edge = np.clip(1.25 - 1.25 * np.sqrt(((x / w - .5) / .47) ** 2 + ((y / h - ground - off[0]) / off[1]) ** 2) ** 2.2, 0, 1)
     s *= edge * (.34 if high else .58)
     s[s < .02] = 0
     out = Image.new('RGBA', (w, h), (30, 16, 6, 0))
@@ -34,13 +34,13 @@ def main(name, out, part=0, parts=1, zoom=1.35, samples=36):
     out = os.path.join(out, name)
     os.makedirs(out, exist_ok=True)
     m = importlib.import_module(name)
-    pic = m.PIC
+    pic, facing = m.PIC, FACING | getattr(m, 'FACING', {})
     w, h = round(pic['w'] * zoom), round(pic['h'] * zoom)
     kit.scene(w, h, pic['span'], pic['ground'], samples)
     kit.floor()
-    jobs = [(k, i, i / n, FACING.get(k, 0)) for k, n in LOOPS.items() for i in range(n)]
+    jobs = [(k, i, i / n, facing.get(k, 0)) for k, n in LOOPS.items() for i in range(n)]
     jobs += [('turn', i, 0, FRONT * (i + 1) / 4) for i in range(4)]
-    jobs += [('big', 0, .1, FACING['idle'])]
+    jobs += [('big', 0, .1, facing['idle'])]
     tmp = f'/tmp/{name}{part}.png'
     for k, i, t, yaw in jobs[part::parts]:
         kind = {'turn': 'walk', 'big': 'idle'}.get(k, k)
@@ -57,7 +57,7 @@ def main(name, out, part=0, parts=1, zoom=1.35, samples=36):
         kit.shoot(tmp)
         body = Image.open(tmp).convert('RGBA')
         kit.shoot(tmp, shadow=True)
-        join(body, Image.open(tmp).convert('RGBA'), pic['ground'], w, h, high=k == 'air').save(f'{out}/{k}-{i:02}.png')
+        join(body, Image.open(tmp).convert('RGBA'), pic['ground'], w, h, high=k == 'air', off=pic.get('shade', (0, .20))).save(f'{out}/{k}-{i:02}.png')
     # Where the feet stand, and how many pixels one body unit is.
     json.dump(dict(w=w, h=h, x=w / 2, y=round(h * pic['ground'], 1), unit=round(w / pic['span'], 2)), open(f'{out}/info.json', 'w'))
     print(name, part, len(jobs[part::parts]))

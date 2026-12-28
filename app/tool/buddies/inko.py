@@ -128,7 +128,7 @@ def build(kind, t):
         ring = np.array([o + (s1 * math.cos(x) + t1 * math.sin(x)) * .165 for x in a])
         tube('rim', ring, .0175, gold, sides=10, up=g)
         tube('arm', sweep([o + s1 * .165 * q, h + m @ np.array([.12, .355 * q, .10]), h + m @ np.array([-.14, .345 * q, .08])], 16), .013, gold, sides=8)
-    if kind == 'listen':
+    if kind in ('listen', 'walk', 'air'):
         headphones(h, m, R * 1.08, R * 1.02, back=-.03, size=.98)
     bridge = [h + m @ np.array([.372, .030 * k, .098 + .022 * (1 - abs(k))]) for k in (-1.2, 0, 1.2)]
     tube('bridge', sweep(bridge, 10), .0145, gold, sides=8)

@@ -5,7 +5,9 @@ import numpy as np
 
 from kit import *
 
-PIC = dict(w=300, h=264, span=2.95, ground=.86)
+PIC = dict(w=300, h=292, span=2.95, ground=.873, shade=(-.09, .10))
+# Turned further to the side than the others, so that the light stays in view.
+FACING = {'idle': -.10, 'listen': -.04, 'sleep': -.10}
 
 SHELL, WARM, GLOW, MILK, BARK = rgb('5A2C0C'), rgb('B8691C'), rgb('FFC23D'), rgb('FFF1CF'), rgb('2B140A')
 
@@ -48,7 +50,7 @@ def build(kind, t):
     lid = skin('lumen_lid', color=WARM, rough=.3, coat=.6)
     for q in (1, -1):
         eye(h + np.array([.225, .160 * q, .050]), .170, (1, .22 * q, .02), iris='D98A17', white=True, pupil=.58, wide=1.16, lid=shut, lid_skin=lid)
-    if kind == 'listen':
+    if kind in ('listen', 'walk', 'air'):
         headphones(h, np.eye(3), R * 1.09, R * 1.0, back=-.03, size=.98)
     smile = [h + unit(np.array([.90, y, -.42 - .05 * (1 - (y / .2) ** 2)])) * R * 1.005 for y in np.linspace(-.2, .2, 9)]
     tube('smile', sweep(smile, 22), .013, skin('dark', color=BARK * .5, rough=.4), sides=8)
@@ -61,8 +63,8 @@ def build(kind, t):
 
     # Wings
     beat = math.sin(ph * 2) if kind == 'walk' else math.sin(ph * 4 if kind in ('idle', 'listen') else ph)
-    glass = skin('glass', color=(1, .93, .80), rough=.12, clear_=.55, spec=.6, coat=.4)
-    glass.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = .42
+    glass = skin('glass', color=(1, .95, .86), rough=.2, clear_=.25, spec=.6, coat=.4, glow=.22)
+    glass.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = .58
     vein = skin('vein', color=rgb('E0A45A'), rough=.4)
     for q in (1, -1):
         root = at(.10, .13 * q, .26)
@@ -77,7 +79,7 @@ def build(kind, t):
         if not fly:
             continue
         for k, (sweep_, long) in enumerate(((.02, .98), (-.55, .74))):
-            ang = (.62 + .52 * beat) - k * .16
+            ang = (.86 + .36 * beat) - k * .16
             d = unit(np.array([-.30 + sweep_, q * math.cos(ang), math.sin(ang)]))
             ahead = unit(np.cross(d, np.cross((1, 0, .2), d)))
             n = 26
