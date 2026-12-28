@@ -374,6 +374,55 @@ class Cover extends StatelessWidget {
   }
 }
 
+/// The cover as a picture of its own, for places outside the app's screens.
+Future<ui.Image> coverImage(Item item, int w) async {
+  final h = w * 3 ~/ 2, file = app.lib.coverPath(item), box = Offset.zero & Size(w.toDouble(), h.toDouble());
+  final recorder = ui.PictureRecorder(), canvas = Canvas(recorder);
+  try {
+    if (file == null) throw const FileSystemException();
+    final codec = await ui.instantiateImageCodec(await File(file).readAsBytes(), targetWidth: w);
+    final cover = (await codec.getNextFrame()).image;
+    paintImage(canvas: canvas, rect: box, image: cover, fit: BoxFit.cover);
+    codec.dispose();
+  } on Object {
+    _PosterPainter(_posters[posterFor(item)]!, w < 80 ? '' : _short(item.title), w < 80 ? '' : item.author, false).paint(canvas, box.size);
+  }
+  return recorder.endRecording().toImage(w, h);
+}
+
+final _tints = <String, HSLColor>{};
+
+/// The colour that stands out most on a cover.
+Future<HSLColor> coverColor(Item item) async {
+  final key = '${item.id}|${item.cover}|${item.title}';
+  if (_tints[key] case final done?) return done;
+  final image = await coverImage(item, 24);
+  final data = (await image.toByteData())!;
+  image.dispose();
+  final hues = List.filled(24, 0.0), sat = List.filled(24, 0.0), turn = List.filled(24, 0.0);
+  for (var i = 0; i < data.lengthInBytes; i += 4) {
+    final c = HSLColor.fromColor(Color.fromARGB(255, data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2)));
+    final weight = c.saturation * (1 - (c.lightness * 2 - 1).abs()), k = (c.hue / 15).floor() % 24;
+    hues[k] += weight;
+    sat[k] += c.saturation * weight;
+    turn[k] += c.hue * weight;
+  }
+  var best = 0;
+  for (var i = 1; i < 24; i++) {
+    if (hues[i] > hues[best]) best = i;
+  }
+  final found = hues[best] > 6;
+  return _tints[key] = found ? HSLColor.fromAHSL(1, (turn[best] / hues[best]) % 360, (sat[best] / hues[best]).clamp(0, 1), .5) : const HSLColor.fromAHSL(1, 262, .25, .5);
+}
+
+/// The colour behind the words while listening: from the cover, but always calm
+/// enough to read on.
+Color backTint(HSLColor? cover, A4Colors c) {
+  if (cover == null) return c.canvas;
+  if (!c.dark) return HSLColor.fromAHSL(1, cover.hue, (cover.saturation * .7).clamp(.12, .55), .90).toColor();
+  return HSLColor.fromAHSL(1, cover.hue, (cover.saturation * .62).clamp(.14, .46), c.canvas == const Color(0xFF000000) ? .09 : .155).toColor();
+}
+
 /// A blurred cover to put behind a page. It is blurred once, at the size of a
 /// stamp, so scrolling over it costs nothing.
 class SoftCover extends StatefulWidget {

@@ -11,7 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../audio/sentences.dart';
 import '../audio/sound.dart';
-import '../buddy/buddy.dart' show speciesOf;
+import '../buddy/buddy.dart' show Pace, speciesOf;
 import '../data/fmt.dart';
 import '../data/library.dart';
 import '../data/models.dart';
@@ -77,6 +77,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   // Reading aloud
   late final Ticker _ticker = createTicker(_walk);
   final _guide = Guide();
+  final _pace = Pace();
   bool _aloud = false, _away = false, _auto = false, _starting = false;
   Duration _lastTick = Duration.zero;
   Sentence? _spoken;
@@ -356,9 +357,10 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   }
 
   void _walk(Duration t) {
-    final dt = min(.05, (t - _lastTick).inMicroseconds / 1e6);
-    _lastTick = t;
     final n = app.narrator, x = n.sentence;
+    final dt = _pace.take((t - _lastTick).inMicroseconds / 1e6, calm: !n.playing && x == _spoken && _guide.resting && !_pager.moving);
+    _lastTick = t;
+    if (dt <= 0) return;
     if (n.item?.id != item.id || x == null || _layouts[n.section] == null && n.section == _s) return;
     final line = n.sentenceRun!, w = n.word;
     final word = w == null ? null : Run(n.section, x.from + w.from, x.from + w.to);
@@ -381,7 +383,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     if (!shown || !set.buddyOn || !buddyOpen(set.buddy)) return _guide.hide();
     final at = word ?? Run(n.section, x.from, x.from + 1);
     final done = w == null ? 0.0 : ((n.sentenceMs - w.start) / max(1, w.end - w.start)).clamp(0.0, 1.0);
-    _guide.follow(dt, piece, at, done, species: speciesOf(set.buddy), scale: Guide.sizeOf(set.buddySize), still: set.buddyReduceMotion && MediaQuery.disableAnimationsOf(context));
+    _guide.follow(dt, piece, at, done, species: speciesOf(set.buddy), scale: Guide.sizeOf(set.buddySize), still: set.buddyReduceMotion && MediaQuery.disableAnimationsOf(context), awake: n.playing);
   }
 
   bool _onPage(int s, int o) {
@@ -694,7 +696,6 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       ..paper = ink.paper
       ..selectionColor = c.accent.withValues(alpha: .32);
     final tint = ink.dark ? A4Colors.night : A4Colors.day;
-    _guide.colors = tint;
     _marks
       ..band = tint.listenBand
       ..wordBox = tint.listenBox
@@ -712,7 +713,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     Widget piece(int s, int p) {
       final l = _layouts[s];
       if (l == null || p < 0 || p >= l.pages.length) return const SizedBox();
-      return Piece(key: ValueKey((s, p, _round)), section: s, layout: l, slices: l.pages[p].slices, marks: _marks, pieces: _pieces, look: look, under: _aloud ? _guide : null);
+      return Piece(key: ValueKey((s, p, _round)), section: s, layout: l, slices: l.pages[p].slices, marks: _marks, pieces: _pieces, look: look, over: _aloud ? _guide : null);
     }
 
     Widget? sheet(int distance) {
@@ -762,7 +763,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
             bottom: bottom,
             lay: _lay,
             ready: (s) => _layouts[s],
-            piece: (s, l, slices, h) => Piece(section: s, layout: l, slices: slices, marks: _marks, pieces: _pieces, look: look, height: h, under: _aloud ? _guide : null),
+            piece: (s, l, slices, h) => Piece(section: s, layout: l, slices: slices, marks: _marks, pieces: _pieces, look: look, height: h, over: _aloud ? _guide : null),
             onMove: (s, o) {
               _s = s;
               _o = o;

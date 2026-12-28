@@ -26,12 +26,10 @@ class PageMarks extends ChangeNotifier {
   void changed() => notifyListeners();
 }
 
-/// Draws something between the page and its words, such as the reading buddy.
-abstract class Underlay implements Listenable {
+/// Something that moves over the words, such as the reading buddy. It has a layer
+/// of its own, so the page isn't drawn again for every step.
+abstract class Companion implements Listenable {
   void paint(Canvas canvas, PieceState piece);
-
-  /// Where the words need a gap around them so both stay readable.
-  Rect? get cut;
 }
 
 /// Finds the piece of text under a point, whatever the page looks like.
@@ -58,14 +56,14 @@ class Pieces {
 }
 
 class Piece extends StatefulWidget {
-  const Piece({super.key, required this.section, required this.layout, required this.slices, required this.marks, required this.pieces, required this.look, this.under, this.height});
+  const Piece({super.key, required this.section, required this.layout, required this.slices, required this.marks, required this.pieces, required this.look, this.over, this.height});
   final int section;
   final SectionLayout layout;
   final List<Slice> slices;
   final PageMarks marks;
   final Pieces pieces;
   final PageLook look;
-  final Underlay? under;
+  final Companion? over;
   final double? height;
 
   @override
@@ -199,7 +197,8 @@ class PieceState extends State<Piece> {
       readOnly: true,
       child: CustomPaint(
         size: Size(s.width, widget.height ?? double.infinity),
-        painter: _PiecePainter(this, widget.under == null ? widget.marks : Listenable.merge([widget.marks, widget.under!])),
+        painter: _PiecePainter(this, widget.marks),
+        child: widget.over == null ? null : RepaintBoundary(child: CustomPaint(size: Size(s.width, widget.height ?? double.infinity), painter: _CompanionPainter(this, widget.over!))),
       ),
     );
   }
@@ -234,7 +233,6 @@ class _PiecePainter extends CustomPainter {
     _runs(canvas, m.selection, m.selectionColor);
     _runs(canvas, m.sentence, m.band, pad: 4, tall: tall, round: 4);
     _runs(canvas, m.word, m.wordBox, pad: 4, tall: tall, round: 4);
-    p.widget.under?.paint(canvas, p);
 
     for (final x in slices) {
       final l = layout.laid[x.index];
@@ -257,8 +255,6 @@ class _PiecePainter extends CustomPainter {
           ..save()
           ..clipRect(Rect.fromLTWH(-40, x.y, size.width + 80, h));
       }
-      final cut = p.widget.under?.cut;
-      if (cut != null && cut.top < x.y + h && cut.bottom > x.y) _halo(canvas, l, at, cut, k);
       tp.paint(canvas, at);
       if (x.from == 0) l.marker?.paint(canvas, Offset(l.x - l.marker!.width - m.textSize * .5, x.y));
       for (final (t, o) in l.raised) {
@@ -276,44 +272,18 @@ class _PiecePainter extends CustomPainter {
     }
   }
 
-  /// A thin gap around the letters where the buddy stands behind them.
-  void _halo(Canvas canvas, Laid l, Offset at, Rect cut, PageLook k) {
-    final m = p.widget.marks;
-    final around = TextPainter(
-      text: _stroke(l.tp!.text!, m.sentence == null ? m.paper : m.band),
-      textDirection: l.tp!.textDirection,
-      textAlign: l.tp!.textAlign,
-      strutStyle: l.tp!.strutStyle,
-    );
-    if (l.shift > 0) around.setPlaceholderDimensions([PlaceholderDimensions(size: l.tp!.inlinePlaceholderBoxes!.first.toRect().size, alignment: PlaceholderAlignment.top)]);
-    around.layout(minWidth: l.tp!.width, maxWidth: l.tp!.width);
-    canvas
-      ..save()
-      ..clipRect(cut.inflate(3));
-    around.paint(canvas, at);
-    canvas.restore();
-  }
-
-  InlineSpan _stroke(InlineSpan s, Color band) {
-    if (s is! TextSpan) return s;
-    final st = s.style;
-    return TextSpan(
-      text: s.text,
-      style: st == null
-          ? null
-          : TextStyle(
-              fontFamily: st.fontFamily, fontSize: st.fontSize, height: st.height, fontWeight: st.fontWeight, fontStyle: st.fontStyle, letterSpacing: st.letterSpacing,
-              leadingDistribution: st.leadingDistribution,
-              foreground: Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 4
-                ..strokeJoin = StrokeJoin.round
-                ..color = band,
-            ),
-      children: [for (final c in s.children ?? const <InlineSpan>[]) _stroke(c, band)],
-    );
-  }
-
   @override
   bool shouldRepaint(_PiecePainter old) => old.layout != layout || old.slices != slices || old.p.widget.look != p.widget.look;
+}
+
+class _CompanionPainter extends CustomPainter {
+  _CompanionPainter(this.p, this.over) : super(repaint: over);
+  final PieceState p;
+  final Companion over;
+
+  @override
+  void paint(Canvas canvas, Size size) => over.paint(canvas, p);
+
+  @override
+  bool shouldRepaint(_CompanionPainter old) => old.over != over;
 }

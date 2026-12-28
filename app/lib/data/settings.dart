@@ -83,7 +83,7 @@ class Settings extends ChangeNotifier {
 
   bool get buddyOn => _get('buddyOn', true);
   String get buddy => _get('buddy', 'silk');
-  String get buddySize => _get('buddySize', 'small');
+  String get buddySize => _get('buddySize', 'medium');
   bool get buddyReduceMotion => _get('buddyReduceMotion', true);
 
   /// Unlocks what Pro will hold, without a purchase. Nothing is sold yet.

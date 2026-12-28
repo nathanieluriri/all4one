@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../audio/phrases.dart';
 import '../audio/read_along.dart';
 import '../buddy/buddy.dart';
 import '../theme/icons.g.dart';
@@ -13,242 +14,310 @@ import 'buddies.dart';
 import 'guide.dart';
 import 'widgets.dart';
 
-class _Row {
-  _Row(this.para, this.from, this.to, this.y, this.top, this.height, this.baseline);
-  final int para, from, to;
-
-  /// From the top of all the text, and inside the paragraph.
-  final double y, top, height, baseline;
-}
-
-/// The words of a chapter, moving with the voice. The line being read stays at
-/// one height, lines already read go quiet, and the buddy walks above the word.
+/// The words of a chapter, a line at a time. Only the line being said is lit,
+/// word by word as the voice gets to it, with the buddy walking along on top.
 class LyricsView extends StatefulWidget {
-  const LyricsView({super.key, required this.lyrics, required this.ms, required this.onSeek, required this.running});
+  const LyricsView({super.key, required this.lyrics, required this.ms, required this.onSeek, required this.running, required this.back});
   final Lyrics lyrics;
   final int Function() ms;
   final ValueChanged<int> onSeek;
   final bool Function() running;
 
+  /// The colour behind the words.
+  final Color back;
+
   @override
   State<LyricsView> createState() => _LyricsViewState();
 }
 
+class _Line {
+  _Line(this.phrase, this.dim, this.lit, this.boxes);
+  final Phrase phrase;
+  final TextPainter dim, lit;
+
+  /// Where each word is.
+  final List<Rect> boxes;
+
+  /// From 0, waiting or over, to 1, being said.
+  double light = 0;
+  double get height => dim.height;
+}
+
 class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_tick);
-  final _paint = ValueNotifier(0);
-  List<TextPainter> _bright = [], _quiet = [], _edge = [];
-  List<_Row> _rows = [];
-  List<double> _tops = [];
-  double _width = 0, _height = 0, _all = 0, _scroll = 0, _size = 24;
-  Walker? _walker;
-  int _word = 0, _line = 0;
-  Duration _last = Duration.zero;
+  final _words = ValueNotifier(0), _steps = ValueNotifier(0);
+  final _pace = Pace();
+  final _lines = <int, _Line>{};
+  double _width = 0, _height = 0, _size = 27;
+  A4Colors? _colors;
+
+  /// The line that everything else is measured from, and how far its top is
+  /// below the resting height.
+  int _anchor = 0;
+  double _off = 0, _speed = 0;
+  int _now = 0, _ms = 0;
   bool _free = false, _jump = true;
   double _fling = 0;
+  Walker? _walker;
+  Duration _last = Duration.zero;
   Timer? _return;
-  A4Colors? _colors;
+
+  List<Phrase> get _all => widget.lyrics.phrases;
+  double get _rest => _height * .30;
+  double get _space => _size * .80;
+  double get _room => _buddy ? _size * 1.45 * Guide.sizeOf(app.settings.buddySize) : _size * .2;
+  bool get _buddy => app.settings.buddyOn && buddyOpen(app.settings.buddy);
 
   @override
   void initState() {
     super.initState();
+    app.settings.addListener(_restyle);
     _ticker.start();
   }
+
+  void _restyle() => _words.value++;
 
   @override
   void didUpdateWidget(LyricsView old) {
     super.didUpdateWidget(old);
     if (old.lyrics != widget.lyrics) {
-      _width = 0;
+      _lines.clear();
       _jump = true;
       _free = false;
     }
+    if (old.back != widget.back) _words.value++;
   }
 
   @override
   void dispose() {
+    app.settings.removeListener(_restyle);
     _return?.cancel();
     _ticker.dispose();
-    _paint.dispose();
+    _words.dispose();
+    _steps.dispose();
     super.dispose();
   }
 
-  void _lay(double w, double h, A4Colors c, double size) {
+  void _fit(double w, double h, A4Colors c, double size) {
     if (w == _width && h == _height && c == _colors && size == _size) return;
+    if (w != _width || size != _size || c != _colors) _lines.clear();
     _width = w;
     _height = h;
     _colors = c;
     _size = size;
-    _bright = [];
-    _quiet = [];
-    _edge = [];
-    _rows = [];
-    _tops = [];
-    var y = 0.0;
-    final style = T.lyrics.copyWith(fontSize: size, height: 50 / 24);
-    for (final (i, p) in widget.lyrics.paras.indexed) {
-      TextPainter make(TextStyle s) => TextPainter(
-          text: TextSpan(text: p, style: s),
-          textDirection: TextDirection.ltr,
-          strutStyle: StrutStyle(fontFamily: 'Reddit Sans', fontSize: size, height: 50 / 24, forceStrutHeight: true, leadingDistribution: TextLeadingDistribution.even))
-        ..layout(maxWidth: w);
-      final tp = make(style.copyWith(color: c.text));
-      _bright.add(tp);
-      _quiet.add(make(style.copyWith(color: c.text3)));
-      _edge.add(make(TextStyle(
-          fontFamily: 'Reddit Sans', fontSize: size, height: 50 / 24, fontWeight: FontWeight.w600, leadingDistribution: TextLeadingDistribution.even,
-          foreground: Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..strokeJoin = StrokeJoin.round
-            ..color = c.canvas)));
-      _tops.add(y);
-      var top = 0.0, from = 0;
-      final lines = tp.computeLineMetrics();
-      for (final (n, m) in lines.indexed) {
-        var to = p.length;
-        if (n < lines.length - 1) {
-          to = tp.getLineBoundary(TextPosition(offset: from)).end;
-          while (to < p.length && (p[to] == ' ' || p[to] == '\n')) {
-            to++;
-          }
-        }
-        _rows.add(_Row(i, from, to, y + top, top, m.height, m.baseline - top));
-        from = to;
-        top += m.height;
-      }
-      y += tp.height + size * .9;
-    }
-    _all = y;
     _jump = true;
   }
 
-  double get _rest => _height * .26;
+  _Line _line(int i) => _lines[i] ??= () {
+        final p = _all[i], style = T.lyrics.copyWith(fontSize: _size, height: 1.24, fontWeight: FontWeight.w700, letterSpacing: -.2);
+        TextPainter make(Color color) => TextPainter(text: TextSpan(text: p.text, style: style.copyWith(color: color)), textDirection: TextDirection.ltr)..layout(maxWidth: _width);
+        final dim = make(_colors!.text.withValues(alpha: _colors!.dark ? .36 : .34));
+        return _Line(p, dim, make(_colors!.text), [
+          for (final (a, b) in p.spots)
+            dim.getBoxesForSelection(TextSelection(baseOffset: a, extentOffset: b)).map((x) => x.toRect()).fold<Rect?>(null, (a, b) => a == null || (b.top - a.top).abs() > 4 ? b : a.expandToInclude(b)) ?? Rect.zero,
+        ]);
+      }();
 
-  int _rowOf(SungWord w) {
-    for (var i = _rows.length - 1; i >= 0; i--) {
-      if (_rows[i].para == w.para && _rows[i].from <= w.from) return i;
+  /// How far the top of line [i] is from the next one's.
+  double _pitch(int i) => _line(i).height + _space + (i + 1 < _all.length ? _room * _ease(_line(i + 1).light) : 0);
+  double _ease(double t) => Curves.easeInOutCubic.transform(t);
+
+  void _settle() {
+    while (_off < -_pitch(_anchor) && _anchor < _all.length - 1) {
+      _off += _pitch(_anchor);
+      _anchor++;
     }
-    return 0;
+    while (_off > 0 && _anchor > 0) {
+      _anchor--;
+      _off -= _pitch(_anchor);
+    }
   }
 
-  Rect _box(SungWord w) =>
-      _bright[w.para].getBoxesForSelection(TextSelection(baseOffset: w.from, extentOffset: w.to)).map((b) => b.toRect()).fold<Rect?>(null, (a, b) => a == null ? b : a.expandToInclude(b)) ??
-      Rect.zero;
+  /// Moves the text by hand, no further than its two ends.
+  void _push(double by) {
+    _off += by;
+    _settle();
+    if (_anchor == 0 && _off > _rest * .8) _off = _rest * .8;
+    if (_anchor == _all.length - 1 && _off < -_line(_anchor).height) _off = -_line(_anchor).height;
+    _words.value++;
+  }
 
   void _tick(Duration t) {
-    final dt = min(.05, (t - _last).inMicroseconds / 1e6);
+    final gone = (t - _last).inMicroseconds / 1e6;
     _last = t;
-    if (_rows.isEmpty || widget.lyrics.words.isEmpty || !mounted) return;
-    final ms = widget.ms();
-    _word = widget.lyrics.wordAt(ms);
-    final w = widget.lyrics.words[_word];
-    _line = _rowOf(w);
-    final row = _rows[_line];
-    var moved = false;
-    if (!_free) {
-      final to = (row.y - _rest).clamp(-_rest, max(0.0, _all - _height * .5)).toDouble();
-      final next = _jump || MediaQuery.disableAnimationsOf(context) ? to : _scroll + (to - _scroll) * (1 - exp(-dt / .14));
-      moved = (next - _scroll).abs() > .05;
-      _scroll = moved ? next.toDouble() : to;
-    } else if (_fling.abs() > 8) {
-      _scroll = (_scroll - _fling * dt).clamp(-_rest, max(0.0, _all - _height * .5));
-      _fling *= exp(-dt * 3.2);
+    if (_all.isEmpty || _height == 0 || !mounted) return;
+    final running = widget.running();
+    final ms = widget.ms(), still = MediaQuery.disableAnimationsOf(context);
+    final calm = !running && ms == _ms && !_jump && _off.abs() < .3 && _fling.abs() < 8 && (_walker?.resting ?? true) && _line(_now).light >= 1;
+    final dt = _pace.take(gone, calm: calm);
+    if (dt <= 0) return;
+    final jumped = _jump;
+    // The line lights up a moment before its first word, as the eye needs time.
+    final now = widget.lyrics.phraseAt(ms + 140);
+    var moved = ms != _ms || jumped;
+    _ms = ms;
+    if (now != _now || jumped) {
+      if (!_free) {
+        if (jumped || (now - _anchor).abs() > 9) {
+          _off = jumped || still ? 0 : (now > _anchor ? 1 : -1) * _size * 2.5;
+          _speed = 0;
+        } else {
+          for (var i = _anchor; i < now; i++) {
+            _off += _pitch(i);
+          }
+          for (var i = _anchor - 1; i >= now; i--) {
+            _off -= _pitch(i);
+          }
+        }
+        _anchor = now;
+      }
+      _now = now;
+      if (jumped) {
+        for (final e in _lines.entries) {
+          e.value.light = 0;
+        }
+        _line(now).light = 1;
+      }
+      _lines.removeWhere((i, _) => (i - now).abs() > 40 && (i - _anchor).abs() > 40);
+    }
+    for (final MapEntry(key: i, value: l) in _lines.entries) {
+      final to = i == _now ? 1.0 : 0.0;
+      if (l.light == to) continue;
+      final before = l.light;
+      l.light = still ? to : to > before ? min(to, before + dt / .34) : max(to, before - dt / .42);
+      if (_free && i <= _anchor && i > 0) _off += _room * (_ease(l.light) - _ease(before));
       moved = true;
     }
-    final set = app.settings;
-    final want = set.buddyOn && buddyOpen(set.buddy) && !_free;
-    if (want) {
-      final s = speciesOf(set.buddy);
-      if (_walker?.species != s) _walker = Walker(s);
-      final walk = _walker!..scale = _size / 24 * Guide.sizeOf(set.buddySize);
-      final box = _box(w), done = ((ms - w.start) / max(1, w.end - w.start)).clamp(0.0, 1.0);
-      final still = set.buddyReduceMotion && MediaQuery.disableAnimationsOf(context);
-      final x = still ? 40 * walk.scale : box.left + box.width * done;
-      final base = row.y + row.baseline, prev = _line > 0 && _rows[_line - 1].para == row.para ? _rows[_line - 1] : null;
-      walk.ink = (x, {required above}) {
-        if (above) {
-          if (prev == null) return base - row.height;
-          return prev.y + prev.baseline + (_glyph(prev, x, 'gjpqy,;Q') ? .21 : .01) * _size;
-        }
-        return base - (_glyph(row, x, 'bdfhkltij\'"“”‘’0123456789') || _capital(row, x) ? .74 : .52) * _size;
-      };
-      final target = Offset(x, base - 1.33 * _size);
-      if (_jump || still) {
-        walk.place(target);
+    if (_free) {
+      if (_fling.abs() > 8) {
+        _push(_fling * dt);
+        _fling *= exp(-dt * 3.2);
+      }
+    } else if (_off != 0 || _speed != 0) {
+      if (still) {
+        _off = _speed = 0;
       } else {
-        walk.step(dt, target);
+        const w = 10.5;
+        final k = (_speed + w * _off) * dt, e = exp(-w * dt);
+        _off = (_off + k) * e;
+        _speed = (_speed - w * k) * e;
+        if (_off.abs() < .15 && _speed.abs() < 2) _off = _speed = 0;
       }
       moved = true;
-    } else {
-      _walker?.hide();
     }
+    if (moved) _words.value++;
+    _walk(dt, ms, running, jumped);
     _jump = false;
-    if (moved || widget.running()) _paint.value++;
   }
 
-  String? _char(_Row r, double x) {
-    final o = _bright[r.para].getPositionForOffset(Offset(x, r.top + r.height / 2)).offset, t = widget.lyrics.paras[r.para];
-    return o < 0 || o >= t.length || x > _width ? null : t[o];
+  void _walk(double dt, int ms, bool running, bool jumped) {
+    final s = app.settings;
+    if (!_buddy || _free) {
+      if (_walker?.shown ?? false) {
+        _walker!.hide();
+        _steps.value++;
+      }
+      return;
+    }
+    final kind = speciesOf(s.buddy);
+    if (_walker?.species != kind) _walker = Walker(kind, listens: true);
+    final walk = _walker!..size = _size * 1.75 * Guide.sizeOf(s.buddySize);
+    final l = _line(_now), ahead = ms + 170;
+    var i = 0;
+    while (i + 1 < l.boxes.length && widget.lyrics.words[l.phrase.first + i + 1].start <= ahead) {
+      i++;
+    }
+    final w = widget.lyrics.words[l.phrase.first + i], box = l.boxes[i];
+    final done = ((ahead - w.start) / max(1, w.end - w.start)).clamp(0.0, 1.0);
+    final still = s.buddyReduceMotion && MediaQuery.disableAnimationsOf(context);
+    final edge = walk.size * .55;
+    final x = still ? edge : (box.left + box.width * done).clamp(edge, max(edge, _width - edge * .4)).toDouble();
+    // Measured from the top of the line, so it rides along when the text moves.
+    final target = Offset(x, _now * 1000.0);
+    if (jumped || still) {
+      walk.place(target);
+    } else {
+      walk.step(dt, target, awake: running);
+    }
+    _steps.value++;
   }
-
-  bool _glyph(_Row r, double x, String set) => switch (_char(r, x)) { final ch? => set.contains(ch), _ => false };
-  bool _capital(_Row r, double x) => switch (_char(r, x)) { final ch? => ch != ch.toLowerCase(), _ => false };
 
   void _loose() {
     _free = true;
+    _speed = 0;
     _return?.cancel();
     _return = Timer(const Duration(seconds: 5), () {
-      if (mounted) setState(() => _free = false);
+      if (mounted) _back();
     });
     setState(() {});
   }
 
-  void _tap(Offset p) {
-    final y = p.dy + _scroll;
-    for (final r in _rows) {
-      if (y < r.y || y > r.y + r.height) continue;
-      final o = _bright[r.para].getPositionForOffset(Offset(p.dx, r.top + r.height / 2)).offset;
-      SungWord? hit;
-      for (final w in widget.lyrics.words) {
-        if (w.para == r.para && w.from <= o) hit = w;
-        if (w.para > r.para) break;
-      }
-      if (hit != null) {
-        widget.onSeek(hit.start);
-        setState(() => _free = false);
-      }
+  void _back() {
+    _fling = 0;
+    setState(() => _free = false);
+    if ((_now - _anchor).abs() > 9) {
+      _jump = true;
       return;
     }
+    for (var i = _anchor; i < _now; i++) {
+      _off += _pitch(i);
+    }
+    for (var i = _anchor - 1; i >= _now; i--) {
+      _off -= _pitch(i);
+    }
+    _anchor = _now;
+  }
+
+  double get _start => _rest + _off;
+
+  void _tap(double y) {
+    var top = _start, i = _anchor;
+    while (y < top - _space / 2 && i > 0) {
+      top -= _pitch(--i);
+    }
+    while (i < _all.length - 1 && y > top + _pitch(i) - _space / 2) {
+      top += _pitch(i++);
+    }
+    widget.onSeek(_all[i].start);
+    _return?.cancel();
+    _free = false;
+    for (var k = _anchor; k < _now; k++) {
+      _off += _pitch(k);
+    }
+    for (var k = _anchor - 1; k >= _now; k--) {
+      _off -= _pitch(k);
+    }
+    _anchor = _now;
+    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final size = MediaQuery.textScalerOf(context).scale(24);
     return LayoutBuilder(builder: (context, box) {
-      final side = 24.0, w = min(box.maxWidth - side * 2, 640.0), left = (box.maxWidth - w) / 2;
-      _lay(w, box.maxHeight, c, size);
+      final wide = box.maxWidth > 560;
+      final size = MediaQuery.textScalerOf(context).scale(wide ? 32 : 27), side = wide ? 40.0 : 24.0;
+      final w = min(box.maxWidth - side * 2, 720.0), left = (box.maxWidth - w) / 2;
+      _fit(w, box.maxHeight, c, size);
+      if (_all.isEmpty) return const SizedBox();
       return Stack(children: [
         Listener(
           onPointerSignal: (e) {
             if (e is! PointerScrollEvent) return;
-            _scroll = (_scroll + e.scrollDelta.dy).clamp(-_rest, max(0.0, _all - _height * .5));
             _fling = 0;
             _loose();
-            _paint.value++;
+            _push(-e.scrollDelta.dy);
           },
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => _tap(d.localPosition - Offset(left, 0)),
+            onTapUp: (d) => _tap(d.localPosition.dy),
             onVerticalDragStart: (_) {
               _fling = 0;
               _loose();
             },
             onVerticalDragUpdate: (d) {
-              _scroll = (_scroll - d.delta.dy).clamp(-_rest, max(0.0, _all - _height * .5));
               _return?.cancel();
-              _paint.value++;
+              _push(d.delta.dy);
             },
             onVerticalDragEnd: (d) {
               _fling = d.velocity.pixelsPerSecond.dy;
@@ -257,11 +326,10 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
             child: Semantics(
               label: widget.lyrics.paras.join('\n'),
               readOnly: true,
-              child: ShaderMask(
-                shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .1, .82, 1], colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)]).createShader(r),
-                blendMode: BlendMode.dstIn,
-                child: CustomPaint(size: box.biggest, painter: _LyricsPainter(this, left, c)),
-              ),
+              child: Stack(fit: StackFit.expand, children: [
+                RepaintBoundary(child: CustomPaint(painter: _WordsPainter(this, left, widget.back))),
+                RepaintBoundary(child: CustomPaint(painter: _BuddyPainter(this, left))),
+              ]),
             ),
           ),
         ),
@@ -269,56 +337,114 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
           Positioned(
             right: 16,
             bottom: 12,
-            child: A4Button('Back to now', () => setState(() => _free = false), icon: A4Icons.arrowDownToLine, look: Look.listenTonal),
+            child: A4Button('Back to now', _back, icon: A4Icons.arrowDownToLine, look: Look.listenTonal),
           ),
       ]);
     });
   }
 }
 
-
-
-class _LyricsPainter extends CustomPainter {
-  _LyricsPainter(this.s, this.left, this.colors) : super(repaint: s._paint);
+class _WordsPainter extends CustomPainter {
+  _WordsPainter(this.s, this.left, this.back) : super(repaint: s._words);
   final _LyricsViewState s;
   final double left;
-  final A4Colors colors;
+  final Color back;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas
-      ..clipRect(Offset.zero & size)
-      ..translate(left, -s._scroll);
-    final top = s._scroll, bottom = top + size.height, now = s._line;
-    final walk = s._walker;
-    final shown = walk != null && walk.shown;
-    if (shown) {
+  void _paint(Canvas canvas, int i, double y) {
+    final l = s._line(i), at = Offset(left, y), light = s._ease(l.light);
+    l.dim.paint(canvas, at);
+    if (light <= 0) return;
+    // Words light up as they are said. The rest of the line only wakes a little.
+    void show(Rect r, double a) {
+      if (a <= .01) return;
       canvas
         ..save()
-        ..translate(walk.at.dx, walk.at.dy)
-        ..scale(walk.scale);
-      paintBuddy(canvas, walk.pose, colors);
-      canvas.restore();
-    }
-    for (var i = 0; i < s._rows.length; i++) {
-      final r = s._rows[i];
-      if (r.y + r.height < top || r.y > bottom) continue;
-      final at = Offset(0, s._tops[r.para]);
-      canvas
-        ..save()
-        ..clipRect(Rect.fromLTWH(-30, r.y, size.width + 60, r.height));
-      if (shown && walk.bounds.inflate(4).overlaps(Rect.fromLTWH(0, r.y, size.width, r.height))) {
-        canvas
-          ..save()
-          ..clipRect(walk.bounds.inflate(4));
-        s._edge[r.para].paint(canvas, at);
+        ..clipRect(r.shift(at));
+      if (a >= .99) {
+        l.lit.paint(canvas, at);
+      } else {
+        canvas.saveLayer(r.shift(at), Paint()..color = Color.fromRGBO(0, 0, 0, a));
+        l.lit.paint(canvas, at);
         canvas.restore();
       }
-      (i < now ? s._quiet : s._bright)[r.para].paint(canvas, at);
       canvas.restore();
     }
+
+    final words = s.widget.lyrics.words, ms = s._ms + 60;
+    Rect? run;
+    for (final (k, b) in l.boxes.indexed) {
+      final w = words[l.phrase.first + k];
+      final a = i < s._now ? 1.0 : ((ms - w.start) / 180).clamp(0.0, 1.0);
+      final wide = Rect.fromLTRB(b.left - s._size * .14, b.top, b.right + s._size * .14, b.bottom);
+      if (a * light >= .99) {
+        if (run != null && (run.top - wide.top).abs() < 4) {
+          run = run.expandToInclude(wide);
+        } else {
+          if (run != null) show(run, 1);
+          run = wide;
+        }
+        continue;
+      }
+      show(b, a * light);
+    }
+    if (run != null) show(run, 1);
   }
 
   @override
-  bool shouldRepaint(_LyricsPainter old) => true;
+  void paint(Canvas canvas, Size size) {
+    if (s._all.isEmpty) return;
+    canvas.clipRect(Offset.zero & size);
+    var y = s._start;
+    for (var i = s._anchor; i < s._all.length && y < size.height; i++) {
+      _paint(canvas, i, y);
+      y += s._pitch(i);
+    }
+    y = s._start;
+    for (var i = s._anchor - 1; i >= 0; i--) {
+      y -= s._pitch(i);
+      if (y + s._line(i).height < 0) break;
+      _paint(canvas, i, y);
+    }
+    final clear = back.withValues(alpha: 0), top = Rect.fromLTWH(0, 0, size.width, size.height * .12), low = Rect.fromLTRB(0, size.height * .74, size.width, size.height);
+    canvas
+      ..drawRect(top, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [back, clear]).createShader(top))
+      ..drawRect(low, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [clear, back]).createShader(low));
+  }
+
+  @override
+  bool shouldRepaint(_WordsPainter old) => old.back != back || old.left != left;
+}
+
+class _BuddyPainter extends CustomPainter {
+  _BuddyPainter(this.s, this.left) : super(repaint: s._steps);
+  final _LyricsViewState s;
+  final double left;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = s._walker;
+    if (w == null || !w.shown) return;
+    // The feet stand on top of the letters of the line being said.
+    final row = w.at.dy / 1000, i = row.floor().clamp(0, s._all.length - 1), part = row - i;
+    double top(int n) {
+      var y = s._start;
+      for (var k = s._anchor; k < n; k++) {
+        y += s._pitch(k);
+      }
+      for (var k = s._anchor - 1; k >= n; k--) {
+        y -= s._pitch(k);
+      }
+      return y;
+    }
+
+    final near = (i - s._anchor).abs() > 12 ? s._start : top(i);
+    final y = part < .001 || i + 1 >= s._all.length ? near : near + (top(i + 1) - near) * part;
+    canvas
+      ..clipRect(Offset.zero & size)
+      ..translate(left, y + s._size * .20 - w.at.dy);
+    w.paint(canvas);
+  }
+
+  @override
+  bool shouldRepaint(_BuddyPainter old) => old.left != left;
 }

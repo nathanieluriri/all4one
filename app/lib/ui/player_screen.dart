@@ -19,6 +19,7 @@ import 'app.dart';
 import 'book_stats_screen.dart';
 import 'buddies.dart';
 import 'covers.dart';
+import 'guide.dart';
 import 'item_actions.dart';
 import 'lyrics_view.dart';
 import 'marks_sheet.dart';
@@ -42,6 +43,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int _of = -1, _job = 0;
   String? _book;
   bool _loading = false;
+  HSLColor? _hue;
 
   // Smooth time between the engine's reports.
   final _clock = Stopwatch()..start();
@@ -86,6 +88,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _lyrics = null;
       unawaited(_doc?.close());
       _doc = null;
+      final book = _book;
+      unawaited(coverColor(app.lib.titleOf(p.item!)).then((h) => mounted && _book == book ? setState(() => _hue = h) : null));
     }
     if (_along && _of != p.chapterIndex) _load();
   }
@@ -197,8 +201,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           if (i == null) return ColoredBox(color: c.canvas);
           final size = MediaQuery.sizeOf(context);
           final wide = size.width >= 900;
-          return ColoredBox(
-            color: c.canvas,
+          final back = _along ? backTint(_hue, c) : c.canvas;
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 380),
+            color: back,
             child: SafeArea(child: wide ? _wide(context, i) : (_along ? _alongView(context, i) : _cover(context, i, size))),
           );
         },
@@ -225,7 +231,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       Expanded(
         child: LayoutBuilder(builder: (context, box) {
           final linked = p.pairing != null;
-          final g = grow(context), room = box.maxHeight - 364 - 130 * (g - 1) - (linked ? 12 : 0) - (t.title.length * g > 26 ? 32 * g : 0);
+          final g = grow(context), room = box.maxHeight - 376 - 130 * (g - 1) - (linked ? 12 : 0) - (t.title.length * g > 26 ? 32 * g : 0);
           final cover = min(room / 1.5, min(size.width * .62, 206.5));
           return SingleChildScrollView(
             child: ConstrainedBox(
@@ -348,7 +354,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Widget _words(BuildContext context, Item i) {
     final l = _lyrics;
-    if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek);
+    if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek, back: backTint(_hue, context.c));
     if (_loading) return const SizedBox();
     final busy = app.matcher.busy(i, p.chapterIndex);
     return Empty(A4Icons.audioLines, busy != null ? 'Listening to this chapter' : 'No text for this chapter', busy ?? 'The linked ebook has no matching part here. The audio keeps playing.');
@@ -512,7 +518,8 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
   Walker? _walker;
   double _x = 0, _w = 1;
   double? _drag;
-  final _paint = ValueNotifier(0);
+  final _paint = ValueNotifier(0), _steps = ValueNotifier(0);
+  final _pace = Pace();
 
   @override
   void initState() {
@@ -524,35 +531,34 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
   void dispose() {
     _ticker.dispose();
     _paint.dispose();
+    _steps.dispose();
     super.dispose();
   }
 
   double get _part => _drag ?? widget.p.part.clamp(0, 1);
 
   void _tick(Duration t) {
-    final dt = min(.05, (t - _last).inMicroseconds / 1e6);
+    final s = app.settings, on = s.buddyOn && buddyOpen(s.buddy), to = 9 + (_w - 18) * _part;
+    final dt = _pace.take((t - _last).inMicroseconds / 1e6, calm: (_x - to).abs() < 1 && _drag == null && (_walker?.resting ?? true));
     _last = t;
-    final to = 9 + (_w - 18) * _part;
-    final s = app.settings, on = s.buddyOn && buddyOpen(s.buddy);
-    final before = _x;
-    _x = to;
+    if (dt <= 0) return;
+    if ((_x - to).abs() > .2) {
+      _x = to;
+      _paint.value++;
+    }
     if (!on) {
-      if (_walker != null || before != _x) _paint.value++;
+      if (_walker == null) return;
       _walker = null;
+      _steps.value++;
       return;
     }
     final kind = speciesOf(s.buddy), fresh = _walker?.species != kind;
-    final w = _walker = fresh ? Walker(kind, rail: true) : _walker!;
-    final target = Offset(max(10, _x - 55), 0);
-    final far = (w.at.dx - target.dx).abs();
-    if (fresh) {
-      w.place(target);
-    } else if (far > .3 || widget.p.playing || w.pose.moving > .02) {
-      MediaQuery.disableAnimationsOf(context) && s.buddyReduceMotion ? w.place(target) : w.step(dt, target);
-    } else {
-      return;
-    }
-    _paint.value++;
+    final w = _walker = fresh ? Walker(kind, listens: true) : _walker!;
+    w.size = 58 * Guide.sizeOf(s.buddySize);
+    final target = Offset(max(w.size * .72, _x - w.size * .95), 0);
+    if (fresh || MediaQuery.disableAnimationsOf(context) && s.buddyReduceMotion) w.place(target);
+    w.step(dt, target, awake: widget.p.playing);
+    _steps.value++;
   }
 
   @override
@@ -580,11 +586,19 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
         onHorizontalDragStart: (d) => at(last = d.localPosition.dx),
         onHorizontalDragUpdate: (d) => at(last = d.localPosition.dx),
         onHorizontalDragEnd: (_) => at(last, end: true),
-        onTapUp: (d) => at(d.localPosition.dx, end: true),
+        onTapUp: (d) {
+          final b = _walker;
+          if (b != null && d.localPosition.dy < 58 && b.bounds.shift(const Offset(28, _railAt)).inflate(4).contains(d.localPosition)) return b.cheer();
+          at(d.localPosition.dx, end: true);
+        },
         child: Column(children: [
           LayoutBuilder(builder: (context, box) {
             _w = box.maxWidth - 56;
-            return CustomPaint(size: Size(box.maxWidth, 82), painter: _RailPainter(this, c, minutes));
+            final size = Size(box.maxWidth, _railAt + 16);
+            return Stack(clipBehavior: Clip.none, children: [
+              RepaintBoundary(child: CustomPaint(size: size, painter: _RailPainter(this, c, minutes))),
+              RepaintBoundary(child: CustomPaint(size: size, painter: _StepsPainter(this))),
+            ]);
           }),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -600,6 +614,23 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
   }
 }
 
+/// How far down the rail is, which leaves the buddy room to stand and jump.
+const _railAt = 78.0;
+
+class _StepsPainter extends CustomPainter {
+  _StepsPainter(this.s) : super(repaint: s._steps);
+  final _ScrubberState s;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(28, _railAt - 1);
+    s._walker?.paint(canvas);
+  }
+
+  @override
+  bool shouldRepaint(_StepsPainter old) => old.s != s;
+}
+
 class _RailPainter extends CustomPainter {
   _RailPainter(this.s, this.c, this.minutes) : super(repaint: s._paint);
   final _ScrubberState s;
@@ -608,7 +639,7 @@ class _RailPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.translate(28, 58);
+    canvas.translate(28, _railAt);
     final w = s._w, x = 9 + (w - 18) * s._part;
     final on = Paint()..color = c.listen, off = Paint()..color = c.track;
     canvas
@@ -619,13 +650,6 @@ class _RailPainter extends CustomPainter {
       final t = w * m * 60000 / s.widget.p.chapterLengthMs;
       if (t > w - 3) break;
       canvas.drawRRect(RRect.fromLTRBR(t - 1, -5, t + 1, 5, const Radius.circular(1)), t < x ? on : off);
-    }
-    if (s._walker case final b? when b.shown) {
-      canvas
-        ..save()
-        ..translate(b.at.dx, 0);
-      paintBuddy(canvas, b.pose, c, ring: c.canvas);
-      canvas.restore();
     }
     canvas
       ..drawCircle(Offset(x, 0), 12, Paint()..color = c.canvas)
