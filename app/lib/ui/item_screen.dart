@@ -476,20 +476,33 @@ class _Backdrop extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               SoftCover(item),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [.52, 1],
-                    colors: [c.canvas.withValues(alpha: 0), c.canvas],
-                  ),
-                ),
-              ),
+              CustomPaint(painter: _Fade(c.canvas)),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// Drawn in strips, because some software renderers cut a see-through gradient
+/// off halfway down.
+class _Fade extends CustomPainter {
+  const _Fade(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strip = 4.0;
+    final top = (size.height * .5 / strip).floor() * strip, length = size.height - top;
+    for (var y = 0.0; y < length; y += strip) {
+      final paint = Paint()
+        ..isAntiAlias = false
+        ..color = color.withValues(alpha: (y + strip) / (length + strip));
+      canvas.drawRect(Rect.fromLTWH(0, top + y, size.width, strip), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Fade old) => old.color != color;
 }

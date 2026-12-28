@@ -39,8 +39,9 @@ void main() {
       expect(i.units, greaterThan(0), reason: i.fmt);
       expect(File(lib.path(i)).existsSync(), isTrue, reason: i.fmt);
     }
-    final again = await Importer(lib).add([p.join(dir.path, 'books', r.added.first.id, r.added.first.file)]);
-    expect(again.already, hasLength(1));
+    final again = await Importer(lib).add([for (final f in Directory('test/fixtures').listSync()) if (p.basename(f.path).startsWith('tiny')) p.absolute(f.path)]);
+    expect(again.already, hasLength(r.added.length));
+    expect(again.added, isEmpty);
 
     final book = r.added.firstWhere((i) => i.fmt == 'epub');
     lib.moveTo(book, place: {'s': 1, 'o': 7}, progress: 0.4, unit: 1);
