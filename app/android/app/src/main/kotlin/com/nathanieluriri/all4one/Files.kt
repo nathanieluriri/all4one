@@ -45,6 +45,11 @@ class Files(private val activity: Activity) : MethodChannel.MethodCallHandler {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = call.argument<String>("type") ?: "*/*"
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, call.argument<Boolean>("one") != true)
+                val seen = activity.getPreferences(Context.MODE_PRIVATE)
+                if (type == "*/*" && !seen.getBoolean("picked", false)) {
+                    putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"))
+                    seen.edit().putBoolean("picked", true).apply()
+                }
             })
             "folder" -> ask(result, FOLDER, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
             "save" -> {

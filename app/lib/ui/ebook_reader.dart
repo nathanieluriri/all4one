@@ -676,7 +676,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     final gutter = margin * 2;
     final column = min(720.0, (size.width - margin * 2 - (spread - 1) * gutter) / spread);
     final paged = set.readerStyle == PageStyle.paged;
-    final top = _aloud ? pad.top + 76 : max(pad.top, 24.0) + 20, bottom = pad.bottom + (_aloud ? NarrationBar.height + 16 : 44);
+    final top = _aloud ? pad.top + 76 : max(pad.top, 24.0) + 20, bottom = pad.bottom + (_aloud ? NarrationBar.height(context) + 16 : 44);
     final look = PageLook(
       family: set.readerFont == 'book' ? 'Literata' : set.readerFont,
       own: set.readerFont == 'book',
@@ -972,7 +972,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
         Positioned(
           left: 0,
           right: 0,
-          bottom: pad.bottom + NarrationBar.height + 12,
+          bottom: pad.bottom + NarrationBar.height(context) + 12,
           child: Center(
             child: A4Button('Back to the voice', () => setState(() => _away = false), icon: A4Icons.headphones, look: Look.listen),
           ),

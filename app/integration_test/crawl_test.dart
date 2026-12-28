@@ -49,7 +49,7 @@ class _Offline extends HttpOverrides {
   HttpClient createHttpClient(SecurityContext? context) => throw const SocketException('offline');
 }
 
-const _only = String.fromEnvironment('ONLY');
+final _only = Platform.environment['ONLY'] ?? '';
 
 /// Presses everything on every screen, then a few things after it, and reports
 /// whatever throws. Needs --dart-define=DEMO=true.

@@ -12,7 +12,7 @@ class NarrationBar extends StatelessWidget {
   final bool marked;
   final VoidCallback onMark, onStop;
 
-  static const height = 131.0;
+  static double height(BuildContext context) => 131 + (grow(context) - 1) * 40;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -31,7 +31,7 @@ class NarrationBar extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
             child: SizedBox(
-              height: height,
+              height: height(context),
               child: Column(children: [
                 Bar(0, listen: n.part.clamp(0, 1), height: 3),
                 Expanded(
@@ -45,7 +45,7 @@ class NarrationBar extends StatelessWidget {
                           child: Row(children: [
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(state, style: T.labelS.copyWith(color: c.listenText)),
+                                Text(state, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelS.copyWith(color: c.listenText)),
                                 const SizedBox(height: 2),
                                 Text(n.problem ?? n.chapterTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
                               ]),
