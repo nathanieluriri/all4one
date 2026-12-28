@@ -39,8 +39,14 @@ Future<void> addBooks({bool folder = false}) async {
   if (paths.isNotEmpty) await importPaths(paths, move: Files.copies);
 }
 
-Future<void> importPaths(List<String> paths, {bool move = false}) async {
+/// With [open], a single book goes straight to its page.
+Future<void> importPaths(List<String> paths, {bool move = false, bool open = false}) async {
   final r = await app.importer.add(paths, move: move);
+  if (open && r.failed.isEmpty && r.added.length + r.already.length == 1) {
+    await WidgetsBinding.instance.endOfFrame;
+    app.navigator.currentState!.popUntil((r) => r.isFirst);
+    return openBook(app.rootContext, [...r.added, ...r.already].first);
+  }
   final ctx = shellNav.currentContext;
   if (r.failed.isNotEmpty && ctx != null && ctx.mounted) {
     unawaited(

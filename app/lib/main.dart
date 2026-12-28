@@ -13,6 +13,7 @@ import 'package:window_manager/window_manager.dart';
 import 'data/settings.dart';
 import 'demo/demo.dart';
 import 'platform/files.dart';
+import 'platform/one_window.dart';
 import 'theme/tokens.dart';
 import 'ui/app.dart';
 import 'ui/lock_screen.dart';
@@ -25,21 +26,31 @@ Future<void> main(List<String> args) async {
   MediaKit.ensureInitialized();
   final set = args.where((a) => a.startsWith('--data=')).firstOrNull;
   final dir = set?.substring(7) ?? p.join((await getApplicationSupportDirectory()).path, demo ? 'demo' : 'main');
+  final desktop = Platform.isLinux || Platform.isWindows;
+  final given = [...args.where((a) => !a.startsWith('-'))];
+  if (desktop && !demo && await handedOver(dir, given, _fromOutside)) exit(0);
   app = App.open(dir);
   if (demo) await seedDemo(app);
-  if (Platform.isLinux || Platform.isWindows) await _window();
+  if (desktop) await _window();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   runApp(const All4one());
   unawaited(app.mediaKeys.start());
-  final first = [...args.where((a) => !a.startsWith('-')), ...await Files.listen()];
-  Files.incoming.listen((f) => importPaths(f, move: true));
-  if (first.isNotEmpty && !demo) unawaited(importPaths(first, move: Files.copies));
+  final first = [...given, ...await Files.listen()];
+  Files.incoming.listen((f) => importPaths(f, move: true, open: true));
+  if (first.isNotEmpty && !demo) unawaited(importPaths(first, move: Files.copies, open: true));
   if (demo) {
     Timer(const Duration(milliseconds: 500), () async {
       if (first.isNotEmpty) await importPaths(first);
       await goDemo();
     });
   }
+}
+
+Future<void> _fromOutside(List<String> files) async {
+  if (await windowManager.isMinimized()) await windowManager.restore();
+  await windowManager.show();
+  await windowManager.focus();
+  if (files.isNotEmpty) await importPaths(files, open: true);
 }
 
 Future<void> _window() async {

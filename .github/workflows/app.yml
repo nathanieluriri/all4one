@@ -79,7 +79,10 @@ jobs:
         shell: pwsh
         run: |
           $app = Start-Process build/windows/x64/runner/Release/all4one.exe -ArgumentList (Resolve-Path test/fixtures/tiny.epub) -PassThru
-          Start-Sleep 20
+          Start-Sleep 15
+          $two = Start-Process build/windows/x64/runner/Release/all4one.exe -ArgumentList (Resolve-Path test/fixtures/pages.pdf) -PassThru
+          if (-not $two.WaitForExit(15000)) { throw "A second start opened a second app" }
+          Start-Sleep 5
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
           $pic = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -209,4 +212,5 @@ jobs:
           ls -la out
           tag=v$VERSION-test
           gh release view $tag > /dev/null 2>&1 || gh release create $tag --draft --prerelease --target "$GITHUB_SHA" --title "all4one $VERSION test build" --notes "Test build of $GITHUB_SHA"
+          gh release edit $tag --target "$GITHUB_SHA" --notes "Test build of $GITHUB_SHA"
           gh release upload $tag out/* --clobber
