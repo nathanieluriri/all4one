@@ -479,7 +479,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver {
                         if (_c.documentToGlobal(_c.calcRectForRectInsidePage(pageNumber: p + 1, rect: _onPage(b, _c.pages[p])).bottomRight) case final z?) Rect.fromPoints(a, z),
                   ];
                 },
-                onHandle: (_, {required bool end}) {},
+                onHandle: (_) {},
                 onColor: (color) {
                   if (_open case final o?) {
                     lib.putSaved(o

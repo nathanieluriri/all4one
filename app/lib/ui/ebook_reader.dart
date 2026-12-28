@@ -449,7 +449,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   void _select(Run? r) {
     _sel = r;
     _marks
-      ..selection = r
+      ..selection = _open == null ? r : null
       ..changed();
   }
 
@@ -978,6 +978,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   }
 
   Run? _anchorRun, _dragFrom;
+  int _pin = 0;
 
   void _finished() {
     if (!_atEnd(_doc!)) return;
@@ -990,12 +991,12 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     return SelectionBar(
       boxes: () => _pieces.boxes(r),
       open: _open,
-      onHandle: (at, {required bool end}) {
+      onGrab: ({required bool end}) => _pin = end ? _sel!.from : _sel!.to,
+      onHandle: (at) {
         final hit = _pieces.at(at);
         if (hit == null || hit.$1.widget.section != r.section) return;
-        final o = hit.$1.offsetAt(hit.$2), now = _sel!;
-        final next = end ? Run(now.section, now.from, max(o, now.from + 1)) : Run(now.section, min(o, now.to - 1), now.to);
-        setState(() => _select(next));
+        final o = hit.$1.offsetAt(hit.$2);
+        if (o != _pin) setState(() => _select(Run(r.section, min(o, _pin), max(o, _pin))));
       },
       onColor: (color) {
         final o = _open;

@@ -18,6 +18,12 @@
 #define EXPORT __attribute__((visibility("default")))
 #endif
 
+// bzip2 asks for this when it is built without printing.
+void bz_internal_error(int code) {
+  (void)code;
+  abort();
+}
+
 enum { A4_OK = 0, A4_DAMAGED = 1, A4_LOCKED = 2, A4_IO = 3, A4_CANCELLED = 4 };
 
 typedef struct {

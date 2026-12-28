@@ -16,10 +16,11 @@ import 'widgets.dart';
 
 /// The bar and the two handles around selected words.
 class SelectionBar extends StatefulWidget {
-  const SelectionBar({super.key, required this.boxes, this.open, required this.onHandle, required this.onColor, required this.onNote, required this.onCopy, required this.onLook, required this.onTranslate, this.onDelete, this.colors = true, this.handles = true});
+  const SelectionBar({super.key, required this.boxes, this.open, required this.onHandle, this.onGrab, required this.onColor, required this.onNote, required this.onCopy, required this.onLook, required this.onTranslate, this.onDelete, this.colors = true, this.handles = true});
   final List<Rect> Function() boxes;
   final Saved? open;
-  final void Function(Offset at, {required bool end}) onHandle;
+  final ValueChanged<Offset> onHandle;
+  final void Function({required bool end})? onGrab;
   final ValueChanged<int> onColor;
   final VoidCallback onNote, onCopy, onLook, onTranslate;
   final VoidCallback? onDelete;
@@ -43,8 +44,11 @@ class _SelectionBarState extends State<SelectionBar> {
           PanGestureRecognizer: GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
               PanGestureRecognizer.new,
               (g) => g
-                ..onStart = ((d) => _grab = p - d.globalPosition - Offset(0, r.height / 2))
-                ..onUpdate = ((d) => widget.onHandle(d.globalPosition + _grab, end: end))),
+                ..onStart = ((d) {
+                  _grab = p - d.globalPosition - Offset(0, r.height / 2);
+                  widget.onGrab?.call(end: end);
+                })
+                ..onUpdate = ((d) => widget.onHandle(d.globalPosition + _grab))),
         },
         child: SizedBox(
           width: 40,
