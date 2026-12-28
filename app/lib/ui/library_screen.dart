@@ -192,15 +192,18 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
       return TopBar(
         '',
         onBack: () => librarySearch.value = false,
-        bar: TextField(
-          controller: _query,
-          focusNode: _focus,
-          cursorColor: c.accent,
-          style: T.bodyL.copyWith(color: c.text),
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration.collapsed(
-            hintText: 'Title, author, series or tag',
-            hintStyle: T.bodyL.copyWith(color: c.text3),
+        bar: Material(
+          type: MaterialType.transparency,
+          child: TextField(
+            controller: _query,
+            focusNode: _focus,
+            cursorColor: c.accent,
+            style: T.bodyL.copyWith(color: c.text),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration.collapsed(
+              hintText: 'Title, author, series or tag',
+              hintStyle: T.bodyL.copyWith(color: c.text3),
+            ),
           ),
         ),
         actions: [if (_query.text.isNotEmpty) IconBtn(A4Icons.x, 'Clear', () => setState(_query.clear))],

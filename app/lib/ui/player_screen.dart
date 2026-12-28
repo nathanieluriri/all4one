@@ -152,7 +152,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> _bookmark() async {
     final a = p.item!, at = p.ms, ch = p.chapterIndex;
-    if (app.lib.savedIn(a).any((s) => s.kind == MarkKind.bookmark && ((s.place['ms'] as int) - at).abs() < 1500)) return showNote('This moment is already bookmarked');
+    if (app.lib.savedIn(a).any((s) => s.kind == MarkKind.bookmark && ((s.place['ms'] as int? ?? -9999) - at).abs() < 1500)) return showNote('This moment is already bookmarked');
     final s = Saved(
         id: newId(), item: a.id, kind: MarkKind.bookmark, place: {'ms': at}, at: at / max(1, a.durationMs), text: chapterName(p.chapters[ch].title, ch), createdAt: clock());
     app.lib.putSaved(s);
@@ -314,7 +314,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   child: A4Button('Bookmark ${timer(p.ms)}', _bookmark, icon: A4Icons.plus, look: Look.listenTonal, expand: true),
                 ),
                 const SizedBox(height: 12),
-                Flexible(child: MarksSheet(i, only: MarkKind.bookmark, onGo: (s) => p.seek(s.place['ms'] as int))),
+                Flexible(child: MarksSheet(i, only: MarkKind.bookmark, onGo: (s) => p.seek(s.place['ms'] as int? ?? -9999))),
               ]),
               tall: true,
             )),
