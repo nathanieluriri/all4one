@@ -297,6 +297,11 @@ Future<void> goDemo() async {
       await openBook(context, i, place: at == null ? null : {'s': at[0], 'o': at[1], 'page': at[0], 'ms': at[0]}, narrate: name == 'narrate');
     case 'along':
       final a = lib.everything.where((i) => i.isAudio).reduce((a, b) => a.addedAt.isAfter(b.addedAt) ? a : b);
+      if (rest.contains('hear')) {
+        a
+          ..extra['hear'] = true
+          ..pair = null;
+      }
       app.use(app.player);
       await app.player.open(a, at: int.tryParse(rest.elementAtOrNull(0) ?? ''));
       if (context.mounted) await openSound(context, app.player, along: true);
