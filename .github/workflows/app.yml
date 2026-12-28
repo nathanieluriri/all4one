@@ -1,0 +1,216 @@
+name: app
+
+on:
+  push:
+    paths: ['app/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: app-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER: 3.50.4
+  VERSION: 0.1.0
+
+defaults:
+  run:
+    shell: bash
+    working-directory: app
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - &flutter
+        name: Flutter
+        run: |
+          git clone -q --depth 1 -b $FLUTTER https://github.com/flutter/flutter "$RUNNER_TEMP/flutter"
+          bin=$RUNNER_TEMP/flutter/bin
+          if [ "$RUNNER_OS" = Windows ]; then bin=$(cygpath -w "$bin"); fi
+          echo "$bin" >> "$GITHUB_PATH"
+      - &linux
+        run: sudo apt-get update -qq && sudo apt-get install -yqq clang cmake ninja-build libgtk-3-dev libmpv-dev xvfb espeak-ng
+      - run: flutter pub get
+      - run: dart run tool/pack_fixtures.dart
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - *flutter
+      - *linux
+      - run: flutter build linux --release
+      - run: linux/packaging/package.sh $VERSION dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: app/dist
+      - name: Open a file of every kind
+        run: |
+          dart run tool/pack_fixtures.dart
+          xvfb-run -s '-screen 0 1600x1000x24' flutter test integration_test/app_test.dart -d linux --dart-define=SHOTS=$PWD/shots --dart-define=VOICES=true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-linux
+          path: app/shots
+          if-no-files-found: ignore
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - *flutter
+      - run: flutter build windows --release
+      - name: Add the C++ files that some PCs lack
+        run: cp "$(ls -d '/c/Program Files/Microsoft Visual Studio'/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT | tail -1)"/{msvcp140,vcruntime140}*.dll build/windows/x64/runner/Release/ && rm -f build/windows/x64/runner/Release/*.lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: app/build/windows/x64/runner/Release
+      - name: Start it
+        shell: pwsh
+        run: |
+          $app = Start-Process build/windows/x64/runner/Release/all4one.exe -ArgumentList (Resolve-Path test/fixtures/tiny.epub) -PassThru
+          Start-Sleep 15
+          $two = Start-Process build/windows/x64/runner/Release/all4one.exe -ArgumentList (Resolve-Path test/fixtures/pages.pdf) -PassThru
+          if (-not $two.WaitForExit(15000)) { throw "A second start opened a second app" }
+          Start-Sleep 5
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $pic = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($pic).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          mkdir shots -Force | Out-Null
+          $pic.Save("$PWD/shots/00-screen.png")
+          if ($app.HasExited) { throw "It closed by itself with code $($app.ExitCode)" }
+          $app.Kill()
+      - name: Open a file of every kind
+        run: |
+          dart run tool/pack_fixtures.dart
+          flutter test integration_test/app_test.dart -d windows --dart-define=SHOTS="$(cygpath -m "$PWD/shots")" --dart-define=VOICES=true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-windows
+          path: app/shots
+          if-no-files-found: ignore
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - &java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - *flutter
+      - run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-name=$VERSION --build-number=$GITHUB_RUN_NUMBER
+      - run: |
+          mkdir dist
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/all4one-$VERSION.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/all4one-$VERSION-older-32-bit-phones.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: app/dist
+
+  android-phone:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+      - *java
+      - *flutter
+      - name: Start an Android phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          for d in cmdline-tools/latest/bin emulator platform-tools; do echo "$ANDROID_HOME/$d" >> "$GITHUB_PATH"; done
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager --install emulator "$image" < /dev/null > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
+          emulator -accel-check
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/phone.log" 2>&1 &
+          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 "$RUNNER_TEMP/phone.log"; exit 1; }
+      - name: Open a file of every kind
+        run: |
+          mkdir -p shots
+          dart run tool/pack_fixtures.dart
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          (while sleep 4; do adb shell pidof com.nathanieluriri.all4one > /dev/null && adb exec-out screencap -p > "shots/$(date +%H%M%S).png"; done) &
+          flutter test integration_test/app_test.dart -d emulator-5554 --dart-define=VOICES=true
+      - name: Start the finished app
+        run: |
+          flutter build apk --release --target-platform android-x64
+          adb install -r build/app/outputs/flutter-apk/app-release.apk
+          adb push test/fixtures/tiny.epub test/fixtures/tiny.fb2 /sdcard/Download/
+          adb logcat -c
+          adb shell am start -W -n com.nathanieluriri.all4one/.MainActivity
+          sleep 15
+          adb exec-out screencap -p > shots/start.png
+          adb logcat -d | grep -E 'AndroidRuntime|flutter' | tail -40 || true
+          adb shell pidof com.nathanieluriri.all4one
+      - name: Add a book with the phone's file picker, and from another app
+        run: |
+          adb shell input tap 540 1132
+          sleep 6
+          adb exec-out screencap -p > shots/pick-1.png
+          adb shell uiautomator dump /sdcard/ui.xml > /dev/null
+          at=$(adb shell cat /sdcard/ui.xml | grep -oP 'text="tiny\.epub"[^>]*bounds="\K[^"]+' | head -1 | sed -E 's/\[([0-9]+),([0-9]+)\].*/\1 \2/')
+          adb shell input tap $at
+          sleep 6
+          adb exec-out screencap -p > shots/pick-2.png
+          id=$(adb shell "content query --uri content://media/external/file --projection _id --where \"_display_name='tiny.fb2'\"" | grep -oP '_id=\K\d+' | head -1)
+          adb shell am start -W -a android.intent.action.VIEW -d "content://media/external/file/$id" -t application/x-fictionbook+xml --grant-read-uri-permission com.nathanieluriri.all4one
+          sleep 8
+          adb exec-out screencap -p > shots/open-with.png
+          adb logcat -d | grep -E 'AndroidRuntime|flutter' | tail -20 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-android
+          path: app/shots
+          if-no-files-found: ignore
+
+  # Leaves the apps on a draft release, which only people with access to this
+  # repository can see until someone publishes it.
+  downloads:
+    needs: [linux, windows, android, android-phone]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: in
+      - run: |
+          mkdir out
+          for f in in/linux/*; do [ -e "$f" ] && cp "$f" out/; done
+          [ -d in/windows ] && mv in/windows in/all4one && (cd in && zip -qr ../out/all4one-$VERSION-windows.zip all4one)
+          [ -d in/android ] && (cd in/android && for f in *.apk; do zip -q "../../out/${f%.apk}-android.zip" "$f"; done)
+          (cd in && for d in shots-*; do [ -d "$d" ] && zip -qr "../out/$d.zip" "$d"; done)
+          ls -la out
+          tag=v$VERSION-test
+          gh release view $tag > /dev/null 2>&1 || gh release create $tag --draft --prerelease --target "$GITHUB_SHA" --title "all4one $VERSION test build" --notes "Test build of $GITHUB_SHA"
+          gh release edit $tag --target "$GITHUB_SHA" --notes "Test build of $GITHUB_SHA"
+          gh release upload $tag out/* --clobber

@@ -1,0 +1,889 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import '../audio/player.dart';
+import '../audio/read_along.dart';
+import '../buddy/buddy.dart';
+import '../data/fmt.dart' as f;
+import '../data/fmt.dart' show percent, span, timer;
+import '../data/library.dart';
+import '../data/models.dart';
+import '../reader/document.dart';
+import '../theme/icon.dart';
+import '../theme/icons.g.dart';
+import '../theme/tokens.dart';
+import 'app.dart';
+import 'book_stats_screen.dart';
+import 'buddies.dart';
+import 'covers.dart';
+import 'item_actions.dart';
+import 'lyrics_view.dart';
+import 'marks_sheet.dart';
+import 'matching.dart';
+import 'open.dart';
+import 'shell.dart';
+import 'widgets.dart';
+
+class PlayerScreen extends StatefulWidget {
+  const PlayerScreen({super.key, this.along = false});
+  final bool along;
+  @override
+  State<PlayerScreen> createState() => _PlayerScreenState();
+}
+
+class _PlayerScreenState extends State<PlayerScreen> {
+  Player get p => app.player;
+  late bool _along = widget.along;
+  Document? _doc;
+  Lyrics? _lyrics;
+  int _of = -1, _job = 0;
+  String? _book;
+  bool _loading = false;
+
+  // Smooth time between the engine's reports.
+  final _clock = Stopwatch()..start();
+  int _seen = 0, _seenAt = 0;
+  int _now() {
+    if (p.ms != _seen) {
+      _seen = p.ms;
+      _seenAt = _clock.elapsedMilliseconds;
+    }
+    if (!p.playing) return p.ms;
+    return min(p.total, _seen + min(600, ((_clock.elapsedMilliseconds - _seenAt) * p.speed).round()));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    p.addListener(_follow);
+    app.lib.addListener(_follow);
+    HardwareKeyboard.instance.addHandler(_key);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+  }
+
+  @override
+  void dispose() {
+    _job++;
+    p.removeListener(_follow);
+    app.lib.removeListener(_follow);
+    HardwareKeyboard.instance.removeHandler(_key);
+    unawaited(_doc?.close());
+    super.dispose();
+  }
+
+  void _follow() {
+    if (!mounted) return;
+    if (p.item == null) {
+      Navigator.maybePop(context);
+      return;
+    }
+    if (_book != '${p.item!.id}|${p.item!.pair}') {
+      _book = '${p.item!.id}|${p.item!.pair}';
+      _of = -1;
+      _lyrics = null;
+      unawaited(_doc?.close());
+      _doc = null;
+    }
+    if (_along && _of != p.chapterIndex) _load();
+  }
+
+  Future<void> _load() async {
+    final job = ++_job, n = _of = p.chapterIndex, audio = p.item!, pair = p.pairing;
+    setState(() => _loading = true);
+    Lyrics? l;
+    try {
+      if (pair != null) {
+        _doc ??= await Document.open(app.lib, pair.text);
+        l = await lyricsFromEbook(pair, _doc!, n);
+      }
+      l ??= lyricsFromSpeech(app.lib, audio, n);
+    } on Object catch (e) {
+      debugPrint('lyrics: $e');
+    }
+    if (!mounted || job != _job) return;
+    setState(() {
+      _lyrics = l;
+      _loading = false;
+    });
+    if (pair != null || app.matcher.wants(audio)) unawaited(app.matcher.ask(audio, pair, n).then((did) => did && mounted && _of == n ? _load() : null));
+  }
+
+  bool _key(KeyEvent e) {
+    if (e is KeyUpEvent || !mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.space) {
+      p.toggle();
+    } else if (k == LogicalKeyboardKey.arrowLeft) {
+      p.back();
+    } else if (k == LogicalKeyboardKey.arrowRight) {
+      p.forward();
+    } else if (k == LogicalKeyboardKey.arrowUp) {
+      p.setSpeed(p.speed + .1);
+    } else if (k == LogicalKeyboardKey.arrowDown) {
+      p.setSpeed(p.speed - .1);
+    } else if (k == LogicalKeyboardKey.escape) {
+      Navigator.maybePop(context);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _toggleAlong() async {
+    if (_along) return setState(() => _along = false);
+    if (p.pairing == null && !app.matcher.has(p.item!) && !app.matcher.wants(p.item!)) {
+      final pick = await openSheet<String>(context, (_) => _NeedsText(p.item!));
+      if (pick == null || !mounted) return;
+      if (pick == 'link') {
+        if (!await linkOther(context, p.item!) || !mounted) return;
+        p.reloadPairing();
+      } else if (!await startTranscribing(context, p.item!)) {
+        return;
+      }
+      if (!mounted) return;
+    }
+    setState(() => _along = true);
+    _of = -1;
+    _follow();
+  }
+
+  Future<void> _bookmark() async {
+    final a = p.item!, at = p.ms, ch = p.chapterIndex;
+    if (app.lib.savedIn(a).any((s) => s.kind == MarkKind.bookmark && ((s.place['ms'] as int? ?? -9999) - at).abs() < 1500)) return showNote('This moment is already bookmarked');
+    final s = Saved(
+        id: newId(), item: a.id, kind: MarkKind.bookmark, place: {'ms': at}, at: at / max(1, a.durationMs), text: chapterName(p.chapters[ch].title, ch), createdAt: clock());
+    app.lib.putSaved(s);
+    showNote('Bookmarked ${timer(at)}', action: 'Add a note', onAction: () async {
+      final t = await askText(app.rootContext, 'Note', lines: 4);
+      if (t == null || t.isEmpty) return;
+      s.note = t;
+      app.lib.putSaved(s);
+    });
+  }
+
+  void _more(BuildContext context) => openMenu(context, [
+        MenuItem('Speed and sound', A4Icons.gauge, () => openSheet<void>(this.context, (_) => const SoundSheet())),
+        MenuItem('Bookmark this moment', A4Icons.bookmark, _bookmark),
+        if (p.text != null) MenuItem('Read from here', A4Icons.bookOpen, _read),
+        MenuItem('Book page', A4Icons.info, () {
+          final i = p.item!;
+          Navigator.pop(this.context);
+          goToItem(i);
+        }),
+        MenuItem('Book stats', A4Icons.chartLine, () {
+          final i = app.lib.titleOf(p.item!);
+          Navigator.pop(this.context);
+          goTo(BookStatsScreen(id: i.id));
+        }),
+        MenuItem('Stop and close', A4Icons.x, () => p.close()),
+      ]);
+
+  void _read() {
+    final t = p.text!, pair = p.pairing!;
+    final (s, o) = pair.placeAt(p.ms);
+    p.pause();
+    Navigator.pop(context);
+    openBook(app.rootContext, t, place: {'s': s, 'o': o});
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([p, app.settings, app.matcher]),
+        builder: (context, _) {
+          final c = context.c, i = p.item;
+          if (i == null) return ColoredBox(color: c.canvas);
+          final size = MediaQuery.sizeOf(context);
+          final wide = size.width >= 900;
+          return ColoredBox(
+            color: c.canvas,
+            child: SafeArea(child: wide ? _wide(context, i) : (_along ? _alongView(context, i) : _cover(context, i, size))),
+          );
+        },
+      );
+
+  Widget _close(BuildContext context) => IconBtn(A4Icons.chevronDown, 'Close the player', () => Navigator.maybePop(context), color: context.c.text);
+  Widget _dots() => Builder(builder: (context) => IconBtn(A4Icons.ellipsisVertical, 'More options', () => _more(context), color: context.c.text));
+
+  String _sub(Item i) => '${i.author.isEmpty ? '' : '${i.author} · '}Chapter ${p.chapterIndex + 1} of ${p.chapters.length}';
+
+  Widget _cover(BuildContext context, Item i, Size size) {
+    final c = context.c, t = app.lib.titleOf(i);
+    return Column(children: [
+      SizedBox(
+        height: 56,
+        child: Row(children: [
+          const SizedBox(width: 4),
+          _close(context),
+          Expanded(child: Text('Listening', textAlign: TextAlign.center, style: T.titleS.copyWith(color: c.text2))),
+          _dots(),
+          const SizedBox(width: 4),
+        ]),
+      ),
+      Expanded(
+        child: LayoutBuilder(builder: (context, box) {
+          final linked = p.pairing != null;
+          final g = grow(context), room = box.maxHeight - 364 - 130 * (g - 1) - (linked ? 12 : 0) - (t.title.length * g > 26 ? 32 * g : 0);
+          final cover = min(room / 1.5, min(size.width * .62, 206.5));
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const SizedBox(height: 12),
+                if (cover > 60) ...[Center(child: Cover(t, width: cover, radius: 10.5)), const SizedBox(height: 24)],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.headline.copyWith(color: c.text)),
+                    const SizedBox(height: 4),
+                    Text(_sub(i), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyM.copyWith(color: c.text2)),
+                    if (linked)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(children: [
+                          A4Icon2(A4Icons.link, c.accent, size: 16),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text('${p.text!.badge} linked · ${app.matcher.lineFor(i, p.chapterIndex)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelM.copyWith(color: c.accent))),
+                        ]),
+                      ),
+                    if (p.problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(p.problem!, style: T.bodyS.copyWith(color: c.error))),
+                  ]),
+                ),
+                SizedBox(height: linked ? 0 : 20),
+                Scrubber(p),
+                const SizedBox(height: 10),
+                Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', textAlign: TextAlign.center, style: T.labelM.copyWith(color: c.text3)),
+                const SizedBox(height: 18),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: Controls(p, big: 76)),
+                const SizedBox(height: 24),
+              ]),
+            ),
+          );
+        }),
+      ),
+      _tools(context, i),
+    ]);
+  }
+
+  Widget _tools(BuildContext context, Item i) {
+    final c = context.c;
+    Widget tool(IconPaths icon, String label, VoidCallback go) => Expanded(
+          child: Center(
+            child: Tap(
+              radius: 12,
+              onTap: go,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  A4Icon2(icon, c.text2, size: 22),
+                  const SizedBox(height: 4),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: T.labelM.copyWith(color: c.text2))),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return SizedBox(
+      height: 60 + 16 * grow(context),
+      child: Row(children: [
+        const SizedBox(width: 12),
+        tool(A4Icons.list, 'Chapters', () => openSheet<void>(context, (_) => ChaptersSheet(p), tall: true)),
+        Tap(
+          radius: 20,
+          onTap: _toggleAlong,
+          label: _along ? 'Close read along' : 'Read along',
+          selected: _along,
+          child: Ink(
+            height: 40,
+            padding: const EdgeInsets.only(left: 14, right: 16),
+            decoration: BoxDecoration(color: _along ? c.listen : c.listenBox, borderRadius: BorderRadius.circular(20)),
+            child: Row(children: [
+              A4Icon2(A4Icons.bookOpenText, _along ? A4Colors.night.inverse : c.onListenBox, size: 20),
+              const SizedBox(width: 8),
+              Text('Read along', style: T.labelL.copyWith(color: _along ? A4Colors.night.inverse : c.onListenBox)),
+            ]),
+          ),
+        ),
+        tool(A4Icons.bookmark, 'Bookmarks', () => openSheet<void>(
+              context,
+              (context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: A4Button('Bookmark ${timer(p.ms)}', _bookmark, icon: A4Icons.plus, look: Look.listenTonal, expand: true),
+                ),
+                const SizedBox(height: 12),
+                Flexible(child: MarksSheet(i, only: MarkKind.bookmark, onGo: (s) => p.seek(s.place['ms'] as int? ?? -9999))),
+              ]),
+              tall: true,
+            )),
+        const SizedBox(width: 12),
+      ]),
+    );
+  }
+
+  Widget _source(BuildContext context, Item i) {
+    final c = context.c, l = _lyrics;
+    final busy = app.matcher.busy(i, p.chapterIndex);
+    final text = busy != null
+        ? busy
+        : l == null
+            ? ''
+            : l.fromEbook
+                ? 'Text from your linked ${p.text?.badge ?? 'ebook'}${l.exact ? '' : ' · timing estimated'}'
+                : 'Text made from the audio · may hold mistakes';
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      A4Icon2(l?.fromEbook ?? true ? A4Icons.link : A4Icons.audioLines, l?.fromEbook ?? true ? c.accent : c.listenText, size: 16),
+      const SizedBox(width: 8),
+      Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text2))),
+      if (l != null && l.fromEbook && !l.exact && busy == null)
+        Tap(
+          radius: 8,
+          onTap: () => startMatching(context, i),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Text('Match', style: T.labelM.copyWith(color: c.accent))),
+        ),
+    ]);
+  }
+
+  Widget _words(BuildContext context, Item i) {
+    final l = _lyrics;
+    if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek);
+    if (_loading) return const SizedBox();
+    final busy = app.matcher.busy(i, p.chapterIndex);
+    return Empty(A4Icons.audioLines, busy != null ? 'Listening to this chapter' : 'No text for this chapter', busy ?? 'The linked ebook has no matching part here. The audio keeps playing.');
+  }
+
+  Widget _alongView(BuildContext context, Item i) {
+    final c = context.c;
+    return Column(children: [
+      SizedBox(
+        height: 56,
+        child: Row(children: [
+          const SizedBox(width: 4),
+          _close(context),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(app.lib.titleOf(i).title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
+              Text('Chapter ${p.chapterIndex + 1} · Read along', style: T.bodyS.copyWith(color: c.text2)),
+            ]),
+          ),
+          _dots(),
+          const SizedBox(width: 4),
+        ]),
+      ),
+      SizedBox(height: 28, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: _source(context, i))),
+      const SizedBox(height: 18),
+      Expanded(child: _words(context, i)),
+      Container(height: 1, color: c.line),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(children: [
+          const SizedBox(height: 12),
+          ThinSlider(p),
+          const SizedBox(height: 10),
+          Controls(p, big: 64),
+          const SizedBox(height: 4),
+        ]),
+      ),
+      _tools(context, i),
+    ]);
+  }
+
+  Widget _wide(BuildContext context, Item i) {
+    final c = context.c, t = app.lib.titleOf(i);
+    return Column(children: [
+      SizedBox(
+        height: 56,
+        child: Row(children: [
+          const SizedBox(width: 8),
+          _close(context),
+          Expanded(child: Text('Listening', textAlign: TextAlign.center, style: T.titleS.copyWith(color: c.text2))),
+          _dots(),
+          const SizedBox(width: 8),
+        ]),
+      ),
+      Expanded(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            width: 440,
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                child: Column(children: [
+                  const SizedBox(height: 8),
+                  Cover(t, width: ((box.maxHeight - 420) / 1.5).clamp(110, 230), radius: 10.5),
+                  const SizedBox(height: 20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.headline.copyWith(color: c.text)),
+                        const SizedBox(height: 4),
+                        Text(_sub(i), style: T.bodyM.copyWith(color: c.text2)),
+                        if (p.problem != null) Text(p.problem!, style: T.bodyS.copyWith(color: c.error)),
+                      ]),
+                    ),
+                  ),
+                  Scrubber(p),
+                  const SizedBox(height: 10),
+                  Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', style: T.labelM.copyWith(color: c.text3)),
+                  const SizedBox(height: 14),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: Controls(p, big: 72)),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, children: [
+                    A4Button(_along ? 'Show chapters' : 'Read along', _toggleAlong, icon: _along ? A4Icons.list : A4Icons.bookOpenText, look: _along ? Look.outline : Look.listenTonal),
+                    A4Button('Bookmark', _bookmark, icon: A4Icons.bookmark, look: Look.outline),
+                  ]),
+                  const SizedBox(height: 20),
+                ]),
+              ),
+            ),
+          ),
+          Container(width: 1, color: c.line),
+          Expanded(
+            child: _along
+                ? Column(children: [
+                    SizedBox(height: 32, child: _source(context, i)),
+                    Expanded(child: _words(context, i)),
+                  ])
+                : Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: ChaptersSheet(p, panel: true)),
+          ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _NeedsText extends StatelessWidget {
+  const _NeedsText(this.item);
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    Widget option(IconPaths icon, Color color, String title, String body, String pick) => Tap(
+          radius: 12,
+          onTap: () => Navigator.pop(context, pick),
+          child: Ink(
+            padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+            decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              A4Icon2(icon, color),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: T.titleS.copyWith(color: c.text)),
+                  const SizedBox(height: 4),
+                  Text(body, style: T.bodyS.copyWith(color: c.text2)),
+                ]),
+              ),
+              const SizedBox(width: 14),
+              A4Icon2(A4Icons.chevronRight, c.text3, size: 20),
+            ]),
+          ),
+        );
+    return ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 0), children: [
+      Text('Read along needs the book’s text', style: T.titleL.copyWith(color: c.text)),
+      const SizedBox(height: 12),
+      Text('${item.title} has no ebook linked yet. Choose where the words come from. Everything stays on this device.', style: T.bodyM.copyWith(color: c.text2)),
+      const SizedBox(height: 12),
+      option(A4Icons.link, c.accent, 'Link the ebook', 'Pick the EPUB from your library or files. Its text is matched to the audio on this device.', 'link'),
+      const SizedBox(height: 12),
+      option(A4Icons.audioLines, c.listenText, 'Transcribe the audio', 'Turns the audiobook’s speech into text with the on-device speech model. English only. Expect a few mistakes.', 'transcribe'),
+      const SizedBox(height: 12),
+      A4Button('Not now', () => Navigator.pop(context), look: Look.text, expand: true),
+    ]);
+  }
+}
+
+/// The rail with a tick for every minute of the chapter and the buddy walking
+/// behind the thumb.
+class Scrubber extends StatefulWidget {
+  const Scrubber(this.p, {super.key});
+  final Player p;
+  @override
+  State<Scrubber> createState() => _ScrubberState();
+}
+
+class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker(_tick);
+  Duration _last = Duration.zero;
+  Walker? _walker;
+  double _x = 0, _w = 1;
+  double? _drag;
+  final _paint = ValueNotifier(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker.start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _paint.dispose();
+    super.dispose();
+  }
+
+  double get _part => _drag ?? widget.p.part.clamp(0, 1);
+
+  void _tick(Duration t) {
+    final dt = min(.05, (t - _last).inMicroseconds / 1e6);
+    _last = t;
+    final to = 9 + (_w - 18) * _part;
+    final s = app.settings, on = s.buddyOn && buddyOpen(s.buddy);
+    final before = _x;
+    _x = to;
+    if (!on) {
+      if (_walker != null || before != _x) _paint.value++;
+      _walker = null;
+      return;
+    }
+    final kind = speciesOf(s.buddy), fresh = _walker?.species != kind;
+    final w = _walker = fresh ? Walker(kind, rail: true) : _walker!;
+    final target = Offset(max(10, _x - 55), 0);
+    final far = (w.at.dx - target.dx).abs();
+    if (fresh) {
+      w.place(target);
+    } else if (far > .3 || widget.p.playing || w.pose.moving > .02) {
+      MediaQuery.disableAnimationsOf(context) && s.buddyReduceMotion ? w.place(target) : w.step(dt, target);
+    } else {
+      return;
+    }
+    _paint.value++;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, p = widget.p;
+    final minutes = p.chapterLengthMs ~/ 60000;
+    void at(double dx, {bool end = false}) {
+      final v = ((dx - 28 - 9) / (_w - 18)).clamp(0.0, 1.0);
+      setState(() => _drag = end ? null : v);
+      if (end) p.seekInChapter((v * p.chapterLengthMs).round());
+    }
+
+    double last = 0;
+    final here = ((_drag ?? p.part) * p.chapterLengthMs).round().clamp(0, p.chapterLengthMs);
+    return Semantics(
+      slider: true,
+      label: 'Place in the chapter',
+      value: '${timer(here)} of ${timer(p.chapterLengthMs)}',
+      increasedValue: timer(min(here + app.settings.skipForward * 1000, p.chapterLengthMs)),
+      decreasedValue: timer(max(here - app.settings.skipBack * 1000, 0)),
+      onIncrease: p.forward,
+      onDecrease: p.back,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: (d) => at(last = d.localPosition.dx),
+        onHorizontalDragUpdate: (d) => at(last = d.localPosition.dx),
+        onHorizontalDragEnd: (_) => at(last, end: true),
+        onTapUp: (d) => at(d.localPosition.dx, end: true),
+        child: Column(children: [
+          LayoutBuilder(builder: (context, box) {
+            _w = box.maxWidth - 56;
+            return CustomPaint(size: Size(box.maxWidth, 82), painter: _RailPainter(this, c, minutes));
+          }),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Row(children: [
+              Text(timer(here), style: T.timer.copyWith(color: c.text2)),
+              const Spacer(),
+              Text('−${timer(p.chapterLengthMs - here)}', style: T.timer.copyWith(color: c.text2)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _RailPainter extends CustomPainter {
+  _RailPainter(this.s, this.c, this.minutes) : super(repaint: s._paint);
+  final _ScrubberState s;
+  final A4Colors c;
+  final int minutes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(28, 58);
+    final w = s._w, x = 9 + (w - 18) * s._part;
+    final on = Paint()..color = c.listen, off = Paint()..color = c.track;
+    canvas
+      ..drawRRect(RRect.fromLTRBR(0, -2, w, 2, const Radius.circular(2)), off)
+      ..drawRRect(RRect.fromLTRBR(0, -2, x, 2, const Radius.circular(2)), on);
+    final step = minutes <= 40 ? 1 : (minutes <= 120 ? 5 : 15);
+    for (var m = step; m < s.widget.p.chapterLengthMs / 60000; m += step) {
+      final t = w * m * 60000 / s.widget.p.chapterLengthMs;
+      if (t > w - 3) break;
+      canvas.drawRRect(RRect.fromLTRBR(t - 1, -5, t + 1, 5, const Radius.circular(1)), t < x ? on : off);
+    }
+    if (s._walker case final b? when b.shown) {
+      canvas
+        ..save()
+        ..translate(b.at.dx, 0);
+      paintBuddy(canvas, b.pose, c, ring: c.canvas);
+      canvas.restore();
+    }
+    canvas
+      ..drawCircle(Offset(x, 0), 12, Paint()..color = c.canvas)
+      ..drawCircle(Offset(x, 0), 9, on);
+  }
+
+  @override
+  bool shouldRepaint(_RailPainter old) => true;
+}
+
+class ThinSlider extends StatelessWidget {
+  const ThinSlider(this.p, {super.key});
+  final Player p;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    void at(double dx, double w) => p.seekInChapter((((dx - 7) / (w - 14)).clamp(0.0, 1.0) * p.chapterLengthMs).round());
+    return LayoutBuilder(
+      builder: (context, box) => Semantics(
+        slider: true,
+        label: 'Place in the chapter',
+        value: '${timer(p.chapterMs)} of ${timer(p.chapterLengthMs)}',
+        increasedValue: timer(min(p.chapterMs + app.settings.skipForward * 1000, p.chapterLengthMs)),
+        decreasedValue: timer(max(p.chapterMs - app.settings.skipBack * 1000, 0)),
+        onIncrease: p.forward,
+        onDecrease: p.back,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) => at(d.localPosition.dx, box.maxWidth),
+          onHorizontalDragUpdate: (d) => at(d.localPosition.dx, box.maxWidth),
+          child: Column(children: [
+            SizedBox(
+              height: 22,
+              child: Stack(alignment: Alignment.centerLeft, children: [
+                Container(height: 4, decoration: BoxDecoration(color: c.track, borderRadius: BorderRadius.circular(2))),
+                Container(height: 4, width: 7 + (box.maxWidth - 14) * p.part.clamp(0.0, 1.0), decoration: BoxDecoration(color: c.listen, borderRadius: BorderRadius.circular(2))),
+                Positioned(
+                  left: (box.maxWidth - 14) * p.part.clamp(0, 1) - 2,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(color: c.listen, shape: BoxShape.circle, border: Border.all(color: c.canvas, width: 2)),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 6),
+            Row(children: [
+              Text(timer(p.chapterMs), style: T.timer.copyWith(color: c.text2)),
+              const Spacer(),
+              Text('−${timer(p.chapterLengthMs - p.chapterMs)}', style: T.timer.copyWith(color: c.text2)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class Skip extends StatelessWidget {
+  const Skip(this.icon, this.seconds, this.tip, this.onTap, {super.key});
+  final IconPaths icon;
+  final int seconds;
+  final String tip;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Stack(alignment: Alignment.center, children: [
+        IconBtn(icon, tip, onTap, size: 28, box: 56, color: context.c.text),
+        IgnorePointer(child: ExcludeSemantics(child: Text('$seconds', style: T.badge.copyWith(color: context.c.text)))),
+      ]);
+}
+
+class SpeedPill extends StatelessWidget {
+  const SpeedPill(this.speed, this.onTap, {super.key, this.small = false});
+  final double speed;
+  final VoidCallback onTap;
+  final bool small;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Tap(
+      radius: 20,
+      onTap: onTap,
+      label: 'Speed, ${f.speed(speed)}',
+      child: Ink(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: small ? 6 : 8),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: c.lineStrong)),
+        child: Text(f.speed(speed), style: (small ? T.labelM : T.labelL).copyWith(color: c.text)),
+      ),
+    );
+  }
+}
+
+class Controls extends StatelessWidget {
+  const Controls(this.p, {super.key, required this.big});
+  final Player p;
+  final double big;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, s = app.settings;
+    // Narrow phones and large text get the same row, a little smaller.
+    final need = 240 + 114 * MediaQuery.textScalerOf(context).scale(12) / 12;
+    return SizedBox(
+      height: 80,
+      child: LayoutBuilder(
+        builder: (context, box) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: max(box.maxWidth, need),
+            height: 80,
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        SpeedPill(p.speed, () => openSheet<void>(context, (_) => const SoundSheet())),
+        Skip(A4Icons.rotateCcw, s.skipBack, 'Back ${s.skipBack} seconds', p.back),
+        IconBtn(p.playing ? A4Icons.pause : A4Icons.play, p.playing ? 'Pause' : 'Play', p.toggle, size: big * .42, box: big, color: A4Colors.night.inverse, back: c.listen),
+        Skip(A4Icons.rotateCw, s.skipForward, 'Forward ${s.skipForward} seconds', p.forward),
+        SleepPill(label: p.sleepLabel, onTap: () => openSheet<void>(context, (_) => SleepSheet(value: p.sleep, onPick: p.setSleep, chapter: true))),
+      ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SleepPill extends StatelessWidget {
+  const SleepPill({super.key, required this.label, required this.onTap});
+  final String? label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, on = label != null;
+    return Tap(
+      radius: 17,
+      onTap: onTap,
+      label: on ? 'Sleep timer, $label' : 'Sleep timer, off',
+      child: Ink(
+        height: 34,
+        padding: const EdgeInsets.only(left: 10, right: 12),
+        decoration: BoxDecoration(color: on ? c.listenBox : null, borderRadius: BorderRadius.circular(17), border: on ? null : Border.all(color: c.lineStrong)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          A4Icon2(A4Icons.timer, on ? c.onListenBox : c.text2, size: 18),
+          const SizedBox(width: 4),
+          Text(label ?? 'Sleep', style: T.labelM.copyWith(color: on ? c.onListenBox : c.text2)),
+        ]),
+      ),
+    );
+  }
+}
+
+class SleepSheet extends StatelessWidget {
+  const SleepSheet({super.key, required this.value, required this.onPick, this.chapter = true});
+  final Sleep? value;
+  final ValueChanged<Sleep?> onPick;
+  final bool chapter;
+  @override
+  Widget build(BuildContext context) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+        const SheetTitle('Sleep timer'),
+        for (final (name, v) in [
+          ('Off', null),
+          if (chapter) ('End of this chapter', const Sleep.chapterEnd()),
+          for (final m in const [5, 10, 15, 30, 45, 60, 90]) ('$m minutes', Sleep.minutes(m)),
+        ])
+          A4Row(name, onTap: () {
+            onPick(v);
+            Navigator.pop(context);
+          }, trailing: value?.chapter == v?.chapter && value?.minutes == v?.minutes ? A4Icon2(A4Icons.check, context.c.listenText) : null),
+      ]);
+}
+
+class SoundSheet extends StatelessWidget {
+  const SoundSheet({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app.player,
+        builder: (context, _) {
+          final c = context.c, p = app.player;
+          return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+            SheetTitle('Speed and sound', trailing: Text(f.speed(p.speed), style: T.titleL.copyWith(color: c.listenText))),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: A4Slider(value: p.speed, min: .5, max: 3, steps: 50, listen: true, label: 'Speed', say: f.speed, onChanged: p.setSpeed),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final v in const [.8, 1.0, 1.2, 1.5, 1.75, 2.0, 2.5]) A4Chip(f.speed(v), on: (p.speed - v).abs() < .01, listen: true, onTap: () => p.setSpeed(v)),
+              ]),
+            ),
+            A4Row('Skip silence', icon: A4Icons.audioLines, listen: true, sub: 'Runs through long pauses three times faster', on: p.skipSilence, onTap: () => p.setSkipSilence(!p.skipSilence)),
+            A4Row('Louder', icon: A4Icons.volume2, listen: true, sub: 'For quiet recordings', value: p.boost == 0 ? 'Off' : '+${p.boost.round()} dB'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(56, 0, 12, 8),
+              child: A4Slider(value: p.boost, min: 0, max: 12, steps: 12, listen: true, label: 'Louder', say: (v) => '${v.round()} decibels', onChanged: p.setBoost),
+            ),
+          ]);
+        },
+      );
+}
+
+class ChaptersSheet extends StatefulWidget {
+  const ChaptersSheet(this.p, {super.key, this.panel = false});
+  final Player p;
+  final bool panel;
+  @override
+  State<ChaptersSheet> createState() => _ChaptersSheetState();
+}
+
+class _ChaptersSheetState extends State<ChaptersSheet> {
+  late final _list = ScrollController(initialScrollOffset: max(0, widget.p.chapterIndex * 56.0 - 160));
+
+  @override
+  void dispose() {
+    _list.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: widget.p,
+        builder: (context, _) {
+          final c = context.c, p = widget.p;
+          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SheetTitle('Chapters', sub: '${f.many(p.chapters.length, 'chapter')} · ${span(p.total ~/ 1000)}'),
+            Flexible(
+              child: ListView.builder(
+                controller: _list,
+                shrinkWrap: !widget.panel,
+                padding: const EdgeInsets.only(bottom: 16),
+                itemCount: p.chapters.length,
+                itemExtent: 56,
+                itemBuilder: (context, i) {
+                  final ch = p.chapters[i], on = i == p.chapterIndex;
+                  return Tap(
+                    selected: on,
+                    onTap: () {
+                      p
+                        ..seek(ch.a)
+                        ..play();
+                      if (!widget.panel) Navigator.pop(context);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(children: [
+                        SizedBox(width: 24, child: on ? A4Icon2(A4Icons.audioLines, c.listenText, size: 18) : null),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: Text(chapterName(ch.title, i), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyL.copyWith(color: on ? c.listenText : i < p.chapterIndex ? c.text3 : c.text))),
+                        const SizedBox(width: 12),
+                        Text(timer(ch.b - ch.a), style: T.timer.copyWith(color: c.text2)),
+                      ]),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ]);
+        },
+      );
+}
+

@@ -1,0 +1,201 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:window_manager/window_manager.dart';
+
+import 'data/settings.dart';
+import 'demo/demo.dart';
+import 'platform/files.dart';
+import 'platform/one_window.dart';
+import 'theme/tokens.dart';
+import 'ui/app.dart';
+import 'ui/lock_screen.dart';
+import 'ui/shell.dart';
+import 'ui/sync_screen.dart';
+import 'ui/widgets.dart' show NoteLayer;
+
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
+  final set = args.where((a) => a.startsWith('--data=')).firstOrNull;
+  final dir = set?.substring(7) ?? p.join((await getApplicationSupportDirectory()).path, demo ? 'demo' : 'main');
+  final desktop = Platform.isLinux || Platform.isWindows;
+  final given = [...args.where((a) => !a.startsWith('-'))];
+  if (desktop && !demo && await handedOver(dir, given, _fromOutside)) exit(0);
+  app = App.open(dir);
+  if (demo) await seedDemo(app);
+  if (desktop) await _window();
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  runApp(const All4one());
+  unawaited(app.mediaKeys.start());
+  final first = [...given, ...await Files.listen()];
+  Files.incoming.listen((f) => importPaths(f, move: true, open: true));
+  if (first.isNotEmpty && !demo) unawaited(importPaths(first, move: Files.copies, open: true));
+  if (demo) {
+    Timer(const Duration(milliseconds: 500), () async {
+      if (first.isNotEmpty) await importPaths(first);
+      await goDemo();
+    });
+  }
+}
+
+Future<void> _fromOutside(List<String> files) async {
+  if (await windowManager.isMinimized()) await windowManager.restore();
+  await windowManager.show();
+  await windowManager.focus();
+  if (files.isNotEmpty) await importPaths(files, open: true);
+}
+
+Future<void> _window() async {
+  await windowManager.ensureInitialized();
+  final s = app.settings;
+  final fixed = demo ? (Platform.environment['A4_SIZE'] ?? '').split('x').map(double.tryParse).toList() : null;
+  var w = fixed?.elementAtOrNull(0) ?? (s.raw('windowW') as num?)?.toDouble() ?? 1180, h = fixed?.elementAtOrNull(1) ?? (s.raw('windowH') as num?)?.toDouble() ?? 780;
+  final screen = WidgetsBinding.instance.platformDispatcher.displays.firstOrNull;
+  if (screen != null && !demo) {
+    // Leaves room for the taskbar and the title bar.
+    w = min(w, screen.size.width / screen.devicePixelRatio - 40);
+    h = min(h, screen.size.height / screen.devicePixelRatio - 110);
+  }
+  await windowManager.waitUntilReadyToShow(WindowOptions(size: Size(w, h), minimumSize: const Size(360, 560), center: true, title: 'all4one'), () async {
+    if (s.raw('windowMax') == true) await windowManager.maximize();
+    await windowManager.show();
+    await windowManager.focus();
+  });
+  await windowManager.setPreventClose(true);
+  windowManager.addListener(_Window());
+}
+
+class _Window with WindowListener {
+  @override
+  Future<void> onWindowClose() async {
+    await app.close();
+    await windowManager.destroy();
+  }
+
+  @override
+  Future<void> onWindowResized() async {
+    final s = await windowManager.getSize();
+    if (await windowManager.isFullScreen()) return;
+    app.settings
+      ..set('windowW', s.width)
+      ..set('windowH', s.height);
+  }
+
+  @override
+  void onWindowMaximize() => app.settings.set('windowMax', true);
+  @override
+  void onWindowUnmaximize() => app.settings.set('windowMax', false);
+}
+
+class All4one extends StatefulWidget {
+  const All4one({super.key});
+  @override
+  State<All4one> createState() => _All4oneState();
+}
+
+class _All4oneState extends State<All4one> with WidgetsBindingObserver {
+  late bool _locked = app.settings.pinHash != null;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+    _again = Timer.periodic(const Duration(minutes: 5), (_) => _sync());
+  }
+
+  Timer? _again;
+
+  Future<void> _sync() async {
+    await app.sync.run();
+    // Nobody wants a question in the middle of a page.
+    final nav = app.navigator.currentState;
+    if (mounted && !_locked && nav != null && !nav.canPop() && app.sync.ahead.isNotEmpty) await askSync(app.rootContext);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      app.player.savePlace(quiet: true);
+      unawaited(app.sync.run());
+      if (Platform.isAndroid && app.settings.pinHash != null) setState(() => _locked = true);
+    } else if (state == AppLifecycleState.resumed) {
+      _sync();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app.settings,
+    builder: (context, _) {
+      final pick = app.settings.theme;
+      final bright = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+      final c = switch (pick) {
+        ThemePick.light => A4Colors.day,
+        ThemePick.black => A4Colors.black,
+        ThemePick.system => bright == Brightness.light ? A4Colors.day : A4Colors.night,
+        _ => A4Colors.night,
+      };
+      final base = c.dark ? Brightness.dark : Brightness.light;
+      return A4Theme(
+        colors: c,
+        child: MaterialApp(
+          title: 'all4one',
+          navigatorKey: app.navigator,
+          debugShowCheckedModeBanner: false,
+          scrollBehavior: const _Scroll(),
+          theme: ThemeData(
+            brightness: base,
+            colorScheme: ColorScheme.fromSeed(seedColor: c.accent, brightness: base, surface: c.surface, primary: c.accent, onPrimary: c.onAccent),
+            scaffoldBackgroundColor: c.canvas,
+            fontFamily: 'Reddit Sans',
+            textSelectionTheme: TextSelectionThemeData(cursorColor: c.accent, selectionColor: c.accent.withValues(alpha: .35), selectionHandleColor: c.accent),
+            tooltipTheme: TooltipThemeData(
+              decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(6)),
+              textStyle: T.bodyS.copyWith(color: c.text),
+            ),
+          ),
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: (c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+              statusBarColor: const Color(0x00000000),
+              systemNavigationBarColor: const Color(0x00000000),
+              systemNavigationBarContrastEnforced: false,
+            ),
+            child: MediaQuery(
+              data: demo ? MediaQuery.of(context).copyWith(padding: EdgeInsets.only(top: demoTop()), textScaler: TextScaler.linear(demoText())) : MediaQuery.of(context),
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.6,
+                child: Stack(
+                  children: [
+                    NoteLayer(child: child!),
+                    if (_locked) LockScreen(onOpen: () => setState(() => _locked = false)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          home: const Shell(),
+        ),
+      );
+    },
+  );
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+}
+
+class _Scroll extends MaterialScrollBehavior {
+  const _Scroll();
+}

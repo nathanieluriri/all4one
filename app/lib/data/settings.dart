@@ -1,0 +1,96 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import 'db.dart';
+
+enum ThemePick { dark, light, black, system }
+
+enum PageStyle { paged, scroll }
+
+/// Everything the user can set, stored as plain key and value rows.
+class Settings extends ChangeNotifier {
+  Settings(this._store) : _v = _store.settings();
+  final Store _store;
+  final Map<String, Object?> _v;
+
+  static final _desk = Platform.isLinux || Platform.isWindows;
+
+  T _get<T>(String key, T or) {
+    final v = _v[key];
+    if (or is double && v is num) return v.toDouble() as T;
+    return v is T ? v : or;
+  }
+
+  void set(String key, Object? value) {
+    if (_v[key] == value) return;
+    value == null ? _v.remove(key) : _v[key] = value;
+    _store.setSetting(key, value);
+    notifyListeners();
+  }
+
+  Object? raw(String key) => _v[key];
+
+  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview'};
+  void reset() {
+    for (final k in _v.keys.where((k) => !_kept.contains(k)).toList()) {
+      _v.remove(k);
+      _store.setSetting(k, null);
+    }
+    notifyListeners();
+  }
+
+  ThemePick get theme => ThemePick.values.byName(_get('theme', 'dark'));
+  int get coverSize => _get('coverSize', 1);
+  String get dateFormat => _get('dateFormat', 'd MMM y');
+  bool get incognito => _get('incognito', false);
+  bool get hideUnsortedTip => _get('hideUnsortedTip', false);
+  bool get sortImports => _get('sortImports', false);
+  String get librarySort => _get('librarySort', 'opened');
+  Set<String> get libraryFilter => Set.of((_get<List<dynamic>>('libraryFilter', const [])).cast<String>());
+  bool get finishedNotice => _get('finishedNotice', true);
+
+  String get readerFont => _get('readerFont', 'Reddit Sans');
+  double get readerSize => _get('readerSize', 18.0);
+  double get readerLine => _get('readerLine', 1.61);
+  double get readerMargin => _get('readerMargin', 24.0);
+  double get readerGap => _get('readerGap', 1.0);
+  String get readerTheme => _get('readerTheme', 'app');
+  bool get readerJustify => _get('readerJustify', false);
+  PageStyle get readerStyle => PageStyle.values.byName(_get('readerStyle', 'paged'));
+  bool get readerTwoPage => _get('readerTwoPage', true);
+  bool get readerAwake => _get('readerAwake', false);
+  bool get volumeKeys => _get('volumeKeys', false);
+  String get tapZones => _get('tapZones', 'sides');
+
+  String get pdfLayout => _get('pdfLayout', 'scroll');
+  String get pdfPaper => _get('pdfPaper', 'original');
+
+  String get comicMode => _get('comicMode', 'ltr');
+  String get comicLayout => _get('comicLayout', _desk ? 'auto' : 'single');
+  String get comicScale => _get('comicScale', _desk ? 'page' : 'width');
+  bool get comicCrop => _get('comicCrop', false);
+  bool get comicAwake => _get('comicAwake', true);
+
+  double get speed => _get('speed', 1.0);
+  String get sleep => _get('sleep', 'off');
+  int get skipBack => _get('skipBack', 15);
+  int get skipForward => _get('skipForward', 30);
+  bool get skipSilence => _get('skipSilence', false);
+  double get boost => _get('boost', 0.0);
+  String get voice => _get('voice', 'af_heart');
+  bool get systemVoiceOnSlow => _get('systemVoiceOnSlow', true);
+
+  bool get buddyOn => _get('buddyOn', true);
+  String get buddy => _get('buddy', 'silk');
+  String get buddySize => _get('buddySize', 'small');
+  bool get buddyReduceMotion => _get('buddyReduceMotion', true);
+
+  /// Unlocks what Pro will hold, without a purchase. Nothing is sold yet.
+  bool get proPreview => _get('proPreview', false);
+  String? get pinHash => _get<String?>('pinHash', null);
+  String? get syncFolder => _get<String?>('syncFolder', null);
+  int get syncedAt => _get('syncedAt', 0);
+  String get deviceName => _get('deviceName', '');
+  String get deviceId => _get('deviceId', '');
+}

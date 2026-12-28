@@ -1,0 +1,131 @@
+import '../data/fmt.dart' as f;
+import '../theme/icons.g.dart';
+import '../theme/tokens.dart';
+import 'app.dart';
+import 'player_screen.dart' show SleepSheet, SpeedPill;
+import 'voice_sheet.dart';
+import 'widgets.dart';
+
+/// Voice, speed and transport for an ebook that is read out.
+class NarrationBar extends StatelessWidget {
+  const NarrationBar({super.key, required this.marked, required this.onMark, required this.onStop});
+  final bool marked;
+  final VoidCallback onMark, onStop;
+
+  static double height(BuildContext context) => 131 + (grow(context) - 1) * 40;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app.narrator,
+        builder: (context, _) {
+          final c = context.c, n = app.narrator;
+          final state = n.problem != null
+              ? 'STOPPED'
+              : n.waiting
+                  ? 'GETTING READY'
+                  : n.playing
+                      ? 'NARRATING · ON DEVICE'
+                      : 'PAUSED';
+          return Container(
+            decoration: BoxDecoration(color: c.surface2, borderRadius: const BorderRadius.vertical(top: Radius.circular(20))),
+            clipBehavior: Clip.antiAlias,
+            padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+            child: SizedBox(
+              height: height(context),
+              child: Column(children: [
+                Bar(0, listen: n.part.clamp(0, 1), height: 3),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Column(children: [
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 20, right: 16),
+                          child: Row(children: [
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(state, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelS.copyWith(color: c.listenText)),
+                                const SizedBox(height: 2),
+                                Text(n.problem ?? n.chapterTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
+                              ]),
+                            ),
+                            const SizedBox(width: 12),
+                            Tap(
+                              radius: 14,
+                              label: 'Voice, ${n.voice?.name ?? ''}',
+                              onTap: () => openSheet<void>(context, (_) => VoiceSheet(onStop: onStop), tall: true),
+                              child: Ink(
+                                height: 28,
+                                padding: const EdgeInsets.only(left: 10, right: 12),
+                                decoration: BoxDecoration(color: c.listenBox, borderRadius: BorderRadius.circular(14)),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  A4Icon2(A4Icons.headphones, c.onListenBox, size: 16),
+                                  const SizedBox(width: 6),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 96),
+                                    child: Text(n.voice?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelM.copyWith(color: c.onListenBox)),
+                                  ),
+                                ]),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            SpeedPill(n.speed, () => openSheet<void>(context, (_) => const NarrationSpeed()), small: true),
+                          ]),
+                        ),
+                        const Spacer(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                            _Sleep(n.sleepLabel),
+                            IconBtn(A4Icons.skipBack, 'Last sentence', n.back, color: c.text),
+                            IconBtn(n.playing ? A4Icons.pause : A4Icons.play, n.playing ? 'Pause' : 'Read aloud', n.toggle, size: 26, box: 60, color: A4Colors.night.inverse, back: c.listen),
+                            IconBtn(A4Icons.skipForward, 'Next sentence', n.forward, color: c.text),
+                            IconBtn(A4Icons.bookmark, marked ? 'Take the bookmark off' : 'Bookmark this page', onMark, filled: marked, color: marked ? c.accent : c.text2),
+                          ]),
+                        ),
+                        const SizedBox(height: 12),
+                      ]),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          );
+        },
+      );
+}
+
+class _Sleep extends StatelessWidget {
+  const _Sleep(this.label);
+  final String? label;
+  @override
+  Widget build(BuildContext context) => IconBtn(
+        A4Icons.timer,
+        label == null ? 'Sleep timer' : 'Sleep timer, $label',
+        () => openSheet<void>(context, (_) => SleepSheet(value: app.narrator.sleep, onPick: app.narrator.setSleep)),
+        color: label == null ? context.c.text2 : context.c.listenText,
+      );
+}
+
+class NarrationSpeed extends StatelessWidget {
+  const NarrationSpeed({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app.narrator,
+        builder: (context, _) {
+          final n = app.narrator;
+          return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+            SheetTitle('Speed', trailing: Text(f.speed(n.speed), style: T.titleL.copyWith(color: context.c.listenText))),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: A4Slider(value: n.speed, min: .5, max: 2.5, steps: 40, listen: true, label: 'Speed', say: f.speed, onChanged: n.setSpeed),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Wrap(spacing: 8, children: [for (final v in const [.8, 1.0, 1.2, 1.5, 2.0]) A4Chip(f.speed(v), on: (n.speed - v).abs() < .01, listen: true, onTap: () => n.setSpeed(v))]),
+            ),
+          ]);
+        },
+      );
+}

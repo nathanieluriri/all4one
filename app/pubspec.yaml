@@ -1,0 +1,99 @@
+name: all4one
+description: Reads every book, comic, paper and audiobook you own.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  archive: ^4.8.3
+  audio_service: ^0.18.19
+  audio_service_mpris: ^0.2.1
+  audio_session: ^0.2.4
+  code_assets: ^2.2.0
+  crypto: ^3.0.8
+  desktop_drop: ^0.8.4
+  ffi: ^2.2.0
+  file_selector: ^1.1.0
+  flutter:
+    sdk: flutter
+  hooks: ^2.2.0
+  html: ^0.15.8
+  material_ui: ^1.1.0
+  media_kit: ^1.2.6
+  media_kit_libs_audio: ^1.0.7
+  native_toolchain_c: ^0.19.7
+  path: ^1.9.1
+  path_provider: ^2.1.7
+  pdfrx: ^3.9.1
+  sherpa_onnx: ^2.0.4
+  sqlite3: ^3.9.4
+  url_launcher: ^6.3.3
+  wakelock_plus: ^1.8.0
+  window_manager: ^0.5.1
+  xml: ^7.4.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/OFL-RedditSans.txt
+    - assets/fonts/OFL-atkinsonhyperlegiblenext.txt
+    - assets/fonts/OFL-literata.txt
+    - assets/licences/
+  fonts:
+    - family: Reddit Sans
+      fonts:
+        - asset: assets/fonts/RedditSans-400.ttf
+          weight: 400
+        - asset: assets/fonts/RedditSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/RedditSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/RedditSans-700.ttf
+          weight: 700
+        - asset: assets/fonts/RedditSans-Italic-400.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/RedditSans-Italic-700.ttf
+          weight: 700
+          style: italic
+    - family: Reddit Sans Condensed
+      fonts:
+        - asset: assets/fonts/RedditSansCondensed-500.ttf
+          weight: 500
+        - asset: assets/fonts/RedditSansCondensed-700.ttf
+          weight: 700
+        - asset: assets/fonts/RedditSansCondensed-800.ttf
+          weight: 800
+    - family: Literata
+      fonts:
+        - asset: assets/fonts/Literata-400.ttf
+          weight: 400
+        - asset: assets/fonts/Literata-700.ttf
+          weight: 700
+        - asset: assets/fonts/Literata-Italic-400.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/Literata-Italic-700.ttf
+          weight: 700
+          style: italic
+    - family: Atkinson Hyperlegible
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegible-400.ttf
+          weight: 400
+        - asset: assets/fonts/AtkinsonHyperlegible-700.ttf
+          weight: 700
+        - asset: assets/fonts/AtkinsonHyperlegible-Italic-400.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/AtkinsonHyperlegible-Italic-700.ttf
+          weight: 700
+          style: italic

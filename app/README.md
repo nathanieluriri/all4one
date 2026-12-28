@@ -1,0 +1,62 @@
+# all4one
+
+One reader for ebooks, comics, PDFs and audiobooks, for Android, Windows and Linux. Books stay on the device.
+
+## What it opens
+
+| Kind | Files |
+| --- | --- |
+| Ebooks | epub, mobi, azw3, fb2, docx, txt, md |
+| Comics | cbz, cbr, cb7, cbt |
+| Documents | pdf |
+| Audio | m4b, m4a, mp3, aac, ogg, opus, flac, wav, or a folder of tracks as one book |
+
+Files with store locks (Adobe, Kindle, Audible) are refused with a plain reason.
+
+## Run it
+
+Flutter 3.50.4.
+
+```
+flutter pub get
+flutter run -d linux      # or windows, or an Android phone
+flutter test
+```
+
+Linux also needs `clang cmake ninja-build libgtk-3-dev libmpv-dev`. `espeak-ng` adds a simple built-in voice.
+
+Fill the library with the design's twelve books, to compare screens with Figma:
+
+```
+flutter run -d linux --dart-define=DEMO=true
+```
+
+Open a file of every kind in the real app:
+
+```
+dart run tool/pack_fixtures.dart
+flutter test integration_test/app_test.dart -d linux
+```
+
+`.github/workflows/app.yml` runs the tests, builds all three apps, runs that check on Linux, Windows and an emulated Android phone, and leaves the apps on a draft release.
+
+## Where things are
+
+- `lib/formats`: reads each file type
+- `lib/reader`: page layout for ebooks, panel finding for comics, text reflow for PDFs
+- `lib/audio`: audiobook player, narration, matching a recording to its text, media keys
+- `lib/data`: library, places, stats, sync, settings (SQLite)
+- `lib/ui`: screens
+- `lib/buddy`: the five reading buddies, drawn in code
+- `native`: libarchive, bzip2 and the LZMA SDK, for cbr, cb7 and tar comics
+- `android`, `windows/runner/native`: file picking, system voices and media controls
+
+## Speech
+
+The natural voices (Kokoro, 126 MB) and the English listener that matches a recording to its book (107 MB) are downloaded once from the sherpa-onnx releases when someone asks for them, then work offline. Nothing is sent anywhere.
+
+## Not real yet
+
+- Pro has no payment behind it. "Try Pro for free" turns it on.
+- Sync writes one small file per device into a folder the reader picks, such as a Syncthing or cloud drive folder. There is no all4one server.
+- `android/app/test.p12` is a public key for test builds only. A store release needs a private key kept out of this repository.
