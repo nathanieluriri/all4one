@@ -41,7 +41,7 @@ Future<List<Object?>> punctuate(String dir, List<dynamic> data) => Isolate.run((
             final quiet = i + 1 < n ? from(i + 1) - to(i) : 9999;
             if (quiet > 1100 && RegExp(r'[\p{L}\p{N}]$', unicode: true).hasMatch(w)) w = '$w.';
             final start = i == 0 || out.isNotEmpty && RegExp(r'[.!?]$').hasMatch(out[out.length - 3]! as String);
-            if (start) w = w.replaceFirstMapped(RegExp(r'\p{Ll}', unicode: true), (m) => m[0]!.toUpperCase());
+            if (start) w = w.replaceFirstMapped(RegExp(r'^\P{L}*\p{Ll}', unicode: true), (m) => m[0]!.toUpperCase());
             if (RegExp(r"^i('|$)").hasMatch(w)) w = 'I${w.substring(1)}';
             out.addAll([w, from(i), to(i)]);
           }

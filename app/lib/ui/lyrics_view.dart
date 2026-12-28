@@ -65,7 +65,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   List<Phrase> get _all => widget.lyrics.phrases;
   double get _rest => _height * .30;
   double get _space => _size * .80;
-  double get _room => _buddy ? _size * 1.45 * Guide.sizeOf(app.settings.buddySize) : _size * .2;
+  double get _room => _buddy ? _size * 1.72 * Guide.sizeOf(app.settings.buddySize) : _size * .2;
   bool get _buddy => app.settings.buddyOn && buddyOpen(app.settings.buddy);
 
   @override
@@ -233,7 +233,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     }
     final kind = speciesOf(s.buddy);
     if (_walker?.species != kind) _walker = Walker(kind, listens: true);
-    final walk = _walker!..size = _size * 1.75 * Guide.sizeOf(s.buddySize);
+    final walk = _walker!..size = _size * 2.1 * Guide.sizeOf(s.buddySize);
     final l = _line(_now), ahead = ms + 170;
     var i = 0;
     while (i + 1 < l.boxes.length && widget.lyrics.words[l.phrase.first + i + 1].start <= ahead) {

@@ -400,7 +400,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Column(children: [
           const SizedBox(height: 12),
-          ThinSlider(p),
+          ThinSlider(p, back: backTint(_hue, c)),
           const SizedBox(height: 10),
           Controls(p, big: 64),
           const SizedBox(height: 4),
@@ -445,7 +445,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ]),
                     ),
                   ),
-                  Scrubber(p),
+                  Scrubber(p, buddy: !_along, back: _along ? backTint(_hue, c) : null),
                   const SizedBox(height: 10),
                   Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', style: T.labelM.copyWith(color: c.text3)),
                   const SizedBox(height: 14),
@@ -520,8 +520,12 @@ class _NeedsText extends StatelessWidget {
 /// The rail with a tick for every minute of the chapter and the buddy walking
 /// behind the thumb.
 class Scrubber extends StatefulWidget {
-  const Scrubber(this.p, {super.key});
+  const Scrubber(this.p, {super.key, this.buddy = true, this.back});
   final Player p;
+  final bool buddy;
+
+  /// The colour of the page behind it.
+  final Color? back;
   @override
   State<Scrubber> createState() => _ScrubberState();
 }
@@ -552,7 +556,7 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
   double get _part => _drag ?? widget.p.part.clamp(0, 1);
 
   void _tick(Duration t) {
-    final s = app.settings, on = s.buddyOn && buddyOpen(s.buddy), to = 9 + (_w - 18) * _part;
+    final s = app.settings, on = widget.buddy && s.buddyOn && buddyOpen(s.buddy), to = 9 + (_w - 18) * _part;
     final dt = _pace.take((t - _last).inMicroseconds / 1e6, calm: (_x - to).abs() < 1 && _drag == null && (_walker?.resting ?? true));
     _last = t;
     if (dt <= 0) return;
@@ -611,7 +615,7 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
             final size = Size(box.maxWidth, _railAt + 16);
             return Stack(clipBehavior: Clip.none, children: [
               RepaintBoundary(child: CustomPaint(size: size, painter: _RailPainter(this, c, minutes))),
-              RepaintBoundary(child: CustomPaint(size: size, painter: _StepsPainter(this))),
+              RepaintBoundary(child: CustomPaint(size: size, painter: _StepsPainter(this, c, widget.back ?? c.canvas))),
             ]);
           }),
           Padding(
@@ -632,17 +636,27 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
 const _railAt = 96.0;
 
 class _StepsPainter extends CustomPainter {
-  _StepsPainter(this.s) : super(repaint: s._steps);
+  _StepsPainter(this.s, this.c, this.back) : super(repaint: Listenable.merge([s._steps, s._paint]));
   final _ScrubberState s;
+  final A4Colors c;
+  final Color back;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.translate(28, _railAt - 1);
+    canvas
+      ..save()
+      ..translate(28, _railAt - 1);
     s._walker?.paint(canvas);
+    canvas.restore();
+    // The thumb stays in front, also where the two meet at the start.
+    final at = Offset(28 + 9 + (s._w - 18) * s._part, _railAt);
+    canvas
+      ..drawCircle(at, 12, Paint()..color = back)
+      ..drawCircle(at, 9, Paint()..color = c.listen);
   }
 
   @override
-  bool shouldRepaint(_StepsPainter old) => old.s != s;
+  bool shouldRepaint(_StepsPainter old) => old.s != s || old.c != c || old.back != back;
 }
 
 class _RailPainter extends CustomPainter {
@@ -665,9 +679,6 @@ class _RailPainter extends CustomPainter {
       if (t > w - 3) break;
       canvas.drawRRect(RRect.fromLTRBR(t - 1, -5, t + 1, 5, const Radius.circular(1)), t < x ? on : off);
     }
-    canvas
-      ..drawCircle(Offset(x, 0), 12, Paint()..color = c.canvas)
-      ..drawCircle(Offset(x, 0), 9, on);
   }
 
   @override
@@ -675,8 +686,9 @@ class _RailPainter extends CustomPainter {
 }
 
 class ThinSlider extends StatelessWidget {
-  const ThinSlider(this.p, {super.key});
+  const ThinSlider(this.p, {super.key, this.back});
   final Player p;
+  final Color? back;
   @override
   Widget build(BuildContext context) {
     final c = context.c;
@@ -705,7 +717,7 @@ class ThinSlider extends StatelessWidget {
                   child: Container(
                     width: 18,
                     height: 18,
-                    decoration: BoxDecoration(color: c.listen, shape: BoxShape.circle, border: Border.all(color: c.canvas, width: 2)),
+                    decoration: BoxDecoration(color: c.listen, shape: BoxShape.circle, border: Border.all(color: back ?? c.canvas, width: 2)),
                   ),
                 ),
               ]),
