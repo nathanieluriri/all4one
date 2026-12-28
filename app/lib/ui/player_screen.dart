@@ -231,7 +231,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       Expanded(
         child: LayoutBuilder(builder: (context, box) {
           final linked = p.pairing != null;
-          final g = grow(context), room = box.maxHeight - 376 - 130 * (g - 1) - (linked ? 12 : 0) - (t.title.length * g > 26 ? 32 * g : 0);
+          final g = grow(context), room = box.maxHeight - 394 - 130 * (g - 1) - (linked ? 12 : 0) - (t.title.length * g > 26 ? 32 * g : 0);
           final cover = min(room / 1.5, min(size.width * .62, 206.5));
           return SingleChildScrollView(
             child: ConstrainedBox(
@@ -554,8 +554,8 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
     }
     final kind = speciesOf(s.buddy), fresh = _walker?.species != kind;
     final w = _walker = fresh ? Walker(kind, listens: true) : _walker!;
-    w.size = 58 * Guide.sizeOf(s.buddySize);
-    final target = Offset(max(w.size * .72, _x - w.size * .95), 0);
+    w.size = 80 * Guide.sizeOf(s.buddySize);
+    final target = Offset(max(w.size * .66, _x - w.size * .86), 0);
     if (fresh || MediaQuery.disableAnimationsOf(context) && s.buddyReduceMotion) w.place(target);
     w.step(dt, target, awake: widget.p.playing);
     _steps.value++;
@@ -588,7 +588,7 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
         onHorizontalDragEnd: (_) => at(last, end: true),
         onTapUp: (d) {
           final b = _walker;
-          if (b != null && d.localPosition.dy < 58 && b.bounds.shift(const Offset(28, _railAt)).inflate(4).contains(d.localPosition)) return b.cheer();
+          if (b != null && d.localPosition.dy < _railAt - 14 && b.bounds.shift(const Offset(28, _railAt)).inflate(4).contains(d.localPosition)) return b.cheer();
           at(d.localPosition.dx, end: true);
         },
         child: Column(children: [
@@ -615,7 +615,7 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
 }
 
 /// How far down the rail is, which leaves the buddy room to stand and jump.
-const _railAt = 78.0;
+const _railAt = 96.0;
 
 class _StepsPainter extends CustomPainter {
   _StepsPainter(this.s) : super(repaint: s._steps);

@@ -6,9 +6,12 @@ import '../theme/tokens.dart';
 import 'widgets.dart';
 
 class Tool {
-  const Tool(this.icon, this.label, this.onTap, {this.color});
+  const Tool(this.icon, this.label, this.onTap, {this.color, this.tip});
   final IconPaths icon;
+
+  /// A word or two under the icon, and a longer explanation if it needs one.
   final String label;
+  final String? tip;
   final VoidCallback onTap;
   final Color? color;
 }
@@ -131,7 +134,7 @@ class ReaderChrome extends StatelessWidget {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: wide ? 520 : double.infinity),
                     child: Row(children: [
-                      for (final t in tools) Expanded(child: Center(child: IconBtn(t.icon, t.label, t.onTap, color: t.color))),
+                      for (final t in tools) Expanded(child: _ToolBtn(t)),
                     ]),
                   ),
                 ),
@@ -141,6 +144,30 @@ class ReaderChrome extends StatelessWidget {
           ),
         ),
     ]);
+  }
+}
+
+class _ToolBtn extends StatelessWidget {
+  const _ToolBtn(this.t);
+  final Tool t;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Tap(
+      radius: 12,
+      tip: t.tip ?? t.label,
+      onTap: t.onTap,
+      child: SizedBox(
+        height: 60,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          A4Icon(t.icon, size: 22, color: t.color ?? c.icon),
+          const SizedBox(height: 4),
+          ExcludeSemantics(
+            child: FittedBox(fit: BoxFit.scaleDown, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Text(t.label, maxLines: 1, style: T.labelS.copyWith(color: t.color ?? c.text2, letterSpacing: 0, fontWeight: FontWeight.w500)))),
+          ),
+        ]),
+      ),
+    );
   }
 }
 

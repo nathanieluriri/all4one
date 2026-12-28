@@ -12,6 +12,7 @@ import '../data/models.dart';
 import '../data/settings.dart';
 import '../platform/files.dart';
 import '../reader/document.dart';
+import '../reader/pdf_script.dart';
 import '../reader/piece.dart' show Run;
 import 'packs.dart';
 import 'player.dart' show Sleep;
@@ -19,7 +20,7 @@ import 'sentences.dart';
 import 'sound.dart';
 import 'voices.dart';
 
-/// Reads an ebook out loud, sentence by sentence, with speech made on this
+/// Reads an ebook or a PDF out loud, sentence by sentence, with speech made on this
 /// device. Finished sentences are kept, so going back is instant.
 class Narrator extends Sound {
   Narrator(this.lib, this.settings, this.packs, this.cache);
@@ -128,12 +129,13 @@ class Narrator extends Sound {
     if (item?.id != book.id || doc == null) {
       await close();
       item = book;
-      doc = await Document.open(lib, book);
+      doc = book.kind == Kind.pdf ? await PdfScript.open(lib, book) : await Document.open(lib, book);
       speed = (book.extra['speed'] as num?)?.toDouble() ?? settings.speed;
       _sitting = Sitting(lib, book, Act.listen, () => book.progress);
       setSleep(Sleep.parse(settings.sleep));
     }
-    await jump(s ?? book.place?['s'] as int? ?? 0, o ?? book.place?['o'] as int? ?? 0);
+    final (s0, o0) = doc!.spotOf(book.place);
+    await jump(s ?? s0, o ?? o0);
   }
 
   Future<void> jump(int s, int o) async {
@@ -286,7 +288,7 @@ class Narrator extends Sound {
     await m.setRate(speed);
     if (playing) _clock.start();
     final d = doc!;
-    lib.moveTo(item!, place: {'s': section, 'o': x.from}, progress: min(.99, d.progress(section, x.from)), unit: d.chapterAt(section, x.from), quiet: true);
+    lib.moveTo(item!, place: d.placeAt(section, x.from), progress: min(.99, d.readAt(section, x.from)), unit: d.unitAt(section, x.from), quiet: true);
     notifyListeners();
     unawaited(_ahead(round));
     if (_slow >= 3 && settings.systemVoiceOnSlow) {

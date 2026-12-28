@@ -402,7 +402,7 @@ Future<HSLColor> coverColor(Item item) async {
   final hues = List.filled(24, 0.0), sat = List.filled(24, 0.0), turn = List.filled(24, 0.0);
   for (var i = 0; i < data.lengthInBytes; i += 4) {
     final c = HSLColor.fromColor(Color.fromARGB(255, data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2)));
-    final weight = c.saturation * (1 - (c.lightness * 2 - 1).abs()), k = (c.hue / 15).floor() % 24;
+    final strong = c.saturation * (1 - (c.lightness * 2 - 1).abs()), weight = strong * strong, k = (c.hue / 15).floor() % 24;
     hues[k] += weight;
     sat[k] += c.saturation * weight;
     turn[k] += c.hue * weight;
@@ -411,7 +411,7 @@ Future<HSLColor> coverColor(Item item) async {
   for (var i = 1; i < 24; i++) {
     if (hues[i] > hues[best]) best = i;
   }
-  final found = hues[best] > 6;
+  final found = hues[best] > 2;
   return _tints[key] = found ? HSLColor.fromAHSL(1, (turn[best] / hues[best]) % 360, (sat[best] / hues[best]).clamp(0, 1), .5) : const HSLColor.fromAHSL(1, 262, .25, .5);
 }
 

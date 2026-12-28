@@ -24,7 +24,7 @@ Future<void> openBook(BuildContext context, Item item, {Map<String, dynamic>? pl
     MaterialPageRoute<void>(
       builder: (_) => switch (item.kind) {
         Kind.comic => ComicReader(item: item, page: place?['page'] as int?),
-        Kind.pdf => PdfReader(item: item, place: place),
+        Kind.pdf => PdfReader(item: item, place: place, narrate: narrate),
         _ => EbookReader(item: item, place: place, narrate: narrate),
       },
     ),

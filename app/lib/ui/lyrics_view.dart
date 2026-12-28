@@ -111,8 +111,20 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   _Line _line(int i) => _lines[i] ??= () {
         final p = _all[i], style = T.lyrics.copyWith(fontSize: _size, height: 1.24, fontWeight: FontWeight.w700, letterSpacing: -.2);
         TextPainter make(Color color) => TextPainter(text: TextSpan(text: p.text, style: style.copyWith(color: color)), textDirection: TextDirection.ltr)..layout(maxWidth: _width);
-        final dim = make(_colors!.text.withValues(alpha: _colors!.dark ? .36 : .34));
-        return _Line(p, dim, make(_colors!.text), [
+        final dim = make(_colors!.text.withValues(alpha: _colors!.dark ? .36 : .34)), lit = make(_colors!.text);
+        // No word is left alone on the last row.
+        if (dim.width > _width * .5) {
+          var a = dim.width / 2, b = min(dim.width, _width);
+          final tall = dim.height;
+          while (b - a > 6) {
+            final mid = (a + b) / 2;
+            dim.layout(maxWidth: mid);
+            dim.height > tall + 1 ? a = mid : b = mid;
+          }
+          dim.layout(maxWidth: b + 1);
+          lit.layout(maxWidth: b + 1);
+        }
+        return _Line(p, dim, lit, [
           for (final (a, b) in p.spots)
             dim.getBoxesForSelection(TextSelection(baseOffset: a, extentOffset: b)).map((x) => x.toRect()).fold<Rect?>(null, (a, b) => a == null || (b.top - a.top).abs() > 4 ? b : a.expandToInclude(b)) ?? Rect.zero,
         ]);

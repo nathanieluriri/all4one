@@ -320,7 +320,7 @@ class _ItemScreenState extends State<ItemScreen> {
         ),
         if (i.pair != null)
           A4Button('Listen', () => openPlayer(context, app.lib.audioOf(i)!), icon: A4Icons.headphones, look: Look.listen)
-        else if (i.kind == Kind.ebook)
+        else if (i.kind == Kind.ebook || i.kind == Kind.pdf)
           A4Button('Listen', () => openBook(context, i, narrate: true), icon: A4Icons.headphones, look: Look.listen),
       ],
     );

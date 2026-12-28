@@ -220,6 +220,34 @@ void _show(Library lib, String id) {
   app.sound.value = p;
 }
 
+const _song = 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. '
+    'However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, '
+    'that he is considered as the rightful property of some one or other of their daughters. "My dear Mr. Bennet," said his lady to him one day, "have you heard that Netherfield Park is let at last?" '
+    'Mr. Bennet replied that he had not. "But it is," returned she; "for Mrs. Long has just been here, and she told me all about it." Mr. Bennet made no answer. '
+    '"Do not you want to know who has taken it?" cried his wife impatiently. "You want to tell me, and I have no objection to hearing it." This was invitation enough.';
+
+/// Runs the read-along page over a silent clock.
+void _sing(Library lib, {bool slow = false}) {
+  _show(lib, 'pride');
+  final p = app.player, n = p.chapterIndex, from = p.chapters[n].a;
+  final row = <Object>[];
+  var at = from + 600;
+  for (final w in _song.split(' ')) {
+    final long = 110 + w.length * 42;
+    row.addAll([w, at, at + long]);
+    at += long + (RegExp(r'[.?!]"?$').hasMatch(w) ? 620 : w.endsWith(',') ? 260 : 25);
+  }
+  lib.store.setWords('pride', n, 'heard', row);
+  p.item!.pair = null;
+  p
+    ..reloadPairing()
+    ..ms = from + 300;
+  final clock = Stopwatch()..start();
+  Timer.periodic(const Duration(milliseconds: 200), (_) => p
+    ..ms = from + 300 + clock.elapsedMilliseconds ~/ (slow ? 4 : 1)
+    ..reloadPairing());
+}
+
 /// Opens the frame named in A4_GO, for taking pictures of it.
 Future<void> goDemo() async {
   final go = Platform.environment['A4_GO'] ?? '';
@@ -280,6 +308,9 @@ Future<void> goDemo() async {
     case 'needs':
       _show(lib, 'pride');
       unawaited(openSound(context, app.player));
+    case 'sing':
+      _sing(lib, slow: rest.contains('slow'));
+      openSound(context, app.player, along: true);
     case 'player':
       _show(lib, rest.first);
       openSound(context, app.player);

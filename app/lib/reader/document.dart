@@ -11,7 +11,12 @@ import 'layout.dart';
 /// An open ebook with its sections loaded as they are needed. The reader and
 /// the narrator each hold one.
 class Document {
-  Document._(this.item, this.book, this.lens, this.chapters, this.all);
+  Document._(this.item, RawBook this._book, this.lens, this.chapters, this.all);
+
+  /// For files that aren't made of sections, such as a PDF.
+  Document.bare(this.item, this.lens, this.chapters)
+      : _book = null,
+        all = chapters;
 
   static Future<Document> open(Library lib, Item item) async {
     final book = await openBook(lib.path(item), item.fmt);
@@ -20,7 +25,8 @@ class Document {
   }
 
   final Item item;
-  final RawBook book;
+  final RawBook? _book;
+  RawBook get book => _book!;
   final List<int> lens;
 
   /// Chapters that hold text, and the whole contents with its groups.
@@ -28,7 +34,7 @@ class Document {
   final _docs = <int, Future<SectionDoc>>{};
   final _pictures = <int, Map<String, ui.Image>>{};
 
-  int get sections => book.sections.length;
+  int get sections => _book?.sections.length ?? lens.length;
   late final int total = lens.fold(0, (a, b) => a + b);
   late final List<int> _starts = () {
     var at = 0;
@@ -80,7 +86,13 @@ class Document {
     return b <= a ? 0 : ((global(s, o) - a) / (b - a)).clamp(0, 1);
   }
 
-  Future<void> close() => book.close();
+  /// How a place is kept, and which chapter or page the library shows for it.
+  Map<String, dynamic> placeAt(int s, int o) => {'s': s, 'o': o};
+  int unitAt(int s, int o) => chapterAt(s, o);
+  double readAt(int s, int o) => progress(s, o);
+  (int, int) spotOf(Map<String, dynamic>? place) => (place?['s'] as int? ?? 0, place?['o'] as int? ?? 0);
+
+  Future<void> close() async => _book?.close();
 }
 
 /// "Chapter 1. Loomings." becomes "Chapter 1 · Loomings".
