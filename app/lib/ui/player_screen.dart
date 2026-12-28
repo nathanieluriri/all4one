@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../audio/packs.dart';
 import '../audio/player.dart';
 import '../audio/read_along.dart';
 import '../buddy/buddy.dart';
@@ -25,6 +26,7 @@ import 'lyrics_view.dart';
 import 'marks_sheet.dart';
 import 'matching.dart';
 import 'open.dart';
+import 'pack_sheet.dart';
 import 'shell.dart';
 import 'widgets.dart';
 
@@ -103,6 +105,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _doc ??= await Document.open(app.lib, pair.text);
         l = await lyricsFromEbook(pair, _doc!, n);
       }
+      if (l == null && app.matcher.plain(audio, n)) await app.matcher.polish(audio, n);
       l ??= lyricsFromSpeech(app.lib, audio, n);
     } on Object catch (e) {
       debugPrint('lyrics: $e');
@@ -338,11 +341,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ? ''
             : l.fromEbook
                 ? 'Text from your linked ${p.text?.badge ?? 'ebook'}${l.exact ? '' : ' · timing estimated'}'
-                : 'Text made from the audio · may hold mistakes';
+                : 'Written from the audio';
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       A4Icon2(l?.fromEbook ?? true ? A4Icons.link : A4Icons.audioLines, l?.fromEbook ?? true ? c.accent : c.listenText, size: 16),
       const SizedBox(width: 8),
       Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text2))),
+      if (l != null && !l.fromEbook && busy == null && app.matcher.plain(i, p.chapterIndex))
+        ListenableBuilder(
+          listenable: app.packs,
+          builder: (context, _) => Tap(
+            radius: 8,
+            onTap: () async {
+              if (await needPack(context, Pack.points, title: 'Add punctuation', body: 'Puts capital letters, commas and full stops into the text, so each line reads as one thought. It is downloaded once and works offline.')) unawaited(_load());
+            },
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Text(app.packs.progress(Pack.points) != null ? 'Getting ready' : 'Add punctuation', style: T.labelM.copyWith(color: c.listenText))),
+          ),
+        ),
       if (l != null && l.fromEbook && !l.exact && busy == null)
         Tap(
           radius: 8,

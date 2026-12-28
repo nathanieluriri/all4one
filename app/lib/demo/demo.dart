@@ -239,7 +239,7 @@ void _sing(Library lib, {bool slow = false}) {
     row.addAll([w, at, at + long]);
     at += long + (RegExp(r'[.?!]"?$').hasMatch(w) ? 620 : w.endsWith(',') ? 260 : 25);
   }
-  lib.store.setWords('pride', n, 'heard', row);
+  lib.store.setWords('pride', n, 'told', row);
   p.item!.pair = null;
   p
     ..reloadPairing()

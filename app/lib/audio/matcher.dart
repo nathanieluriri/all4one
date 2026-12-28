@@ -13,6 +13,7 @@ import '../reader/document.dart';
 import 'align.dart';
 import 'ears.dart';
 import 'packs.dart';
+import 'punctuate.dart';
 import 'sentences.dart';
 
 class _Job {
@@ -148,9 +149,25 @@ class Matcher extends ChangeNotifier {
       lib.store.setWords(job.audio.id, job.chapter, 'heard', [
         for (final (w, a, b) in heard) ...[_say(w), a, b],
       ]);
+      await polish(job.audio, job.chapter);
       return true;
     }
     return _match(pair, job.chapter, heard);
+  }
+
+  /// Whether the words of a chapter are still plain, without any punctuation.
+  bool plain(Item audio, int n) => lib.store.words(audio.id, n)?.$1 == 'heard';
+
+  Future<bool> polish(Item audio, int n) async {
+    final row = lib.store.words(audio.id, n);
+    if (row == null || row.$1 != 'heard' || !packs.ready(Pack.points)) return false;
+    try {
+      lib.store.setWords(audio.id, n, 'told', await punctuate(packs.dir(Pack.points), row.$2));
+      return true;
+    } on Object catch (e) {
+      debugPrint('punctuate: $e');
+      return false;
+    }
   }
 
   static String _say(String w) {
