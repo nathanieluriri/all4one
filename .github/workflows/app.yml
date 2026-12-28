@@ -109,7 +109,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - *flutter
-      - run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+      - run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-name=$VERSION --build-number=$GITHUB_RUN_NUMBER
       - run: |
           mkdir dist
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/all4one-$VERSION.apk
@@ -145,7 +145,8 @@ jobs:
         run: |
           mkdir -p shots
           dart run tool/pack_fixtures.dart
-          (while sleep 2; do adb exec-out screencap -p > "shots/$(date +%H%M%S).png"; done) &
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          (while sleep 4; do adb shell pidof com.nathanieluriri.all4one > /dev/null && adb exec-out screencap -p > "shots/$(date +%H%M%S).png"; done) &
           flutter test integration_test/app_test.dart -d emulator-5554 --dart-define=VOICES=true
       - name: Start the finished app
         run: |

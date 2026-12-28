@@ -112,7 +112,7 @@ class Narrator extends Sound {
   Future<Voice?> pickVoice() async {
     final want = settings.voice;
     final natural = packs.ready(Pack.voices);
-    if (natural && !want.startsWith('sys:') && !(settings.systemVoiceOnSlow && await Files.lowMemory && (await SystemVoices.all()).isNotEmpty)) {
+    if (natural && !want.startsWith('sys:') && !(settings.systemVoiceOnSlow && settings.raw('naturalAnyway') != true && await Files.lowMemory && (await SystemVoices.all()).isNotEmpty)) {
       return naturalVoices.firstWhere((v) => v.id == want, orElse: () => naturalVoices.first);
     }
     final all = await SystemVoices.all();
@@ -398,6 +398,7 @@ class Narrator extends Sound {
   }
 
   Future<void> setVoice(Voice v) async {
+    if (v.natural) settings.set('naturalAnyway', true);
     settings.set('voice', v.id);
     final use = await pickVoice();
     if (use == null || item == null) return;

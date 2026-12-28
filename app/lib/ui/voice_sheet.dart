@@ -23,13 +23,14 @@ Future<bool> readyVoice(BuildContext context) async {
     context,
     (context) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
       const SheetTitle('Who should read to you?'),
-      A4Row('Natural voices', icon: A4Icons.audioLines, listen: true, sub: 'Download once, ${bytes(Pack.voices.bytes)}. Works offline, English only', onTap: () => Navigator.pop(context, 'natural')),
+      A4Row('Natural voices', icon: A4Icons.audioLines, listen: true, sub: app.packs.ready(Pack.voices) ? 'Twelve English voices. Ready now' : 'Download once, ${bytes(Pack.voices.bytes)}. Works offline, English only', onTap: () => Navigator.pop(context, 'natural')),
       A4Row('This device\'s voice', icon: A4Icons.smartphone, listen: true, sub: '${has.name}. Ready now', onTap: () => Navigator.pop(context, 'system')),
     ]),
   );
   if (pick == null || !context.mounted) return false;
   if (pick == 'natural') {
     if (!await getNaturalVoices(context)) return false;
+    app.settings.set('naturalAnyway', true);
   } else {
     app.settings.set('voice', has.id);
   }

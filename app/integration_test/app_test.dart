@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:all4one/audio/packs.dart';
 import 'package:all4one/audio/voices.dart';
 import 'package:all4one/data/models.dart';
+import 'package:all4one/data/open_library.dart';
 import 'package:all4one/main.dart' as a4;
 import 'package:all4one/ui/app.dart';
 import 'package:all4one/ui/ebook_reader.dart';
@@ -115,8 +116,13 @@ void main() {
     }
 
     if (voices) {
+      final whale = Item(id: 'x', kind: Kind.ebook, fmt: 'epub', title: 'Moby-Dick; or, The Whale', author: 'Herman Melville', addedAt: DateTime(2026));
+      final found = await lookUp(whale).then((f) => '${f?.title}, ${f?.author}, ${f?.year}', onError: (Object e) => '$e');
+      debugPrint('Open Library says: $found');
+
       app.packs.download(Pack.voices).ignore();
       await until('the natural voices are downloaded', () => app.packs.ready(Pack.voices), seconds: 600);
+      app.settings.set('naturalAnyway', true);
       final book = app.lib.everything.firstWhere((i) => i.fmt == 'epub');
       final clock = Stopwatch()..start();
       openBook(app.rootContext, book, narrate: true).ignore();
