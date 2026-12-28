@@ -134,8 +134,10 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     HardwareKeyboard.instance.removeHandler(_key);
     lib.removeListener(_marked);
     app.settings.removeListener(_restyle);
-    _sitting.rest();
-    _save();
+    lib.whileClosing(() {
+      _sitting.rest();
+      _save();
+    });
     unawaited(_doc?.close());
     stayAwake(false);
     immerse(false);

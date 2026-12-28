@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -29,6 +30,21 @@ class Library extends ChangeNotifier {
     }
     sessions = store.sessions();
     if (settings.deviceId.isEmpty) settings.set('deviceId', newId());
+  }
+
+  bool _held = false;
+
+  /// For a page that saves as it closes, when nothing else may redraw yet.
+  void whileClosing(void Function() job) {
+    _held = true;
+    job();
+    _held = false;
+    scheduleMicrotask(notifyListeners);
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_held) super.notifyListeners();
   }
 
   final Store store;

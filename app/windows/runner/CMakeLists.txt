@@ -39,7 +39,7 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 # The Windows voices and media keys. They need C++ exceptions, which the runner
 # is built without.
 add_library(all4one_native STATIC "native/native.cpp")
-target_compile_features(all4one_native PUBLIC cxx_std_17)
+target_compile_features(all4one_native PRIVATE cxx_std_20)
 target_compile_options(all4one_native PRIVATE /W4 /EHsc /utf-8)
 target_compile_definitions(all4one_native PRIVATE NOMINMAX UNICODE _UNICODE)
 target_include_directories(all4one_native PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/native")

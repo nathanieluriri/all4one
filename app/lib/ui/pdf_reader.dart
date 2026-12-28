@@ -82,8 +82,10 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver {
     _find
       ..removeListener(_changed)
       ..dispose();
-    _sitting.rest();
-    _save();
+    lib.whileClosing(() {
+      _sitting.rest();
+      _save();
+    });
     stayAwake(false);
     immerse(false);
     super.dispose();

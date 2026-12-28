@@ -572,6 +572,8 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
       slider: true,
       label: 'Place in the chapter',
       value: '${timer(here)} of ${timer(p.chapterLengthMs)}',
+      increasedValue: timer(min(here + app.settings.skipForward * 1000, p.chapterLengthMs)),
+      decreasedValue: timer(max(here - app.settings.skipBack * 1000, 0)),
       onIncrease: p.forward,
       onDecrease: p.back,
       child: GestureDetector(
@@ -647,6 +649,8 @@ class ThinSlider extends StatelessWidget {
         slider: true,
         label: 'Place in the chapter',
         value: '${timer(p.chapterMs)} of ${timer(p.chapterLengthMs)}',
+        increasedValue: timer(min(p.chapterMs + app.settings.skipForward * 1000, p.chapterLengthMs)),
+        decreasedValue: timer(max(p.chapterMs - app.settings.skipBack * 1000, 0)),
         onIncrease: p.forward,
         onDecrease: p.back,
         child: GestureDetector(

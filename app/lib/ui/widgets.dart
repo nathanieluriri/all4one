@@ -483,8 +483,8 @@ class A4Slider extends StatelessWidget {
       return min + t * (max - min);
     }
 
+    final step = (max - min) / (steps ?? 20);
     void nudge(int by) {
-      final step = (max - min) / (steps ?? 20);
       final v = (value + by * step).clamp(min, max);
       onChanged?.call(v);
       onEnd?.call(v);
@@ -495,12 +495,13 @@ class A4Slider extends StatelessWidget {
         final w = box.maxWidth;
         final t = max == min ? 0.0 : ((value - min) / (max - min)).clamp(0.0, 1.0);
         final color = listen ? c.listen : c.accent;
+        String tell(double v) => say?.call(v) ?? '${max == min ? 0 : ((v - min) / (max - min) * 100).round()}%';
         return Semantics(
           slider: true,
           label: label,
-          value: say?.call(value) ?? '${(t * 100).round()}%',
-          increasedValue: say?.call((value + (max - min) / (steps ?? 20)).clamp(min, max)) ?? '',
-          decreasedValue: say?.call((value - (max - min) / (steps ?? 20)).clamp(min, max)) ?? '',
+          value: tell(value),
+          increasedValue: tell((value + step).clamp(min, max)),
+          decreasedValue: tell((value - step).clamp(min, max)),
           onIncrease: () => nudge(1),
           onDecrease: () => nudge(-1),
           child: FocusableActionDetector(

@@ -175,8 +175,10 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
     HardwareKeyboard.instance.removeHandler(_key);
     lib.removeListener(_changed);
     app.settings.removeListener(_changed);
-    _sitting.rest();
-    _save();
+    lib.whileClosing(() {
+      _sitting.rest();
+      _save();
+    });
     for (final p in _pages.values) {
       p.image?.dispose();
     }
