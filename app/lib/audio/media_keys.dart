@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../data/library.dart';
+import '../data/models.dart';
+import 'live.dart';
 import 'narrator.dart';
 import 'player.dart';
 import 'sound.dart';
@@ -14,8 +16,9 @@ import 'sound.dart';
 /// Shows what is playing on the lock screen and in the system's own controls,
 /// and listens to headphone buttons and media keys.
 class MediaKeys {
-  MediaKeys(this.lib, this.sound);
+  MediaKeys(this.lib, this.sound, this.live);
   final Library lib;
+  final Live live;
   final ValueListenable<Sound?> sound;
   _Handler? _handler;
   static const _windows = MethodChannel('all4one/media');
@@ -38,6 +41,7 @@ class MediaKeys {
             androidNotificationChannelName: Platform.isLinux ? 'all4one' : 'Listening',
             androidNotificationIcon: 'drawable/ic_listening',
             androidStopForegroundOnPause: true,
+            notificationColor: const Color(0xFFF5A524),
           ),
         );
       }
@@ -81,20 +85,44 @@ class MediaKeys {
 
   bool _was = false;
 
+  String? _art, _artOf;
+
+  /// Draws the artwork once for each book, then shows it.
+  Future<void> _paint(Item book) async {
+    final of = '${book.id}|${book.cover}|${book.title}|${live.settings.buddyOn ? live.settings.buddy : ''}';
+    if (_artOf == of) return;
+    _artOf = of;
+    try {
+      _art = await live.artwork(book);
+    } on Object catch (e) {
+      debugPrint('artwork: $e');
+      _art = lib.coverPath(book);
+    }
+    if (_artOf != of) return;
+    _shown = '';
+    _changed();
+  }
+
   void _changed() {
     final s = _now, i = s?.item;
     if (s == null || i == null) {
       if (_stopped) return;
       _stopped = true;
       _handler?.none();
+      _art = _artOf = null;
+      unawaited(live.hide());
       if (Platform.isWindows) unawaited(_windows.invokeMethod<void>('clear').catchError((_) {}));
       return;
     }
     _stopped = false;
     if (Platform.isAndroid && s.playing != _was) {
       _was = s.playing;
-      if (_was) unawaited(AudioSession.instance.then((x) => x.setActive(true)));
+      if (_was) {
+        unawaited(AudioSession.instance.then((x) => x.setActive(true)));
+        unawaited(live.ask());
+      }
     }
+    unawaited(live.follow(s));
     final title = s.heading, chapter = s is Player ? 'Chapter ${s.chapterIndex + 1}' : (s as Narrator).chapterTitle;
     final key = '${i.id}|$chapter|${s.playing}|${s.speed}|${s.chapterLengthMs}';
     // Android and Windows count on by themselves, so they only hear about jumps.
@@ -103,11 +131,11 @@ class MediaKeys {
     _shown = key;
     _at = s.chapterMs;
     _clock.reset();
-    final book = lib.titleOf(i), cover = lib.coverPath(book);
-    _handler?.show(s, title: title, author: i.author, chapter: chapter, cover: cover);
+    unawaited(_paint(lib.titleOf(i)));
+    _handler?.show(s, title: title, author: i.author, chapter: chapter, cover: _art);
     if (Platform.isWindows) {
       unawaited(_windows.invokeMethod<void>('update', {
-        'playing': s.playing, 'title': title, 'artist': i.author, 'album': chapter, 'position': s.chapterMs, 'length': s.chapterLengthMs, //
+        'playing': s.playing, 'title': title, 'artist': i.author, 'album': chapter, 'position': s.chapterMs, 'length': s.chapterLengthMs, 'art': _art ?? '', //
       }).catchError((_) {}));
     }
   }
@@ -149,8 +177,16 @@ class _Handler extends BaseAudioHandler {
       artUri: cover == null ? null : Uri.file(cover),
     ));
     playbackState.add(PlaybackState(
-      controls: [MediaControl.rewind, s.playing ? MediaControl.pause : MediaControl.play, MediaControl.fastForward],
-      androidCompactActionIndices: const [0, 1, 2],
+      // Newer Android versions place the two chapter buttons themselves and add
+      // the other two beside them.
+      controls: [
+        if (Platform.isAndroid) MediaControl.custom(androidIcon: 'drawable/ic_back', label: 'Back', name: 'back') else MediaControl.rewind,
+        MediaControl.skipToPrevious,
+        s.playing ? MediaControl.pause : MediaControl.play,
+        MediaControl.skipToNext,
+        if (Platform.isAndroid) MediaControl.custom(androidIcon: 'drawable/ic_forward', label: 'Forward', name: 'forward') else MediaControl.fastForward,
+      ],
+      androidCompactActionIndices: const [0, 2, 4],
       systemActions: const {MediaAction.seek, MediaAction.skipToNext, MediaAction.skipToPrevious},
       processingState: AudioProcessingState.ready,
       playing: s.playing,
@@ -174,6 +210,8 @@ class _Handler extends BaseAudioHandler {
     await super.stop();
   }
 
+  @override
+  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async => name == 'back' ? _s?.back() : _s?.forward();
   @override
   Future<void> seek(Duration position) async => _s?.seekInChapter(position.inMilliseconds);
   @override

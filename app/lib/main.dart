@@ -125,6 +125,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       app.player.savePlace(quiet: true);
+      unawaited(app.live.nudge());
       unawaited(app.sync.run());
       if (Platform.isAndroid && app.settings.pinHash != null) setState(() => _locked = true);
     } else if (state == AppLifecycleState.resumed) {

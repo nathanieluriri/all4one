@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -48,12 +49,46 @@ Widget foot(BuildContext context, String text) => Padding(
 
 class GeneralSettings extends StatelessWidget {
   const GeneralSettings({super.key});
+
+  Future<void> _reminder(BuildContext context) async {
+    final s = app.settings, now = s.nudgeAt;
+    if (now != null) {
+      final what = await pickOne(context, 'Daily reminder', const {'time': 'Change the time', 'off': 'Turn it off'}, '');
+      if (what == null || !context.mounted) return;
+      if (what == 'off') {
+        s.set('nudgeAt', null);
+        return app.live.nudge();
+      }
+    }
+    final at = await showTimePicker(context: context, initialTime: TimeOfDay(hour: (now ?? 1200) ~/ 60, minute: (now ?? 1200) % 60), helpText: 'When should your buddy remind you?');
+    if (at == null) return;
+    if (!await app.live.ask(again: true)) {
+      showNote('Notifications for all4one are off. You can turn them on in your phone\'s settings');
+      return;
+    }
+    s.set('nudgeAt', at.hour * 60 + at.minute);
+    await app.live.nudge();
+  }
   @override
   Widget build(BuildContext context) => SettingsPage(
     'General',
     (context, s) => [
       A4Row('App language', icon: A4Icons.globe, sub: 'English is the only one so far', value: 'English'),
-      if (Platform.isAndroid) const A4Row('Player notification', icon: A4Icons.bell, sub: 'Shows while something plays, with controls on the lock screen'),
+      if (Platform.isAndroid) ...[
+        A4Row('Player notification', icon: A4Icons.bell, sub: 'Cover, buddy and controls on the lock screen while something plays', onTap: () async {
+          if (!await app.live.ask(again: true)) showNote('Notifications for all4one are off. You can turn them on in your phone\'s settings');
+        }),
+        FutureBuilder(
+          future: app.live.able,
+          builder: (context, able) => able.data != true
+              ? const SizedBox()
+              : A4Row('Live progress', icon: A4Icons.audioLines, sub: 'The buddy walks through the book in the status bar and on the lock screen', on: s.liveProgress, onTap: () {
+                  s.set('liveProgress', !s.liveProgress);
+                  unawaited(app.live.follow(app.sound.value));
+                }),
+        ),
+        A4Row('Daily reminder', icon: A4Icons.timer, sub: 'Only on days you haven\'t read yet', value: s.nudgeAt == null ? 'Off' : TimeOfDay(hour: s.nudgeAt! ~/ 60, minute: s.nudgeAt! % 60).format(context), onTap: () => _reminder(context)),
+      ],
       A4Row(
         'Say when a book is finished',
         icon: A4Icons.trophy,

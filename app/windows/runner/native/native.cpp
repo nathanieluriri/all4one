@@ -97,12 +97,13 @@ void Say(const std::string& text, const std::string& voice, const std::string& p
 
 }  // namespace
 
-struct Native::State {
+struct Native::State : std::enable_shared_from_this<Native::State> {
   HWND window = nullptr;
   std::unique_ptr<Channel> speech, media;
   std::mutex lock;
   std::vector<std::function<void()>> jobs;
   wm::SystemMediaTransportControls controls{nullptr};
+  std::string art;
 
   void Post(std::function<void()> job) {
     {
@@ -147,6 +148,28 @@ struct Native::State {
     });
   }
 
+  // Files open on a thread of their own, as Windows won't wait for them on this one.
+  void Art(const std::string& path) {
+    if (path == art) return;
+    art = path;
+    if (path.empty()) return;
+    std::thread([this, self = shared_from_this(), path] {
+      try {
+        winrt::init_apartment();
+        std::wstring file(winrt::to_hstring(path));
+        for (auto& c : file) if (c == L'/') c = L'\\';
+        auto found = wss::StorageFile::GetFileFromPathAsync(file).get();
+        auto picture = wss::Streams::RandomAccessStreamReference::CreateFromFile(found);
+        Post([this, path, picture] {
+          if (path != art || !controls) return;
+          controls.DisplayUpdater().Thumbnail(picture);
+          controls.DisplayUpdater().Update();
+        });
+      } catch (const winrt::hresult_error&) {
+      }
+    }).detach();
+  }
+
   void Update(const EncodableMap& m) {
     Open();
     controls.IsEnabled(true);
@@ -157,6 +180,7 @@ struct Native::State {
     shown.MusicProperties().Artist(winrt::to_hstring(Text(m, "artist")));
     shown.MusicProperties().AlbumTitle(winrt::to_hstring(Text(m, "album")));
     shown.Update();
+    Art(Text(m, "art"));
     wm::SystemMediaTransportControlsTimelineProperties line;
     line.StartTime(Ms(0));
     line.MinSeekTime(Ms(0));

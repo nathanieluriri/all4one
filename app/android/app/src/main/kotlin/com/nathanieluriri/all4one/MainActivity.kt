@@ -9,6 +9,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : AudioServiceActivity() {
     private lateinit var files: Files
     private var speech: Speech? = null
+    private val live by lazy { Live(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         files = Files(this)
@@ -23,7 +24,13 @@ class MainActivity : AudioServiceActivity() {
             files.channel = it
             it.setMethodCallHandler(files)
         }
+        MethodChannel(messenger, "all4one/live").setMethodCallHandler(live)
         speech = Speech(applicationContext).also { MethodChannel(messenger, "all4one/speech").setMethodCallHandler(it) }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        live.answered(requestCode, grantResults)
     }
 
     override fun onNewIntent(intent: Intent) {

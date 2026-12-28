@@ -50,7 +50,7 @@ class BuddySheet {
     final sharp = WidgetsBinding.instance.platformDispatcher.views.fold(1.0, (a, v) => max(a, v.devicePixelRatio));
     final data = await ui.ImmutableBuffer.fromAsset('assets/buddies/${s.name}.webp');
     final about = await ui.ImageDescriptor.encoded(data);
-    final k = min(1.0, 92 * sharp / mass);
+    final k = min(1.0, max(200, 92 * sharp) / mass);
     final codec = await about.instantiateCodec(targetWidth: (about.width * k).round());
     final image = (await codec.getNextFrame()).image;
     final shrink = image.width / about.width;
@@ -84,6 +84,14 @@ class BuddySheet {
 
 /// Holds the pictures of the buddy in use and lets go of the others.
 class BuddyShelf extends ChangeNotifier {
+  /// Waits for the pictures. They may be let go again a few seconds later.
+  Future<BuddySheet> need(Species s) async {
+    while (of(s) == null) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+    return _ready[s]!;
+  }
+
   final _ready = <Species, BuddySheet>{};
   final _busy = <Species>{};
   final _used = <Species, DateTime>{};

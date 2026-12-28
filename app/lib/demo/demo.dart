@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../audio/player.dart';
 import '../data/library.dart';
 import '../data/models.dart';
@@ -311,6 +313,12 @@ Future<void> goDemo() async {
     case 'sing':
       _sing(lib, slow: rest.contains('slow'));
       openSound(context, app.player, along: true);
+    case 'art':
+      for (final id in ['pride', 'hound', 'dracula']) {
+        app.settings.set('buddy', const {'pride': 'silk', 'hound': 'inko', 'dracula': 'lumen'}[id]);
+        debugPrint(await app.live.artwork(lib[id]!));
+        debugPrint(await app.live.banner(lib[id]!));
+      }
     case 'player':
       _show(lib, rest.first);
       openSound(context, app.player);

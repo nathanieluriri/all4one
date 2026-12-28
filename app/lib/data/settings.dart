@@ -86,6 +86,11 @@ class Settings extends ChangeNotifier {
   String get buddySize => _get('buddySize', 'medium');
   bool get buddyReduceMotion => _get('buddyReduceMotion', true);
 
+  bool get liveProgress => _get('liveProgress', true);
+
+  /// Minutes after midnight, or null when no reminder is wanted.
+  int? get nudgeAt => _get<int?>('nudgeAt', null);
+
   /// Unlocks what Pro will hold, without a purchase. Nothing is sold yet.
   bool get proPreview => _get('proPreview', false);
   String? get pinHash => _get<String?>('pinHash', null);
