@@ -43,8 +43,8 @@ class _AddSheetState extends State<_AddSheet> {
                   onTap: have.contains(t.id) ? null : () => setState(() => _on.contains(t.id) ? _on.remove(t.id) : _on.add(t.id)),
                   label: t.name,
                   selected: _on.contains(t.id) || have.contains(t.id),
-                  child: SizedBox(
-                    height: 56,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 56),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Row(
@@ -164,7 +164,7 @@ class TabsScreen extends StatelessWidget {
               for (final (i, t) in lib.tabs.indexed)
                 SizedBox(
                   key: ValueKey(t.id),
-                  height: 64,
+                  height: 24 + 40 * grow(context),
                   child: Row(
                     children: [
                       ReorderableDragStartListener(
@@ -192,6 +192,8 @@ class TabsScreen extends StatelessWidget {
                                     TabKind.unsorted => ' · books in no tab',
                                     _ => '',
                                   },
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: T.bodyS.copyWith(color: c.text2),
                             ),
                           ],

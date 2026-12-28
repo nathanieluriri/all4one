@@ -397,7 +397,7 @@ class MiniPlayer extends StatelessWidget {
         direction: sound.playing ? DismissDirection.none : DismissDirection.horizontal,
         onDismissed: (_) => sound.close(),
         child: Container(
-          height: 64,
+          height: 20 + 44 * grow(context),
           decoration: BoxDecoration(
             color: c.surface3,
             borderRadius: BorderRadius.circular(12),

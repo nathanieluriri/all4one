@@ -160,11 +160,10 @@ class SyncPrompt extends StatelessWidget {
       const SizedBox(height: 16),
       Row(children: [box(here, _where(i, i.unit, i.place, i.progress)), const SizedBox(width: 8), box(there, _where(i, a.unit, a.place, a.progress), far: true)]),
       const SizedBox(height: 16),
-      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+      Align(alignment: Alignment.centerRight, child: Wrap(alignment: WrapAlignment.end, spacing: 4, children: [
         A4Button(stay, () => Navigator.pop(context, false), look: Look.text),
-        const SizedBox(width: 4),
         A4Button(jump, () => Navigator.pop(context, true)),
-      ]),
+      ])),
     ]);
   }
 }

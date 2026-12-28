@@ -24,7 +24,10 @@ class Figure extends StatelessWidget {
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, maxLines: 1, style: (big ? T.headline : T.titleM).copyWith(color: c.text)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Text(value, maxLines: 1, style: (big ? T.headline : T.titleM).copyWith(color: c.text)),
+            ),
           ),
           SizedBox(height: big ? 4 : 2),
           Text(

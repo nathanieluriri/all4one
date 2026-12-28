@@ -525,7 +525,7 @@ class _EmptyLibrary extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Positioned(left: 6, top: 0, child: cover(demo('Moby-Dick', 'Herman Melville', 'waves', Kind.ebook))),
+                Positioned(left: 6, top: 0, child: cover(demo('Moby-\nDick', 'Herman Melville', 'waves', Kind.ebook))),
                 Positioned(left: 77, top: 0, child: cover(demo('The Time Machine', 'H. G. Wells', 'dial', Kind.pdf))),
                 Positioned(left: 142, top: 2, child: Transform.rotate(angle: .12, child: cover(demo('Dracula', 'Bram Stoker', 'moon', Kind.audio)))),
                 Positioned(left: 219, top: 0, child: cover(demo('Little Nemo', 'Winsor McCay', 'panels', Kind.comic))),

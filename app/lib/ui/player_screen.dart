@@ -225,15 +225,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       Expanded(
         child: LayoutBuilder(builder: (context, box) {
           final linked = p.pairing != null;
-          final rest = 380.0 + (linked ? 24 : 0);
-          final cover = ((box.maxHeight - rest - 80) / 1.5).clamp(90.0, min(size.width * .62, 206.5)).toDouble();
+          final g = grow(context), room = box.maxHeight - 364 - 130 * (g - 1) - (linked ? 12 : 0) - (t.title.length * g > 26 ? 32 * g : 0);
+          final cover = min(room / 1.5, min(size.width * .62, 206.5));
           return SingleChildScrollView(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: box.maxHeight),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const SizedBox(height: 12),
-                Center(child: Cover(t, width: cover, radius: 10.5)),
-                const SizedBox(height: 24),
+                if (cover > 60) ...[Center(child: Cover(t, width: cover, radius: 10.5)), const SizedBox(height: 24)],
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 28),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -252,7 +251,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     if (p.problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(p.problem!, style: T.bodyS.copyWith(color: c.error))),
                   ]),
                 ),
-                SizedBox(height: linked ? 0 : 8),
+                SizedBox(height: linked ? 0 : 20),
                 Scrubber(p),
                 const SizedBox(height: 10),
                 Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', textAlign: TextAlign.center, style: T.labelM.copyWith(color: c.text3)),
@@ -280,14 +279,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   A4Icon2(icon, c.text2, size: 22),
                   const SizedBox(height: 4),
-                  Text(label, style: T.labelM.copyWith(color: c.text2)),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: T.labelM.copyWith(color: c.text2))),
                 ]),
               ),
             ),
           ),
         );
     return SizedBox(
-      height: 76,
+      height: 60 + 16 * grow(context),
       child: Row(children: [
         const SizedBox(width: 12),
         tool(A4Icons.list, 'Chapters', () => openSheet<void>(context, (_) => ChaptersSheet(p), tall: true)),
@@ -728,15 +727,26 @@ class Controls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c, s = app.settings;
+    // Narrow phones and large text get the same row, a little smaller.
+    final need = 240 + 114 * MediaQuery.textScalerOf(context).scale(12) / 12;
     return SizedBox(
       height: 80,
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      child: LayoutBuilder(
+        builder: (context, box) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: max(box.maxWidth, need),
+            height: 80,
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         SpeedPill(p.speed, () => openSheet<void>(context, (_) => const SoundSheet())),
         Skip(A4Icons.rotateCcw, s.skipBack, 'Back ${s.skipBack} seconds', p.back),
         IconBtn(p.playing ? A4Icons.pause : A4Icons.play, p.playing ? 'Pause' : 'Play', p.toggle, size: big * .42, box: big, color: A4Colors.night.inverse, back: c.listen),
         Skip(A4Icons.rotateCw, s.skipForward, 'Forward ${s.skipForward} seconds', p.forward),
         SleepPill(label: p.sleepLabel, onTap: () => openSheet<void>(context, (_) => SleepSheet(value: p.sleep, onPick: p.setSleep, chapter: true))),
       ]),
+          ),
+        ),
+      ),
     );
   }
 }

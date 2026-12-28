@@ -75,7 +75,7 @@ class HistoryScreen extends StatelessWidget {
           if (recent.isNotEmpty) ...[
             const Heading('CONTINUE'),
             SizedBox(
-              height: 112,
+              height: 52 + 60 * grow(context),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),

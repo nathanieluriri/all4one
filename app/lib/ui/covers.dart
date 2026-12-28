@@ -503,8 +503,8 @@ class BookTile extends StatelessWidget {
                 children: [
                   Cover(item, width: width, radius: 0, badges: item.cover == null && k < 1.35),
                   if (selected) Positioned.fill(child: ColoredBox(color: c.accent.withValues(alpha: .2))),
-                  Positioned(left: 6, top: 6, child: CountBadge(item)),
-                  Positioned(right: 6, top: 6, child: FormatBadge(item.badge, audio: item.isAudio)),
+                  Positioned(left: 6, top: 6, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: CountBadge(item))),
+                  Positioned(right: 6, top: 6, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: FormatBadge(item.badge, audio: item.isAudio))),
                   if (started) ...[
                     Positioned(left: 0, right: 0, bottom: 0, height: 4, child: ColoredBox(color: item.cover == null ? A4Colors.scrim : A4Colors.glass)),
                     Positioned(

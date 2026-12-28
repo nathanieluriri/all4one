@@ -126,7 +126,7 @@ class BookStatsScreen extends StatelessWidget {
           for (final (n, (name, value)) in rows.indexed)
             MergeSemantics(
               child: Container(
-                height: 51,
+                height: 51 * grow(context),
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 decoration: BoxDecoration(
                   border: n == rows.length - 1 ? null : Border(bottom: BorderSide(color: c.line)),

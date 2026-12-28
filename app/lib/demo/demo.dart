@@ -259,7 +259,7 @@ Future<void> goDemo() async {
             description: 'Ishmael signs on to the whaler Pequod and finds its captain, Ahab, set on hunting the white whale that took his leg.',
           ),
         ),
-        tall: true,
+        tall: true, share: .7,
       );
     case 'open' || 'narrate':
       final i = lib.everything.reduce((a, b) => a.addedAt.isAfter(b.addedAt) || a.id.length > 11 && b.id.length < 11 ? a : b);
@@ -287,3 +287,5 @@ Future<void> goDemo() async {
 }
 
 double demoTop() => max(0, double.tryParse(Platform.environment['A4_TOP'] ?? '') ?? 0);
+
+double demoText() => double.tryParse(Platform.environment['A4_TEXT'] ?? '') ?? 1;

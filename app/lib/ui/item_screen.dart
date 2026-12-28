@@ -35,7 +35,7 @@ class _ItemScreenState extends State<ItemScreen> {
       if (f == null) {
         showNote('Open Library doesn\'t know this title');
       } else {
-        await openSheet<void>(context, (_) => EditDetails(i, found: f), tall: true);
+        await openSheet<void>(context, (_) => EditDetails(i, found: f), tall: true, share: .7);
       }
     } on Object {
       showNote('Couldn\'t reach Open Library. Check your connection');
@@ -96,7 +96,7 @@ class _ItemScreenState extends State<ItemScreen> {
                               const SizedBox(width: 4),
                               IconBtn(A4Icons.arrowLeft, 'Back', () => Navigator.maybePop(context)),
                               const Spacer(),
-                              IconBtn(A4Icons.pencil, 'Edit details', () => openSheet<void>(context, (_) => EditDetails(i), tall: true)),
+                              IconBtn(A4Icons.pencil, 'Edit details', () => openSheet<void>(context, (_) => EditDetails(i), tall: true, share: .7)),
                               MoreBtn(() => _menu(i)),
                               const SizedBox(width: 4),
                             ],

@@ -625,8 +625,11 @@ class Field extends StatelessWidget {
   }
 }
 
+/// How much larger than usual the reader has set text, from 1.
+double grow(BuildContext context) => max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
+
 /// A sheet on phones and a dialog on wide windows.
-Future<V?> openSheet<V>(BuildContext context, WidgetBuilder builder, {double width = 480, bool center = false, bool tall = false}) {
+Future<V?> openSheet<V>(BuildContext context, WidgetBuilder builder, {double width = 480, bool center = false, bool tall = false, double? share}) {
   final c = context.c;
   Widget themed(BuildContext context, Widget child) => A4Theme(
     colors: c,
@@ -669,8 +672,9 @@ Future<V?> openSheet<V>(BuildContext context, WidgetBuilder builder, {double wid
       context,
       Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: SafeArea(
-          top: false,
+        child: Container(
+          constraints: share == null || MediaQuery.viewInsetsOf(context).bottom > 0 ? null : BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * share),
+          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
