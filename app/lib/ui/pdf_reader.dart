@@ -605,7 +605,8 @@ class _PdfContentsState extends State<_PdfContents> {
         for (final m in want.allMatches(text.fullText)) {
           String clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
           final box = r._part(text.getRangeFromAB(m.start, m.end - 1).bounds, page);
-          _hits.add((page.pageNumber - 1, box, clean(text.fullText.substring(max(0, m.start - 40), m.start)), clean(m[0]!), clean(text.fullText.substring(m.end, min(text.fullText.length, m.end + 70)))));
+          final (before, after) = around(text.fullText, m.start, m.end);
+          _hits.add((page.pageNumber - 1, box, clean(before), clean(m[0]!), clean(after)));
         }
         if (page.pageNumber % 5 == 0) setState(() {});
       }

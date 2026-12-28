@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'models.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -80,3 +82,12 @@ const formatNames = {
   'm4a': ('M4A audiobooks', 'audiobook'), 'mp3': ('MP3 audiobooks', 'audiobook'), //
 };
 (String, String) formatName(String fmt) => formatNames[fmt] ?? ('${fmt.toUpperCase()} audio', 'audiobook');
+
+/// The words before and after a search result, cut between words.
+(String, String) around(String text, int from, int to) {
+  final space = RegExp(r'\s');
+  var a = max(0, from - 40), z = min(text.length, to + 70);
+  if (a > 0) a = min(from, text.indexOf(space, a) + 1);
+  if (z < text.length) z = max(to, text.lastIndexOf(space, z));
+  return ('${a > 0 ? '…' : ''}${text.substring(a, from)}', '${text.substring(to, z)}${z < text.length ? '…' : ''}');
+}

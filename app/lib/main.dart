@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -45,8 +46,13 @@ Future<void> _window() async {
   await windowManager.ensureInitialized();
   final s = app.settings;
   final fixed = demo ? (Platform.environment['A4_SIZE'] ?? '').split('x').map(double.tryParse).toList() : null;
-  final w = fixed?.elementAtOrNull(0) ?? (s.raw('windowW') as num?)?.toDouble() ?? 1180,
-      h = fixed?.elementAtOrNull(1) ?? (s.raw('windowH') as num?)?.toDouble() ?? 780;
+  var w = fixed?.elementAtOrNull(0) ?? (s.raw('windowW') as num?)?.toDouble() ?? 1180, h = fixed?.elementAtOrNull(1) ?? (s.raw('windowH') as num?)?.toDouble() ?? 780;
+  final screen = WidgetsBinding.instance.platformDispatcher.displays.firstOrNull;
+  if (screen != null && !demo) {
+    // Leaves room for the taskbar and the title bar.
+    w = min(w, screen.size.width / screen.devicePixelRatio - 40);
+    h = min(h, screen.size.height / screen.devicePixelRatio - 110);
+  }
   await windowManager.waitUntilReadyToShow(WindowOptions(size: Size(w, h), minimumSize: const Size(360, 560), center: true, title: 'all4one'), () async {
     if (s.raw('windowMax') == true) await windowManager.maximize();
     await windowManager.show();
