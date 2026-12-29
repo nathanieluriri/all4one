@@ -195,9 +195,9 @@ class _NookState extends State<Nook> with FxControl {
   }
 
   void _something() {
-    final screen = MediaQuery.sizeOf(context);
-    if (_luck.nextBool()) _look(Offset(_luck.nextDouble() * screen.width, _luck.nextDouble() * screen.height));
-    if (_luck.nextInt(3) > 0) _blink();
+    final screen = MediaQuery.sizeOf(context), away = _luck.nextBool();
+    if (away) _look(Offset(_luck.nextDouble() * screen.width, _luck.nextDouble() * screen.height));
+    if (!away || _luck.nextBool()) _blink();
     _plan();
   }
 

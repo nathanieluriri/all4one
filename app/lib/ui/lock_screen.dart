@@ -22,19 +22,29 @@ class _LockScreenState extends State<LockScreen> {
   /// The keyboard waits until the opening film has landed here.
   bool _opening = arrival.playing;
   void _landed() {
-    if (_opening != arrival.playing) setState(() => _opening = !_opening);
+    if (_opening == arrival.playing) return;
+    setState(() => _opening = !_opening);
+    _take();
   }
+
+  /// The page below has the keyboard until somebody takes it.
+  final _scope = FocusScopeNode(debugLabel: 'lock');
+  void _take() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_opening) _scope.requestFocus();
+      });
 
   @override
   void initState() {
     super.initState();
     arrival.addListener(_landed);
+    _take();
   }
 
   @override
   void dispose() {
     arrival.removeListener(_landed);
     _pin.dispose();
+    _scope.dispose();
     super.dispose();
   }
 
@@ -53,7 +63,7 @@ class _LockScreenState extends State<LockScreen> {
     return Overlay(
       initialEntries: [
         OverlayEntry(
-          builder: (context) => Material(
+          builder: (context) => FocusScope(node: _scope, child: Material(
             color: c.canvas,
             child: Center(
               child: SingleChildScrollView(
@@ -80,7 +90,7 @@ class _LockScreenState extends State<LockScreen> {
                 ),
               ),
             ),
-          ),
+          )),
         ),
       ],
     );

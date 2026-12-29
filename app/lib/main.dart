@@ -251,8 +251,9 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
                   child: FxOverlay(
                     child: Stack(
                       children: [
-                        Curtain(child: NoteLayer(child: child!)),
-                        if (_locked) Curtain(child: LockScreen(onOpen: () => setState(() => _locked = false))),
+                        // Behind the lock no key reaches the app.
+                        ExcludeFocus(excluding: _locked, child: Curtain(child: NoteLayer(child: child!))),
+                        if (_locked) BlockSemantics(child: Curtain(child: LockScreen(onOpen: () => setState(() => _locked = false)))),
                         if (_opening) Splash(widget.opening, window: widget.window, hold: widget.hold, held: demo ? demoShot : null, settings: app.settings, onEnd: () => setState(() => _opening = false)),
                       ],
                     ),

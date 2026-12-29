@@ -691,7 +691,7 @@ class SplashState extends State<Splash> with SingleTickerProviderStateMixin, Wid
     if (_ended) return;
     _ended = true;
     if (_ticker.isActive) _ticker.stop();
-    if (widget.opening.film) widget.settings.note('lastVersion', appVersion);
+    if (!_fade) widget.settings.note('lastVersion', appVersion);
     widget.onEnd();
   }
 
