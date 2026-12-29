@@ -23,6 +23,9 @@ class PageVoice extends ChangeNotifier {
   /// The sentence on the printed page, a box for each line.
   List<(int page, Rect box)> sentence = const [];
   Letters sentenceLetters = const [], wordLetters = const [];
+
+  /// From the left to the right edge of the column on the page being read.
+  (double, double) column = (0, 1);
   List<(int, Rect)?> _boxes = const [];
   List<Letters> _letters = const [];
   int _word = -1;
@@ -74,7 +77,9 @@ class PageVoice extends ChangeNotifier {
         final all = await d.boxes(s, x.start, x.end), letters = await d.letters(s, x.start, x.end);
         final boxes = [for (final w in words) (await d.boxes(s, x.from + w.from, x.from + w.to)).firstOrNull];
         final each = [for (final w in words) await d.letters(s, x.from + w.from, x.from + w.to)];
+        final wide = all.isEmpty ? column : await d.column(all.first.$1, all.first.$2);
         if (job != _job) return;
+        column = wide;
         sentence = all;
         sentenceLetters = letters;
         _boxes = boxes;
@@ -106,9 +111,9 @@ class PageVoice extends ChangeNotifier {
       return;
     }
     final kind = speciesOf(s.buddy);
-    if (walker?.species != kind) walker = Walker(kind);
-    final w = walker!..size = Guide.standing(box.height) * Guide.sizeOf(s.buddySize);
-    final target = Offset(still ? box.left : box.left + box.width * done, box.top + box.height * .16);
+    if (walker?.species != kind) walker = Walker(kind, listens: true);
+    final w = walker!..size = (box.height * 2.0).clamp(24.0, 64.0) * Guide.sizeOf(s.buddySize);
+    final target = Offset(max(w.size * .5, box.left - w.size * .42 + (still ? 0 : box.width * done * .5)), box.top + box.height * .10);
     if (fresh || still) w.place(target);
     w.step(dt, target, awake: narrator.playing);
     notifyListeners();

@@ -244,6 +244,7 @@ void _sing(Library lib, {bool slow = false}) {
   p
     ..reloadPairing()
     ..ms = from + 300;
+  if (slow) p.speed = .25;
   final clock = Stopwatch()..start();
   Timer.periodic(const Duration(milliseconds: 200), (_) => p
     ..ms = from + 300 + clock.elapsedMilliseconds ~/ (slow ? 4 : 1)

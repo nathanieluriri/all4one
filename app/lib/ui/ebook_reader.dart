@@ -337,8 +337,11 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     app.use(app.narrator);
     _starting = true;
     _setAloud(true);
-    await app.narrator.start(item, s: _s, o: _o);
-    _starting = false;
+    try {
+      await app.narrator.start(item, s: _s, o: _o);
+    } finally {
+      _starting = false;
+    }
     _heard();
   }
 
@@ -351,9 +354,9 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     final n = app.narrator;
     if (_starting) return;
     if (n.item?.id != item.id) return _setAloud(false);
-    if (n.problem != null && n.problem != _told) {
-      _told = n.problem;
-      showNote(n.problem!);
+    if (n.problem ?? n.notice case final said? when said != _told) {
+      _told = said;
+      showNote(said);
     }
   }
 
@@ -899,7 +902,11 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                   Tool(A4Icons.type, 'Text', () => openSheet<void>(context, (_) => const _LookSheet(), tall: true), tip: 'Text and page'),
                   Tool(A4Icons.headphones, 'Listen', _listen, color: c.listenText, tip: audio != null ? 'Listen from here' : 'Read aloud'),
                   Tool(A4Icons.highlighter, 'Saved', _openMarks, tip: 'Highlights and bookmarks'),
-                  if (canFullScreen) const Tool(A4Icons.maximize, 'Full screen', toggleFullScreen),
+                  if (canFullScreen)
+                    Tool(A4Icons.maximize, 'Full screen', () {
+                      toggleFullScreen();
+                      setState(() => _chrome = false);
+                    }),
                 ],
               ),
             if (_sel != null) _selection(context),
@@ -997,6 +1004,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   Widget _selection(BuildContext context) {
     final r = _sel!;
     return SelectionBar(
+      floor: _aloud ? NarrationBar.height(context) + MediaQuery.paddingOf(context).bottom : 0,
       boxes: () => _pieces.boxes(r),
       open: _open,
       onGrab: ({required bool end}) => _pin = end ? _sel!.from : _sel!.to,

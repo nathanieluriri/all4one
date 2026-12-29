@@ -85,11 +85,11 @@ class BuddySheet {
 /// Holds the pictures of the buddy in use and lets go of the others.
 class BuddyShelf extends ChangeNotifier {
   /// Waits for the pictures. They may be let go again a few seconds later.
-  Future<BuddySheet> need(Species s) async {
-    while (of(s) == null) {
+  Future<BuddySheet?> need(Species s) async {
+    for (var i = 0; i < 200 && of(s) == null; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 30));
     }
-    return _ready[s]!;
+    return _ready[s];
   }
 
   final _ready = <Species, BuddySheet>{};
@@ -107,6 +107,8 @@ class BuddyShelf extends ChangeNotifier {
         _tidy ??= Timer.periodic(const Duration(seconds: 4), (_) => _sweep());
       }).catchError((Object e) {
         debugPrint('buddy: $e');
+        // Another try may work, but not at once.
+        Timer(const Duration(seconds: 5), () => _busy.remove(s));
       });
     }
     return null;
@@ -157,6 +159,11 @@ class Walker extends ChangeNotifier {
   bool get resting => _hop >= 1 && _turn >= 1 && _mix >= 1 && _squash.abs() < .01 && _still > .3;
   bool get hopping => _hop < 1;
 
+  /// Where a jump started, where it ends and how far it got.
+  double get hopFrom => _from.dy;
+  double get hopTo => _to.dy;
+  double get hopPart => Curves.easeInOut.transform(_hop);
+
   void place(Offset p) {
     at = p;
     _v = 0;
@@ -186,6 +193,7 @@ class Walker extends ChangeNotifier {
     _hopLength = length;
     _hopHigh = high;
     _v = 0;
+    if (!species.flies) _squash = 1;
     if ((to.dx - at.dx).abs() > size) _face = to.dx < at.dx ? -1 : 1;
   }
 
@@ -199,9 +207,9 @@ class Walker extends ChangeNotifier {
     final sheet = buddyShelf.of(species);
     if (_hop < 1) {
       _hop = min(1, _hop + dt / _hopLength);
-      _to = Offset(target.dx, target.dy);
-      final e = Curves.easeInOut.transform(_hop);
-      at = Offset.lerp(_from, _to, e)!;
+      // It lands where it was going, and jumps again if the words moved on.
+      _to = Offset(target.dx + (_to.dx - target.dx) * exp(-dt * 16), _to.dy);
+      at = Offset.lerp(_from, _to, hopPart)!;
       _lift = sin(_hop * pi) * _hopHigh;
       if (_hop >= 1) {
         _lift = 0;
@@ -240,12 +248,13 @@ class Walker extends ChangeNotifier {
     }
     _held = awake ? 0 : _held + dt;
     _turn = min(1, _turn + dt / .22);
-    _mix = min(1, _mix + dt / .13);
+    _mix = min(1, _mix + dt / .11);
     final (kind, phase) = _now(awake);
     if (kind != _kind) {
       _was = _kind;
       _wasPhase = _phase;
-      _mix = 0;
+      // Two poses can only melt together while the feet stay where they are.
+      _mix = kind == 'air' || _kind == 'air' ? 1 : 0;
       _kind = kind;
       _since = _clock;
     }
@@ -283,7 +292,9 @@ class Walker extends ChangeNotifier {
       c.restore();
       return;
     }
-    c.scale(size * _face * (1 + _squash * .10), size * (1 - _squash * .15));
+    // A jump comes a little closer to the reader.
+    final near = 1 + (_hop < 1 && !species.flies ? sin(_hop * pi) * .09 : 0);
+    c.scale(size * near * _face * (1 + _squash * .10), size * near * (1 - _squash * .15));
     sheet.draw(c, _kind, _phase, blend: _kind != 'air');
     if (_mix < 1) sheet.draw(c, _was, _wasPhase, alpha: 1 - _mix);
     c.restore();

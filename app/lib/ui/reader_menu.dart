@@ -16,7 +16,7 @@ import 'widgets.dart';
 
 /// The bar and the two handles around selected words.
 class SelectionBar extends StatefulWidget {
-  const SelectionBar({super.key, required this.boxes, this.open, required this.onHandle, this.onGrab, required this.onColor, required this.onNote, required this.onCopy, required this.onLook, required this.onTranslate, this.onDelete, this.colors = true, this.handles = true});
+  const SelectionBar({super.key, required this.boxes, this.open, required this.onHandle, this.onGrab, required this.onColor, required this.onNote, required this.onCopy, required this.onLook, required this.onTranslate, this.onDelete, this.colors = true, this.handles = true, this.floor = 0});
   final List<Rect> Function() boxes;
   final Saved? open;
   final ValueChanged<Offset> onHandle;
@@ -25,6 +25,9 @@ class SelectionBar extends StatefulWidget {
   final VoidCallback onNote, onCopy, onLook, onTranslate;
   final VoidCallback? onDelete;
   final bool colors, handles;
+
+  /// Room to keep free at the bottom.
+  final double floor;
   @override
   State<SelectionBar> createState() => _SelectionBarState();
 }
@@ -78,7 +81,7 @@ class _SelectionBarState extends State<SelectionBar> {
     final top = boxes.map((b) => b.top).reduce(min), bottom = boxes.map((b) => b.bottom).reduce(max);
     const h = 104.0;
     final w = min(348.0, size.width - 16);
-    final y = top - h - 12 > pad.top ? top - h - 12 : min(bottom + 40, size.height - h - pad.bottom - 12);
+    final y = top - h - 12 > pad.top ? top - h - 12 : min(bottom + 40, size.height - h - max(pad.bottom, widget.floor) - 12);
     final x = ((boxes.first.left + boxes.last.right) / 2 - w / 2).clamp(8.0, size.width - w - 8);
     Widget act(String label, VoidCallback go, {Color? color}) => Expanded(
           child: Tap(

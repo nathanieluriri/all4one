@@ -25,11 +25,12 @@ class Guide extends ChangeNotifier implements Companion {
     if (boxes.isEmpty || base == null) return hide();
     final em = piece.widget.marks.textSize;
     final fresh = _walker?.species != species || _piece != piece || !(_walker?.shown ?? false);
-    if (_walker?.species != species) _walker = Walker(species);
+    if (_walker?.species != species) _walker = Walker(species, listens: true);
     _piece = piece;
     final w = _walker!..size = standing(em) * scale;
-    // The feet touch the top of the small letters.
-    final target = Offset(still ? boxes.first.left : boxes.first.left + boxes.first.width * done, base - em * .56);
+    // It follows right behind the word, on words that were said, so the one being
+    // said can be read.
+    final target = Offset(boxes.first.left - w.size * .42 + (still ? 0 : boxes.first.width * done * .5), base - em * .62);
     if (fresh || still) w.place(target);
     w.step(dt, target, awake: awake);
     notifyListeners();

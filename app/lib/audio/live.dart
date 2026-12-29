@@ -45,19 +45,25 @@ class Live {
   /// Asks once, when the first book starts to play.
   Future<bool> ask({bool again = false}) async {
     if (!Platform.isAndroid || !again && settings.raw('notesAsked') == true) return true;
-    settings.set('notesAsked', true);
+    settings.note('notesAsked', true);
     return await _call<bool>('ask') ?? false;
   }
 
   Species? get _buddy => settings.buddyOn ? speciesOf(settings.buddy) : null;
 
-  Future<String> _file(String name, Future<ui.Image> Function() make) async {
+  final _making = <String, Future<String>>{};
+  Future<String> _file(String name, Future<ui.Image> Function() make) => _making[name] ??= _make(name, make).whenComplete(() => _making.remove(name));
+
+  Future<String> _make(String name, Future<ui.Image> Function() make) async {
     final file = File(p.join(dir, '$name.png'));
     if (!file.existsSync()) {
-      final image = await make(), data = await image.toByteData(format: ui.ImageByteFormat.png);
+      final image = await make();
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       await file.parent.create(recursive: true);
-      await file.writeAsBytes(data!.buffer.asUint8List(), flush: true);
+      // Never leaves half a picture behind.
+      final part = await File('${file.path}.part').writeAsBytes(data!.buffer.asUint8List(), flush: true);
+      await part.rename(file.path);
       final old = [for (final f in file.parent.listSync().whereType<File>()) if (f.path != file.path) (f, f.statSync().modified)]..sort((a, b) => b.$2.compareTo(a.$2));
       for (final (f, _) in old.skip(40)) {
         f.deleteSync();
@@ -74,7 +80,7 @@ class Live {
 
   Future<String> _paint(Item book, String kind, Size size) {
     final b = _buddy;
-    final key = sha1.convert('4|$kind|${book.id}|${book.cover}|${book.title}|${b?.name}'.codeUnits).toString().substring(0, 16);
+    final key = sha1.convert('5|$kind|${book.id}|${book.cover}|${book.title}|${b?.name}'.codeUnits).toString().substring(0, 16);
     return _file('$kind-$key', () async {
       final cover = await coverImage(book, 420), soft = await coverImage(book, 24);
       final sheet = b == null ? null : await buddyShelf.need(b);
@@ -115,8 +121,9 @@ class Live {
   Future<String?> _walker() async {
     final b = _buddy;
     if (b == null) return null;
-    return _file('walk-${b.name}-2', () async {
-      final sheet = await buddyShelf.need(b), box = sheet.box('walk'), k = 144 / box.width;
+    if (await buddyShelf.need(b) == null) return null;
+    return _file('walk-${b.name}-3', () async {
+      final sheet = (await buddyShelf.need(b))!, box = sheet.box('walk'), k = 144 / box.width;
       final rec = ui.PictureRecorder(), c = Canvas(rec);
       c
         ..translate(-box.left * k, 72 - box.center.dy * k)

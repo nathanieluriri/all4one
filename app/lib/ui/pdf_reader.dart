@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -69,7 +70,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     return !n.playing && n.sentence == _spoken && (_voice.walker?.resting ?? true);
   });
   late final _voice = PageVoice(app.narrator);
-  bool _aloud = false, _away = false, _starting = false;
+  bool _aloud = false, _away = false, _starting = false, _opening = false, _smallTold = false;
   Sentence? _spoken;
   String? _told;
   double _zoom = 0;
@@ -196,6 +197,20 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
 
   Future<void> _narrate() async {
     if (_aloud) return _hush();
+    if (_opening) return;
+    _opening = true;
+    try {
+      await _start();
+    } on Object catch (e) {
+      debugPrint('narrate pdf: $e');
+      if (mounted) showNote('The words of this file couldn\'t be read');
+    } finally {
+      _opening = _starting = false;
+    }
+    _heard();
+  }
+
+  Future<void> _start() async {
     final script = await PdfScript.open(lib, item);
     var at = (_p, 0);
     try {
@@ -203,7 +218,10 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
         if (mounted) showNote('These pages are pictures of text, so there are no words to read out');
         return;
       }
-      if (!_reflow && _ready) {
+      if (_reflowed.currentState?.firstBelow(MediaQuery.paddingOf(context).top + (_chrome ? 64 : 8)) case final first? when _reflow) {
+        final box = (await script.sheet(first.$1)).box(first.$2);
+        if (box != null) at = await script.spotAt(first.$1, box.center) ?? at;
+      } else if (!_reflow && _ready) {
         final top = _c.localToDocument(Offset(_c.viewSize.width / 2, MediaQuery.paddingOf(context).top + 4));
         final hit = _c.getPdfPageHitTestResult(top, useDocumentLayoutCoordinates: true);
         if (hit != null && hit.page.pageNumber - 1 == _p) at = await script.spotAt(_p, Offset(0, 1 - hit.offset.y / hit.page.height), below: true) ?? at;
@@ -217,8 +235,6 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     _starting = true;
     _setAloud(true);
     await app.narrator.start(item, s: at.$1, o: at.$2);
-    _starting = false;
-    _heard();
   }
 
   Future<void> _hush() async {
@@ -247,16 +263,24 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
       _away = false;
       _chrome = false;
     });
-    if (!on) _touch();
+    if (on) return;
+    _touch();
+    // The page on the screen counts again, not the one that was being read.
+    if (_reflow) {
+      _reflowed.currentState?.tell();
+    } else if (_ready && _c.isReady) {
+      _moved(_c.pageNumber);
+    }
+    _save();
   }
 
   void _heard() {
     final n = app.narrator;
-    if (_starting) return;
+    if (_starting || !mounted || !_aloud) return;
     if (n.item?.id != item.id) return _setAloud(false);
-    if (n.problem != null && n.problem != _told) {
-      _told = n.problem;
-      showNote(n.problem!);
+    if (n.problem ?? n.notice case final said? when said != _told) {
+      _told = said;
+      showNote(said);
     }
   }
 
@@ -270,12 +294,12 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   void _walk(double dt) {
     final n = app.narrator, x = n.sentence;
     if (n.item?.id != item.id || x == null) return;
-    if (x != _spoken && _away) _away = false;
+    final next = x != _spoken;
     _spoken = x;
     _voice.look();
     final word = _voice.word;
     if (word == null) return;
-    if (word.$1 != _p) setState(() => _p = word.$1);
+    if (word.$1 != _p && !_away) setState(() => _p = word.$1);
     final still = app.settings.buddyReduceMotion && MediaQuery.disableAnimationsOf(context);
     if (_reflow) {
       final r = _reflowed.currentState, box = r?.spoken;
@@ -289,6 +313,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
       _following = 0;
       _voice.walk(dt, box, still: still, fresh: false);
       final at = r!.scroll.position, y = box.center.dy - at.pixels, room = at.viewportDimension;
+      if (_away && next && y > room * .1 && y < room * .62) setState(() => _away = false);
       if (!_away && !at.isScrollingNotifier.value && (y < room * .16 || y > room * .60)) {
         unawaited(at.animateTo((box.center.dy - room * .30).clamp(at.minScrollExtent, at.maxScrollExtent), duration: Duration(milliseconds: still ? 1 : 520), curve: Curves.easeInOutCubic));
       }
@@ -300,6 +325,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     if (here == null) return;
     _voice.walk(dt, here.shift(-start), still: still, fresh: (zoom - _zoom).abs() > .0001);
     _zoom = zoom;
+    if (_away && next && (Offset.zero & _c.viewSize).deflate(90).contains(here.center)) setState(() => _away = false);
     if (!_away) _follow(here, zoom, still);
   }
 
@@ -312,23 +338,26 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     }
     final view = _c.viewSize, pad = MediaQuery.paddingOf(context);
     final top = pad.top + 72, low = view.height - NarrationBar.height(context) - pad.bottom - 24;
+    void tooSmall(double height) {
+      if (_smallTold || height >= 8.5) return;
+      _smallTold = true;
+      showNote('The print is small on this screen', action: 'Text only', onAction: () => mounted && !_reflow ? _setReflow(true) : null);
+    }
+
     if (app.settings.pdfLayout != 'scroll') {
+      tooSmall(word.height);
       if (_c.pageNumber != null && (_c.pageNumber! - 1 - _p).abs() > (app.settings.pdfLayout == 'double' ? 1 : 0)) {
         _following = 40;
         unawaited(_c.goToPage(pageNumber: _p + 1));
       }
       return;
     }
-    Rect? column;
-    for (final (p, b) in _voice.sentence) {
-      if (p != _p) continue;
-      final r = _onScreen(p, b);
-      if (r != null) column = column?.expandToInclude(r) ?? r;
-    }
-    column ??= word;
-    final small = word.height < 15 && column.width > view.width * .3;
-    final closer = small ? (view.width * .93 / column.width).clamp(1.0, 17 / word.height) : 1.0;
-    final off = closer > 1.06 || word.top < top || word.bottom > low - (low - top) * .28 || word.left < 0 || word.right > view.width;
+    final column = _onScreen(_p, Rect.fromLTRB(_voice.column.$1, 0, _voice.column.$2, .01)) ?? word;
+    // Never closer than a whole line.
+    final fits = view.width * .94 / column.width;
+    final closer = column.width > view.width * 1.02 ? fits : word.height < 15 ? min(fits, 17 / word.height).clamp(1.0, 4.0) : 1.0;
+    tooSmall(word.height * closer);
+    final off = closer > 1.06 || closer < .97 || word.top < top || word.bottom > low - (low - top) * .28 || word.left < 0 || word.right > view.width;
     if (!off) return;
     _following = 40;
     final to = zoom * closer, wide = column.width * closer < view.width * .98;
@@ -405,7 +434,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     });
   }
 
-  String get _words => _open?.text ?? _ranges.map((r) => r.text).join(' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  String get _words => _open?.text ?? _ranges.map((r) => r.text).join(' ').replaceAll('\u0002', '').replaceAll(RegExp(r'\s+'), ' ').trim();
 
   /// One box for every line of the selection.
   List<(int, Rect)> _lines() => [
@@ -596,7 +625,9 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                       if (at != null) await _readFrom(page, at.center);
                     },
                   )
-                : PdfViewer(
+                : Listener(
+                    onPointerSignal: (e) => e is PointerScrollEvent ? _dragged() : null,
+                    child: PdfViewer(
                     _file,
                     key: ValueKey((layout, paper)),
                     controller: _c,
@@ -608,6 +639,9 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                         'pages' => const SequentialPagesLayout(scrollDirection: Axis.horizontal, spacing: 24, margin: 0, fitMode: PdfFitMode.fit),
                         _ => const SequentialPagesLayout(spacing: 10, margin: 0),
                       },
+                      // The first and the last page can be pulled out from under the bars.
+                      boundaryMargin: layout == 'scroll' ? const EdgeInsets.only(top: 150, bottom: 190) : null,
+                      scrollByMouseWheel: .9,
                       paging: layout == 'pages' ? const PdfPaging() : null,
                       darkMode: paper == 'dark' ? const PdfDarkModeSettings() : null,
                       pageImageColorFilter: paper == 'sepia' ? const ColorFilter.mode(Color(0xFFF4E8D3), BlendMode.multiply) : null,
@@ -618,10 +652,13 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                       pagePaintCallbacks: [_paintMarks, _find.pageTextMatchPaintCallback],
                       matchTextColor: const Color(0x55E8C547),
                       activeMatchTextColor: const Color(0x88FFA726),
-                      onViewerReady: (doc, controller) => setState(() {
-                        _pages = doc.pages.length;
-                        _ready = true;
-                      }),
+                      onViewerReady: (doc, controller) {
+                        setState(() {
+                          _pages = doc.pages.length;
+                          _ready = true;
+                        });
+                        if (_p == 0 && _chrome && layout == 'scroll') _c.goTo(_c.value.clone()..translateByDouble(0, (MediaQuery.paddingOf(context).top + 64) / _c.currentZoom, 0, 1), duration: Duration.zero);
+                      },
                       onPageChanged: _moved,
                       onGeneralTap: (context, controller, d) => _tapped(d),
                       onInteractionStart: (_) => _dragged(),
@@ -641,8 +678,9 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                         },
                       ),
                     ),
-                  ),
+                  )),
           ),
+          if (_aloud) const NoteLift(148),
           if (_aloud) ...[
             if (!_reflow && _ready) Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: VoiceMarks(_voice, _onScreen, dark: paper == 'dark', moves: _Moving(_c)))))),
             Positioned.fill(
@@ -682,15 +720,20 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
               _slide = null;
               _go(v);
             },
-            onPrevious: many ? () => _go(_parts[_parts[_chapter].a == _p ? max(0, _chapter - 1) : _chapter].a) : () => _go(0),
-            onNext: many ? (_chapter + 1 < _parts.length ? () => _go(_parts[_chapter + 1].a) : null) : () => _go(_pages - 1),
+            onPrevious: many ? () => _go(_parts[_parts[_chapter].a == _p ? max(0, _chapter - 1) : _chapter].a) : () => _turn(-1),
+            step: many ? 'chapter' : 'page',
+            onNext: many ? (_chapter + 1 < _parts.length ? () => _go(_parts[_chapter + 1].a) : null) : () => _turn(1),
             tools: [
               Tool(A4Icons.list, 'Contents', _contents),
               Tool(A4Icons.type, 'View', () => openSheet<void>(context, (_) => _PdfLook(this), tall: true)),
               Tool(A4Icons.headphones, 'Listen', _listen, color: c.listenText),
               Tool(_reflow ? A4Icons.fileText : A4Icons.wrapText, _reflow ? 'Pages' : 'Text only', () => _setReflow(!_reflow), color: _reflow ? c.accent : null),
               Tool(A4Icons.highlighter, 'Saved', () => openSheet<void>(context, (_) => MarksSheet(item, onGo: _toMark), tall: true)),
-              if (canFullScreen) const Tool(A4Icons.maximize, 'Full screen', toggleFullScreen),
+              if (canFullScreen)
+                Tool(A4Icons.maximize, 'Full screen', () {
+                  toggleFullScreen();
+                  setState(() => _chrome = false);
+                }),
             ],
           ),
           if ((_sel != null || _open != null) && _ready && !_reflow)
@@ -698,6 +741,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
               animation: _Moving(_c),
               builder: (context, _) => SelectionBar(
                 handles: false,
+                floor: _aloud ? NarrationBar.height(context) + MediaQuery.paddingOf(context).bottom : 0,
                 open: _open,
                 boxes: () {
                   final all = _open != null ? [for (final b in _boxes(_open!)) (_open!.place['page'] as int, b)] : _lines();
@@ -775,6 +819,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                 'More options',
                 () => openMenu(context, [
                   MenuItem('Contents', A4Icons.list, _contents),
+                  MenuItem(_reflow ? 'Text and page' : 'Page view', A4Icons.type, () => openSheet<void>(this.context, (_) => _PdfLook(this), tall: true)),
                   MenuItem(_reflow ? 'Show the pages as printed' : 'Fit the text to the screen', A4Icons.wrapText, () => _setReflow(!_reflow)),
                   MenuItem('Stop reading aloud', A4Icons.x, _hush),
                 ]),

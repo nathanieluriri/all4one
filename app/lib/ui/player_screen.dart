@@ -19,6 +19,7 @@ import 'app.dart';
 import 'book_stats_screen.dart';
 import 'buddies.dart';
 import 'covers.dart';
+import 'fall.dart';
 import 'guide.dart';
 import 'item_actions.dart';
 import 'lyrics_view.dart';
@@ -43,8 +44,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Lyrics? _lyrics;
   int _of = -1, _job = 0;
   String? _book;
-  bool _loading = false;
+  bool _loading = false, _plain = false;
   HSLColor? _hue;
+  Object? _seenState;
 
   // Smooth time between the engine's reports.
   final _clock = Stopwatch()..start();
@@ -93,6 +95,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       unawaited(coverColor(app.lib.titleOf(p.item!)).then((h) => mounted && _book == book ? setState(() => _hue = h) : null));
     }
     if (_along && _of != p.chapterIndex) _load();
+    // Where the voice is changes all the time, and is drawn by the parts that
+    // show it. The whole page only follows what changes now and then.
+    final state = (p.item, p.chapterIndex, p.playing, p.speed, p.sleepLabel, p.problem, p.pairing, p.total);
+    if (state != _seenState) setState(() => _seenState = state);
   }
 
   Future<void> _load() async {
@@ -113,6 +119,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       _lyrics = l;
       _loading = false;
+      _plain = l != null && !l.fromEbook && app.matcher.plain(audio, n);
     });
     if (pair != null || app.matcher.wants(audio)) unawaited(app.matcher.ask(audio, pair, n).then((did) => did && mounted && _of == n ? _load() : null));
   }
@@ -197,21 +204,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([p, app.settings, app.matcher]),
+        listenable: Listenable.merge([app.settings, app.matcher]),
         builder: (context, _) {
           final c = context.c, i = p.item;
           if (i == null) return ColoredBox(color: c.canvas);
           final size = MediaQuery.sizeOf(context);
           final wide = size.width >= 900;
-          final back = _along ? backTint(_hue, c) : c.canvas;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 380),
-            color: back,
+          return Fall(
+            _along ? _back(0) : c.canvas,
+            _along ? _back(1) : c.canvas,
             child: SafeArea(child: wide ? _wide(context, i) : (_along ? _alongView(context, i) : _cover(context, i, size))),
           );
         },
       );
 
+  Widget _left(A4Colors c) => ListenableBuilder(
+        listenable: p,
+        builder: (context, _) => Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', textAlign: TextAlign.center, style: T.labelM.copyWith(color: c.text3)),
+      );
   Widget _close(BuildContext context) => IconBtn(A4Icons.chevronDown, 'Close the player', () => Navigator.maybePop(context), color: context.c.text);
   Widget _dots() => Builder(builder: (context) => IconBtn(A4Icons.ellipsisVertical, 'More options', () => _more(context), color: context.c.text));
 
@@ -262,7 +272,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 SizedBox(height: linked ? 0 : 20),
                 Scrubber(p),
                 const SizedBox(height: 10),
-                Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', textAlign: TextAlign.center, style: T.labelM.copyWith(color: c.text3)),
+                _left(c),
                 const SizedBox(height: 18),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: Controls(p, big: 76)),
                 const SizedBox(height: 24),
@@ -345,7 +355,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       A4Icon2(l?.fromEbook ?? true ? A4Icons.link : A4Icons.audioLines, l?.fromEbook ?? true ? c.accent : c.listenText, size: 16),
       const SizedBox(width: 8),
       Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text2))),
-      if (l != null && !l.fromEbook && busy == null && app.matcher.plain(i, p.chapterIndex))
+      if (l != null && !l.fromEbook && busy == null && _plain)
         ListenableBuilder(
           listenable: app.packs,
           builder: (context, _) => Tap(
@@ -365,9 +375,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ]);
   }
 
+  Color _back(double at) => backAt(_hue, context.c, at);
+
   Widget _words(BuildContext context, Item i) {
     final l = _lyrics;
-    if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek, back: backTint(_hue, context.c));
+    if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek, back: _back);
     if (_loading) return const SizedBox();
     final busy = app.matcher.busy(i, p.chapterIndex);
     return Empty(A4Icons.audioLines, busy != null ? 'Listening to this chapter' : 'No text for this chapter', busy ?? 'The linked ebook has no matching part here. The audio keeps playing.');
@@ -399,7 +411,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Column(children: [
           const SizedBox(height: 12),
-          ThinSlider(p, back: backTint(_hue, c)),
+          ThinSlider(p, back: _back(.82)),
           const SizedBox(height: 10),
           Controls(p, big: 64),
           const SizedBox(height: 4),
@@ -444,9 +456,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ]),
                     ),
                   ),
-                  Scrubber(p, buddy: !_along, back: _along ? backTint(_hue, c) : null),
+                  Scrubber(p, buddy: !_along, back: _along ? _back(.62) : null),
                   const SizedBox(height: 10),
-                  Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', style: T.labelM.copyWith(color: c.text3)),
+                  _left(c),
                   const SizedBox(height: 14),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: Controls(p, big: 72)),
                   const SizedBox(height: 10),
@@ -576,7 +588,6 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final c = context.c, p = widget.p;
-    final minutes = p.chapterLengthMs ~/ 60000;
     void at(double dx, {bool end = false}) {
       final v = ((dx - 28 - 9) / (_w - 18)).clamp(0.0, 1.0);
       setState(() => _drag = end ? null : v);
@@ -585,7 +596,17 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
     }
 
     double last = 0;
-    final here = ((_drag ?? p.part) * p.chapterLengthMs).round().clamp(0, p.chapterLengthMs);
+    int spot() => ((_drag ?? p.part) * p.chapterLengthMs).round().clamp(0, p.chapterLengthMs);
+    final rail = LayoutBuilder(builder: (context, box) {
+      _w = box.maxWidth - 56;
+      final size = Size(box.maxWidth, _railAt + 16);
+      return Stack(clipBehavior: Clip.none, children: [
+        RepaintBoundary(child: CustomPaint(size: size, painter: _RailPainter(this, c, p.chapterLengthMs))),
+        RepaintBoundary(child: CustomPaint(size: size, painter: _StepsPainter(this, c, widget.back ?? c.canvas))),
+      ]);
+    });
+    return ListenableBuilder(listenable: p, child: rail, builder: (context, rail) {
+    final here = spot();
     return Semantics(
       slider: true,
       label: 'Place in the chapter',
@@ -608,14 +629,7 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
           at(d.localPosition.dx, end: true);
         },
         child: Column(children: [
-          LayoutBuilder(builder: (context, box) {
-            _w = box.maxWidth - 56;
-            final size = Size(box.maxWidth, _railAt + 16);
-            return Stack(clipBehavior: Clip.none, children: [
-              RepaintBoundary(child: CustomPaint(size: size, painter: _RailPainter(this, c, minutes))),
-              RepaintBoundary(child: CustomPaint(size: size, painter: _StepsPainter(this, c, widget.back ?? c.canvas))),
-            ]);
-          }),
+          rail!,
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
             child: Row(children: [
@@ -627,6 +641,7 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
         ]),
       ),
     );
+    });
   }
 }
 
@@ -658,10 +673,10 @@ class _StepsPainter extends CustomPainter {
 }
 
 class _RailPainter extends CustomPainter {
-  _RailPainter(this.s, this.c, this.minutes) : super(repaint: s._paint);
+  _RailPainter(this.s, this.c, this.length) : super(repaint: s._paint);
   final _ScrubberState s;
   final A4Colors c;
-  final int minutes;
+  final int length;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -671,16 +686,16 @@ class _RailPainter extends CustomPainter {
     canvas
       ..drawRRect(RRect.fromLTRBR(0, -2, w, 2, const Radius.circular(2)), off)
       ..drawRRect(RRect.fromLTRBR(0, -2, x, 2, const Radius.circular(2)), on);
-    final step = minutes <= 40 ? 1 : (minutes <= 120 ? 5 : 15);
-    for (var m = step; m < s.widget.p.chapterLengthMs / 60000; m += step) {
-      final t = w * m * 60000 / s.widget.p.chapterLengthMs;
+    final minutes = length ~/ 60000, step = minutes <= 40 ? 1 : (minutes <= 120 ? 5 : 15);
+    for (var m = step; m < length / 60000; m += step) {
+      final t = w * m * 60000 / length;
       if (t > w - 3) break;
       canvas.drawRRect(RRect.fromLTRBR(t - 1, -5, t + 1, 5, const Radius.circular(1)), t < x ? on : off);
     }
   }
 
   @override
-  bool shouldRepaint(_RailPainter old) => true;
+  bool shouldRepaint(_RailPainter old) => old.s != s || old.c != c || old.length != length;
 }
 
 class ThinSlider extends StatelessWidget {
@@ -692,7 +707,7 @@ class ThinSlider extends StatelessWidget {
     final c = context.c;
     void at(double dx, double w) => p.seekInChapter((((dx - 7) / (w - 14)).clamp(0.0, 1.0) * p.chapterLengthMs).round());
     return LayoutBuilder(
-      builder: (context, box) => Semantics(
+      builder: (context, box) => ListenableBuilder(listenable: p, builder: (context, _) => Semantics(
         slider: true,
         label: 'Place in the chapter',
         value: '${timer(p.chapterMs)} of ${timer(p.chapterLengthMs)}',
@@ -728,7 +743,7 @@ class ThinSlider extends StatelessWidget {
             ]),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

@@ -50,6 +50,7 @@ class MediaKeys {
       debugPrint('media keys: $e');
     }
     sound.addListener(_swap);
+    live.settings.addListener(_changed);
     _swap();
   }
 
@@ -85,20 +86,24 @@ class MediaKeys {
 
   bool _was = false;
 
-  String? _art, _artOf;
+  String? _art, _artOf, _artBook;
 
   /// Draws the artwork once for each book, then shows it.
   Future<void> _paint(Item book) async {
     final of = '${book.id}|${book.cover}|${book.title}|${live.settings.buddyOn ? live.settings.buddy : ''}';
     if (_artOf == of) return;
+    if (_artBook != book.id) _art = null;
+    _artBook = book.id;
     _artOf = of;
+    String? art;
     try {
-      _art = await live.artwork(book);
+      art = await live.artwork(book);
     } on Object catch (e) {
       debugPrint('artwork: $e');
-      _art = lib.coverPath(book);
+      art = lib.coverPath(book);
     }
     if (_artOf != of) return;
+    _art = art;
     _shown = '';
     _changed();
   }
@@ -124,13 +129,15 @@ class MediaKeys {
     }
     unawaited(live.follow(s));
     final title = s.heading, chapter = s is Player ? 'Chapter ${s.chapterIndex + 1}' : (s as Narrator).chapterTitle;
-    final key = '${i.id}|$chapter|${s.playing}|${s.speed}|${s.chapterLengthMs}';
+    final look = live.settings.buddyOn ? live.settings.buddy : '';
+    final key = '${i.id}|$look|$chapter|${s.playing}|${s.speed}|${s.chapterLengthMs}';
     // Android and Windows count on by themselves, so they only hear about jumps.
     final passed = s.playing && !Platform.isLinux ? (_clock.elapsedMilliseconds * s.speed).round() : 0;
     if (key == _shown && (s.chapterMs - _at - passed).abs() < 1500) return;
     _shown = key;
     _at = s.chapterMs;
     _clock.reset();
+    if (_artBook != lib.titleOf(i).id) _art = null;
     unawaited(_paint(lib.titleOf(i)));
     _handler?.show(s, title: title, author: i.author, chapter: chapter, cover: _art);
     if (Platform.isWindows) {
@@ -180,11 +187,11 @@ class _Handler extends BaseAudioHandler {
       // Newer Android versions place the two chapter buttons themselves and add
       // the other two beside them.
       controls: [
-        if (Platform.isAndroid) MediaControl.custom(androidIcon: 'drawable/ic_back', label: 'Back', name: 'back') else MediaControl.rewind,
+        if (Platform.isAndroid) const MediaControl(androidIcon: 'drawable/ic_back', label: 'Back', action: MediaAction.rewind) else MediaControl.rewind,
         MediaControl.skipToPrevious,
         s.playing ? MediaControl.pause : MediaControl.play,
         MediaControl.skipToNext,
-        if (Platform.isAndroid) MediaControl.custom(androidIcon: 'drawable/ic_forward', label: 'Forward', name: 'forward') else MediaControl.fastForward,
+        if (Platform.isAndroid) const MediaControl(androidIcon: 'drawable/ic_forward', label: 'Forward', action: MediaAction.fastForward) else MediaControl.fastForward,
       ],
       androidCompactActionIndices: const [0, 2, 4],
       systemActions: const {MediaAction.seek, MediaAction.skipToNext, MediaAction.skipToPrevious},
@@ -210,8 +217,6 @@ class _Handler extends BaseAudioHandler {
     await super.stop();
   }
 
-  @override
-  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async => name == 'back' ? _s?.back() : _s?.forward();
   @override
   Future<void> seek(Duration position) async => _s?.seekInChapter(position.inMilliseconds);
   @override

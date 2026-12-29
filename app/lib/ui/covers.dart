@@ -423,6 +423,13 @@ Color backTint(HSLColor? cover, A4Colors c) {
   return HSLColor.fromAHSL(1, cover.hue, (cover.saturation * .62).clamp(.14, .46), c.canvas == const Color(0xFF000000) ? .09 : .155).toColor();
 }
 
+/// The same as [backTint], lighter at the top of the screen, 0, than at its end, 1.
+Color backAt(HSLColor? cover, A4Colors c, double at) {
+  if (cover == null) return c.canvas;
+  final mid = HSLColor.fromColor(backTint(cover, c)), by = c.dark ? 1.42 - .84 * at : 1.03 - .06 * at;
+  return mid.withLightness((mid.lightness * by).clamp(0, 1)).toColor();
+}
+
 /// A blurred cover to put behind a page. It is blurred once, at the size of a
 /// stamp, so scrolling over it costs nothing.
 class SoftCover extends StatefulWidget {

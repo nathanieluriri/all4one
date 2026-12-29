@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../reader/layout.dart' show codeFonts;
 import '../reader/pdf_script.dart';
 import '../reader/reflow.dart';
 import '../theme/tokens.dart';
@@ -35,9 +36,11 @@ class Reflow extends StatefulWidget {
 class ReflowState extends State<Reflow> {
   final _center = GlobalKey();
   final _keys = <int, GlobalKey>{};
+  final _sheets = <int, Future<PdfSheet>>{};
   final _texts = <int, Future<List<ReflowBlock>>>{};
   final _paras = <_ParaState>{};
   late int _from = widget.start;
+  int _epoch = 0;
   ScrollController scroll = ScrollController();
   Timer? _settle;
   Offset _down = Offset.zero;
@@ -53,6 +56,7 @@ class ReflowState extends State<Reflow> {
     final old = scroll;
     setState(() {
       _from = p;
+      _epoch++;
       scroll = ScrollController();
       _keys.clear();
     });
@@ -78,20 +82,37 @@ class ReflowState extends State<Reflow> {
 
   Offset get origin => Offset(0, scroll.hasClients ? -scroll.position.pixels : 0);
 
-  Future<List<ReflowBlock>> _text(PdfPage page) => _texts[page.pageNumber] ??= PdfSheet.read(page).then((s) => reflow(s.lines, s.height));
+  Future<List<ReflowBlock>> _text(PdfDocument doc, int i) =>
+      _texts[i] ??= blocksOf(i, doc.pages.length, (p) => _sheets[p] ??= doc.pages[p].ensureLoaded().then(PdfSheet.read));
+
+  /// The first letter that can be read below [top], and its page.
+  (int, int)? firstBelow(double top) {
+    (double, int, int)? best;
+    for (final p in _paras) {
+      final (y, letter) = p.letterBelow(top) ?? (double.infinity, -1);
+      if (letter >= 0 && y < (best?.$1 ?? double.infinity)) best = (y, p.widget.page, letter);
+    }
+    return best == null ? null : (best.$2, best.$3);
+  }
+
+  /// Tells again which page is in view.
+  void tell() => _look();
 
   bool _moved(ScrollNotification n) {
     if (n is UserScrollNotification && n.direction != ScrollDirection.idle) widget.onDrag?.call();
     _settle ??= Timer(const Duration(milliseconds: 160), () {
       _settle = null;
-      if (!mounted) return;
+      if (mounted) _look();
+    });
+    return false;
+  }
+
+  void _look() {
       for (final e in _keys.entries.toList()..sort((a, b) => a.key - b.key)) {
         final box = e.value.currentContext?.findRenderObject() as RenderBox?;
         if (box == null || !box.attached) continue;
         if (box.localToGlobal(Offset(0, box.size.height)).dy > 120) return widget.onPage(e.key);
       }
-    });
-    return false;
   }
 
   void _tap() {
@@ -117,7 +138,7 @@ class ReflowState extends State<Reflow> {
                 key: _keys[i] ??= GlobalKey(),
                 width: min(720, size.width - max(s.readerMargin, 20) * 2),
                 child: FutureBuilder(
-                  future: _text(doc.pages[i]),
+                  future: _text(doc, i),
                   builder: (context, t) => Padding(
                     padding: const EdgeInsets.only(bottom: 28),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -136,13 +157,17 @@ class ReflowState extends State<Reflow> {
                       else
                         for (final b in t.data!)
                           Padding(
-                            padding: EdgeInsets.only(bottom: style.fontSize! * .55 * s.readerGap, top: b.size > 1.18 ? style.fontSize! * .5 : 0),
+                            padding: EdgeInsets.only(bottom: style.fontSize! * (b.looks == Looks.row ? .1 : .55 * s.readerGap), top: b.heading ? style.fontSize! * .5 : 0),
                             child: _Para(
                               this,
                               b,
                               i,
-                              align: s.readerJustify && b.size < 1.18 ? TextAlign.justify : TextAlign.start,
-                              style: b.size > 1.18 ? style.copyWith(fontSize: style.fontSize! * min(1.6, b.size), fontWeight: FontWeight.w700, height: 1.3) : style,
+                              align: s.readerJustify && b.looks == Looks.text ? TextAlign.justify : TextAlign.start,
+                              style: switch (b.looks) {
+                                Looks.heading => style.copyWith(fontSize: style.fontSize! * min(1.6, b.size), fontWeight: FontWeight.w700, height: 1.3),
+                                Looks.code => style.copyWith(fontFamily: 'monospace', fontFamilyFallback: codeFonts, fontSize: style.fontSize! * .80, height: 1.45),
+                                _ => style,
+                              },
                               dark: ink.dark,
                               voice: widget.voice,
                             ),
@@ -161,7 +186,7 @@ class ReflowState extends State<Reflow> {
               child: NotificationListener<ScrollNotification>(
                 onNotification: _moved,
                 child: CustomScrollView(
-                  key: ValueKey(_from),
+                  key: ValueKey((_from, _epoch)),
                   controller: scroll,
                   center: _center,
                   slivers: [
@@ -254,6 +279,19 @@ class _ParaState extends State<_Para> {
     return Rect.fromLTRB(b.left, mid - em * .52, b.right, mid + em * .52).shift(t.localToGlobal(Offset.zero, ancestor: view));
   }
 
+  /// The first letter of the first line that starts below [top] on the screen.
+  (double, int)? letterBelow(double top) {
+    final t = _text;
+    if (t == null || !t.attached || !t.hasSize) return null;
+    final y = t.localToGlobal(Offset.zero).dy;
+    if (y + t.size.height < top) return null;
+    final o = y >= top ? 0 : t.getPositionForOffset(Offset(0, top - y + widget.style.fontSize! * .9)).offset;
+    for (var i = o; i < widget.block.at.length; i++) {
+      if (widget.block.at[i] >= 0) return (max(y, top), widget.block.at[i]);
+    }
+    return null;
+  }
+
   int? letterAt(Offset global) {
     final t = _text;
     if (t == null || !t.attached || !t.hasSize) return null;
@@ -268,6 +306,15 @@ class _ParaState extends State<_Para> {
 
   @override
   Widget build(BuildContext context) {
+    final words = _words();
+    if (widget.block.looks != Looks.code) return words;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: widget.style.color!.withValues(alpha: .06), borderRadius: BorderRadius.circular(8)),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: words),
+    );
+  }
+
+  Widget _words() {
     final t = widget.block.text, s = _sentence;
     if (s == null) return Text(t, textAlign: widget.align, style: widget.style);
     final (band, box, ink) = voiceInk(widget.dark);

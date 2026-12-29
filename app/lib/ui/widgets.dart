@@ -981,6 +981,44 @@ void showNote(String text, {String? action, VoidCallback? onAction}) {
 
 final noteLift = ValueNotifier<double>(16);
 
+/// Keeps short notes above what a page has at its bottom.
+class NoteLift extends StatefulWidget {
+  const NoteLift(this.by, {super.key});
+  final double by;
+  @override
+  State<NoteLift> createState() => _NoteLiftState();
+}
+
+class _NoteLiftState extends State<NoteLift> {
+  final _before = noteLift.value;
+  void _set() {
+    final to = widget.by;
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? noteLift.value = to : null);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _set();
+  }
+
+  @override
+  void didUpdateWidget(NoteLift old) {
+    super.didUpdateWidget(old);
+    if (old.by != widget.by) _set();
+  }
+
+  @override
+  void dispose() {
+    final back = _before;
+    WidgetsBinding.instance.addPostFrameCallback((_) => noteLift.value = back);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
 class NoteLayer extends StatelessWidget {
   const NoteLayer({super.key, required this.child});
   final Widget child;

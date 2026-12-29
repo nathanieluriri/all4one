@@ -24,9 +24,15 @@ class Settings extends ChangeNotifier {
 
   void set(String key, Object? value) {
     if (_v[key] == value) return;
+    note(key, value);
+    notifyListeners();
+  }
+
+  /// Remembers something that nothing on the screen depends on.
+  void note(String key, Object? value) {
+    if (_v[key] == value) return;
     value == null ? _v.remove(key) : _v[key] = value;
     _store.setSetting(key, value);
-    notifyListeners();
   }
 
   Object? raw(String key) => _v[key];

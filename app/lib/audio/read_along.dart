@@ -28,6 +28,7 @@ class Lyrics {
   final bool exact, fromEbook;
 
   late final List<Phrase> phrases = phrasesOf(this);
+  late final String whole = paras.join('\n');
 
   /// The line being said at [ms]. It stays until the next one starts.
   int phraseAt(int ms) {

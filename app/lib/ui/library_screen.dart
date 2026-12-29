@@ -16,13 +16,17 @@ final librarySearch = ValueNotifier(false);
 
 const sorts = {'opened': 'Last opened', 'added': 'Recently added', 'title': 'Title', 'author': 'Author', 'progress': 'Progress', 'series': 'Series'};
 
-int Function(Item, Item) sorter(String by) {
-  String key(String s) => s.toLowerCase().replaceFirst(RegExp(r'^(the|a|an) '), '');
+final _article = RegExp(r'^(the|a|an) ');
+
+List<Item> sorted(Iterable<Item> items, String by) {
+  final keys = <String, String>{};
+  String key(String s) => keys[s] ??= s.toLowerCase().replaceFirst(_article, '');
+  final names = <String, String>{};
   int title(Item a, Item b) => key(a.title).compareTo(key(b.title));
-  return switch (by) {
+  return items.toList()..sort(switch (by) {
     'title' => title,
     'author' => (a, b) {
-      String last(Item i) => i.author.split(',').first.trim().split(' ').last.toLowerCase();
+      String last(Item i) => names[i.author] ??= i.author.split(',').first.trim().split(' ').last.toLowerCase();
       final n = last(a).compareTo(last(b));
       return n != 0 ? n : title(a, b);
     },
@@ -34,7 +38,7 @@ int Function(Item, Item) sorter(String by) {
       return n != 0 ? n : (a.seriesNo ?? 0).compareTo(b.seriesNo ?? 0);
     },
     _ => (a, b) => (b.openedAt ?? b.addedAt).compareTo(a.openedAt ?? a.addedAt),
-  };
+  });
 }
 
 bool fits(Item i, Set<String> filter) {
@@ -87,7 +91,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
   }
 
   void _moved() {
-    if (!_tabs.indexIsChanging && _tabs.index < lib.tabs.length) app.settings.set('lastTab', lib.tabs[_tabs.index].id);
+    if (!_tabs.indexIsChanging && _tabs.index < lib.tabs.length) app.settings.note('lastTab', lib.tabs[_tabs.index].id);
   }
 
   void _searching() {
@@ -145,7 +149,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
                   Expanded(
                     child: TabBarView(
                       controller: _tabs,
-                      children: [for (final t in lib.tabs) _grid(lib.inTab(t), t), if (lib.tabs.isEmpty) _grid(lib.titles.toList(), null)],
+                      children: [for (final t in lib.tabs) Builder(builder: (_) => _grid(lib.inTab(t), t)), if (lib.tabs.isEmpty) _grid(lib.titles.toList(), null)],
                     ),
                   ),
                 ],
@@ -240,7 +244,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
     final q = _query.text.trim();
     final list = q.isEmpty
         ? <Item>[]
-        : (lib.titles.where((i) => matches(i, q) || (i.pair != null && matches(lib[i.pair]!, q))).toList()..sort(sorter('title')));
+        : sorted(lib.titles.where((i) => matches(i, q) || (i.pair != null && matches(lib[i.pair]!, q))), 'title');
     if (q.isEmpty)
       return const Empty(A4Icons.search, 'Search your library', 'Look for a title, an author, a series or a tag. Add a format, like PDF, to narrow it down.');
     if (list.isEmpty) return Empty(A4Icons.search, 'Nothing found', 'No book here matches “$q”.');
@@ -249,7 +253,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
 
   Widget _grid(List<Item> all, ShelfTab? tab) {
     final filter = app.settings.libraryFilter;
-    final list = all.where((i) => fits(i, filter)).toList()..sort(sorter(app.settings.librarySort));
+    final list = sorted(all.where((i) => fits(i, filter)), app.settings.librarySort);
     final tip = tab?.kind == TabKind.unsorted && !app.settings.hideUnsortedTip && all.isNotEmpty && _picked.isEmpty;
     if (all.isEmpty) {
       return Empty(

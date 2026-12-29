@@ -39,6 +39,7 @@ class ReaderChrome extends StatelessWidget {
     this.rtl = false,
     this.lift = 0,
     this.bottom = true,
+    this.step = 'chapter',
   });
   final bool show, marked, rtl, bottom;
   final String title, sub;
@@ -49,6 +50,9 @@ class ReaderChrome extends StatelessWidget {
   final ValueChanged<int>? onSlide, onSlideEnd;
   final String? left, right;
   final double lift;
+
+  /// What the arrows beside the slider skip.
+  final String step;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +70,7 @@ class ReaderChrome extends StatelessWidget {
           ),
         );
     final slider = Row(children: [
-      _Side(rtl ? A4Icons.skipForward : A4Icons.skipBack, rtl ? 'Next chapter' : 'Previous chapter', rtl ? onNext : onPrevious, glass),
+      _Side(rtl ? A4Icons.skipForward : A4Icons.skipBack, rtl ? 'Next $step' : 'Previous $step', rtl ? onNext : onPrevious, glass),
       const SizedBox(width: 8),
       Expanded(
         child: Container(
@@ -97,9 +101,10 @@ class ReaderChrome extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 8),
-      _Side(rtl ? A4Icons.skipBack : A4Icons.skipForward, rtl ? 'Previous chapter' : 'Next chapter', rtl ? onPrevious : onNext, glass),
+      _Side(rtl ? A4Icons.skipBack : A4Icons.skipForward, rtl ? 'Previous $step' : 'Next $step', rtl ? onPrevious : onNext, glass),
     ]);
     return Stack(children: [
+      if (bottom) NoteLift(show ? 136 + lift : 64 + lift),
       Positioned(
         left: 0,
         right: 0,

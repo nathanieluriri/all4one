@@ -39,6 +39,9 @@ class Narrator extends Sound {
   /// Getting the next sentence ready.
   bool waiting = false;
   String? problem;
+
+  /// Something to tell once, while the reading goes on.
+  String? notice;
   @override
   bool playing = false;
   @override
@@ -297,7 +300,7 @@ class Narrator extends Sound {
       if (all.isNotEmpty && voice!.natural) {
         voice = all.first;
         _clips.clear();
-        problem = 'This device makes natural speech too slowly, so ${all.first.name} took over. You can turn that off in Listening settings.';
+        notice = 'This device makes natural speech too slowly, so ${all.first.name} took over. You can turn that off in Listening settings.';
         notifyListeners();
       }
     }

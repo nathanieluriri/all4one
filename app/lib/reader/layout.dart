@@ -8,6 +8,9 @@ import 'package:flutter/widgets.dart';
 import '../formats/book.dart';
 import '../formats/zip.dart' show resolvePath;
 
+/// For systems that have no font called monospace.
+const codeFonts = ['Consolas', 'Menlo', 'Courier New'];
+
 /// How the text is set. Two looks that are equal give the same pages.
 class PageLook {
   const PageLook({required this.family, required this.size, required this.line, required this.gap, required this.justify, required this.text, required this.link, required this.quiet, this.own = false});
@@ -157,7 +160,7 @@ Laid _lay(Block b, PageLook k, double width, double maxImage, Map<String, ui.Ima
     final size = k.size * _headScale[b.level.clamp(1, 6)];
     base = base.copyWith(fontSize: size, height: 1.24, fontWeight: FontWeight.w700, letterSpacing: b.level < 3 ? size * -.0115 : 0);
   }
-  if (pre) base = base.copyWith(fontFamily: 'monospace', fontSize: k.size * .84, height: 1.4);
+  if (pre) base = base.copyWith(fontFamily: 'monospace', fontFamilyFallback: codeFonts, fontSize: k.size * .84, height: 1.4);
 
   final children = <InlineSpan>[];
   final raise = <Span>[];
@@ -182,6 +185,7 @@ Laid _lay(Block b, PageLook k, double width, double maxImage, Map<String, ui.Ima
         fontWeight: m & Mark.bold != 0 ? FontWeight.w700 : null,
         fontStyle: m & Mark.italic != 0 ? FontStyle.italic : null,
         fontFamily: m & Mark.mono != 0 ? 'monospace' : null,
+        fontFamilyFallback: m & Mark.mono != 0 ? codeFonts : null,
         color: up ? const Color(0x00000000) : (s.href != null ? k.link : null),
         decoration: TextDecoration.combine([
           if (m & Mark.underline != 0) TextDecoration.underline,

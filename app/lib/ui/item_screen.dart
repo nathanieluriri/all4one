@@ -355,8 +355,12 @@ class _ItemScreenState extends State<ItemScreen> {
       return out;
     }
     final lens = ((i.extra['lens'] as List?) ?? const []).cast<int>();
-    int global(int s, int o) => lens.take(s).fold(0, (a, b) => a + b) + o;
-    final total = lens.fold(0, (a, b) => a + b);
+    final starts = [0];
+    for (final l in lens) {
+      starts.add(starts.last + l);
+    }
+    int global(int s, int o) => starts[s.clamp(0, lens.length)] + o;
+    final total = starts.last;
     final here = i.place?['s'] == null ? 0 : global(i.place!['s'] as int, i.place!['o'] as int);
     final leaves = list.where((c) => c.depth >= 0).toList();
     var n = -1;

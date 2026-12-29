@@ -18,24 +18,11 @@ class PdfSheet {
 
   static Future<PdfSheet> read(PdfPage page) async {
     final t = await page.loadStructuredText();
-    final lines = <ReflowLine>[];
-    var at = 0;
-    for (final raw in t.fullText.split('\n')) {
-      final from = at, to = at + raw.length;
-      at = to + 1;
-      if (raw.trim().isEmpty) continue;
-      double l = double.infinity, r = 0, top = double.infinity, b = 0;
-      for (var i = from; i < min(to, t.charRects.length); i++) {
-        if (t.fullText[i].trim().isEmpty) continue;
-        final x = t.charRects[i];
-        if (x.right <= x.left) continue;
-        l = min(l, x.left);
-        r = max(r, x.right);
-        top = min(top, page.height - x.top);
-        b = max(b, page.height - x.bottom);
-      }
-      if (r > 0) lines.add(ReflowLine(raw, l, top, r, b, from));
-    }
+    final lines = linesOf(t.fullText, (i) {
+      if (i >= t.charRects.length) return null;
+      final x = t.charRects[i];
+      return (x.left, page.height - x.top, x.right, page.height - x.bottom);
+    });
     return PdfSheet(t, lines, page.width, page.height);
   }
 
@@ -54,6 +41,14 @@ class PdfSheet {
         for (final l in lines)
           if (!_edge(l) || !running.contains(_key(l))) l,
       ];
+}
+
+/// The paragraphs of page [p], without what is printed at the edge of each page.
+/// The pages around it show what that is, and how big the letters usually are.
+Future<List<ReflowBlock>> blocksOf(int p, int count, Future<PdfSheet> Function(int) sheet) async {
+  final here = await sheet(p), near = [for (final q in [p - 2, p - 1, p + 1, p + 2]) if (q >= 0 && q < count) await sheet(q)];
+  final edges = {for (final n in near) ...n.edges};
+  return reflow(here.without(edges), here.height, body: bodyOf([here, ...near].expand((s) => s.lines)));
 }
 
 final _over = RegExp(r'''[.!?:…]["'”’»)\]\d]*$''');
@@ -81,13 +76,7 @@ class PdfScript extends Document {
 
   Future<PdfSheet> sheet(int p) => _sheets[p] ??= pdf.pages[p].ensureLoaded().then(PdfSheet.read);
 
-  Future<List<ReflowBlock>> blocks(int p) => _blocks[p] ??= () async {
-        final here = await sheet(p), near = <String>{};
-        for (final q in [p - 2, p - 1, p + 1, p + 2]) {
-          if (q >= 0 && q < sections) near.addAll((await sheet(q)).edges);
-        }
-        return reflow(here.without(near), here.height);
-      }();
+  Future<List<ReflowBlock>> blocks(int p) => _blocks[p] ??= blocksOf(p, sections, sheet);
 
   /// How much of the first paragraph of page [p] finishes the page before it.
   Future<int> _carried(int p) async {
@@ -95,7 +84,7 @@ class PdfScript extends Document {
     final before = await blocks(p - 1), here = await blocks(p);
     if (before.isEmpty || here.isEmpty) return 0;
     final last = before.last, first = here.first;
-    if (last.size > 1.18 || first.size > 1.18 || last.text.length < 24 || _over.hasMatch(last.text)) return 0;
+    if (last.looks != Looks.text || first.looks != Looks.text || last.text.length < 24 || _over.hasMatch(last.text)) return 0;
     final end = RegExp(r'''[.!?…]["'”’»)\]]*(?=\s|$)''').firstMatch(first.text)?.end ?? first.text.length;
     return end > 700 ? 0 : end;
   }
@@ -115,7 +104,7 @@ class PdfScript extends Document {
         final from = i == 0 ? skip : 0, lead = b.text.length - from - b.text.substring(from).trimLeft().length;
         final text = b.text.substring(from + lead);
         if (text.isEmpty) continue;
-        out.add(Block(b.size > 1.18 && text.length < 160 ? BlockKind.heading : BlockKind.text)..text = text);
+        out.add(Block(b.heading ? BlockKind.heading : BlockKind.text)..text = text);
         spots.add([for (final k in b.at.skip(from + lead)) (p, k)]);
       }
       final more = await _carried(p + 1);
@@ -179,6 +168,22 @@ class PdfScript extends Document {
       }
     }
     return out;
+  }
+
+  /// The left and right edge of the column of text that [box] is in.
+  Future<(double, double)> column(int p, Rect box) async {
+    final page = await sheet(p), left = <double>[], right = <double>[];
+    for (final l in page.lines) {
+      final a = l.left / page.width, z = l.right / page.width;
+      if (min(z, box.right) - max(a, box.left) < min(z - a, box.width) * .5) continue;
+      left.add(a);
+      right.add(z);
+    }
+    if (left.isEmpty) return (box.left, box.right);
+    left.sort();
+    right.sort();
+    // Titles that run over two columns don't count.
+    return (min(box.left, left[left.length ~/ 12]), max(box.right, right[right.length - 1 - right.length ~/ 12]));
   }
 
   /// The place in the text of the letter nearest to [at] on page [p].
