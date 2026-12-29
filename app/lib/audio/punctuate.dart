@@ -5,13 +5,15 @@ import 'dart:math';
 import 'package:path/path.dart' as p;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import 'give_back.dart';
+
 /// Puts capital letters and stops into words that were heard, so they can be cut
 /// into lines that make sense. [data] holds each word with its two times.
 Future<List<Object?>> punctuate(String dir, List<dynamic> data) => Isolate.run(() {
       sherpa.initBindings();
       final model = sherpa.OnlinePunctuation(
         config: sherpa.OnlinePunctuationConfig(
-          model: sherpa.OnlinePunctuationModelConfig(cnnBiLstm: p.join(dir, 'model.int8.onnx'), bpeVocab: p.join(dir, 'bpe.vocab'), numThreads: max(1, Platform.numberOfProcessors ~/ 4)),
+          model: sherpa.OnlinePunctuationModelConfig(cnnBiLstm: p.join(dir, 'model.int8.onnx'), bpeVocab: p.join(dir, 'bpe.vocab'), numThreads: max(1, Platform.numberOfProcessors ~/ 4), debug: false),
         ),
       );
       try {
@@ -63,5 +65,6 @@ Future<List<Object?>> punctuate(String dir, List<dynamic> data) => Isolate.run((
         return out;
       } finally {
         model.free();
+        giveBack();
       }
     });

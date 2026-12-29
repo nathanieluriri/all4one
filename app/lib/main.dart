@@ -15,9 +15,11 @@ import 'demo/demo.dart';
 import 'demo/frames.dart';
 import 'platform/files.dart';
 import 'platform/one_window.dart';
+import 'platform/work.dart';
 import 'theme/tokens.dart';
 import 'ui/app.dart';
 import 'ui/lock_screen.dart';
+import 'ui/open.dart';
 import 'ui/shell.dart';
 import 'ui/sync_screen.dart';
 import 'ui/widgets.dart' show NoteLayer;
@@ -37,7 +39,10 @@ Future<void> main(List<String> args) async {
   runApp(const All4one());
   if (demo) measureFrames();
   unawaited(app.mediaKeys.start());
+  Work.listen();
+  unawaited(app.tidy());
   final first = [...given, ...await Files.listen()];
+  await app.live.listen(_open);
   Files.incoming.listen((f) => importPaths(f, move: true, open: true));
   if (first.isNotEmpty && !demo) unawaited(importPaths(first, move: Files.copies, open: true));
   if (demo) {
@@ -46,6 +51,15 @@ Future<void> main(List<String> args) async {
       await goDemo();
     });
   }
+}
+
+/// Opens the book of a notification that was tapped.
+Future<void> _open(String id) async {
+  final i = app.lib[id];
+  if (i == null) return;
+  await WidgetsBinding.instance.endOfFrame;
+  app.navigator.currentState?.popUntil((r) => r.isFirst);
+  await openBook(app.rootContext, i);
 }
 
 Future<void> _fromOutside(List<String> files) async {
@@ -131,9 +145,13 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
       unawaited(app.sync.run());
       if (Platform.isAndroid && app.settings.pinHash != null) setState(() => _locked = true);
     } else if (state == AppLifecycleState.resumed) {
+      Work.resumed();
       _sync();
     }
   }
+
+  @override
+  void didHaveMemoryPressure() => unawaited(app.relax());
 
   static final _themes = <A4Colors, ThemeData>{};
   static ThemeData _theme(A4Colors c) {

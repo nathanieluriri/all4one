@@ -66,6 +66,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.initState();
     p.addListener(_follow);
     app.lib.addListener(_follow);
+    app.matcher.addListener(_pointed);
     HardwareKeyboard.instance.addHandler(_key);
     WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
   }
@@ -75,9 +76,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _job++;
     p.removeListener(_follow);
     app.lib.removeListener(_follow);
+    app.matcher.removeListener(_pointed);
     HardwareKeyboard.instance.removeHandler(_key);
     unawaited(_doc?.close());
     super.dispose();
+  }
+
+  void _pointed() {
+    if (_plain && !_loading && p.item != null && _of == p.chapterIndex && !app.matcher.plain(p.item!, _of)) _load();
   }
 
   void _follow() {
@@ -369,7 +375,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           builder: (context, _) => Tap(
             radius: 8,
             onTap: () async {
-              if (await needPack(context, Pack.points, title: 'Add punctuation', body: 'Puts capital letters, commas and full stops into the text, so each line reads as one thought. It is downloaded once and works offline.')) unawaited(_load());
+              if (await needPack(context, Pack.points, title: 'Add punctuation', body: 'Puts capital letters, commas and full stops into the text, so each line reads as one thought. It is downloaded once and works offline.')) await _load();
             },
             child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Text(app.packs.progress(Pack.points) != null ? 'Getting ready' : 'Add punctuation', style: T.labelM.copyWith(color: c.listenText))),
           ),

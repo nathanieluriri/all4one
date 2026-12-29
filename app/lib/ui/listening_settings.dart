@@ -23,7 +23,13 @@ class ListeningSettings extends StatelessWidget {
 
   Future<void> _remove(BuildContext context, Pack p, String what) async {
     if (await confirm(context, title: 'Remove $what?', body: 'This frees ${bytes(p.bytes)}. You can download it again.', yes: 'Remove')) {
-      if (p == Pack.voices) await app.narrator.close();
+      if (p == Pack.voices) {
+        await app.narrator.close();
+        await app.narrator.speaker.free();
+      } else if (p == Pack.ears) {
+        app.matcher.stopAll();
+        await app.matcher.ears.free();
+      }
       await app.packs.remove(p);
     }
   }
@@ -31,7 +37,7 @@ class ListeningSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingsPage('Listening', (context, s) {
         final c = context.c, android = Platform.isAndroid;
-        Widget pack(Pack p, IconPaths icon, String title, String kind, String body, VoidCallback get) => Padding(
+        Widget pack(Pack p, IconPaths icon, String kind, String body) => Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -39,23 +45,23 @@ class ListeningSettings extends StatelessWidget {
                 child: ListenableBuilder(
                   listenable: app.packs,
                   builder: (context, _) {
-                    final ready = app.packs.ready(p), busy = app.packs.progress(p) != null;
+                    final ready = app.packs.ready(p), busy = app.packs.progress(p) != null, error = app.packs.error(p);
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         A4Icon2(icon, c.listenText, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(title, style: T.titleM.copyWith(color: c.text)),
+                            Text(p.name, style: T.titleM.copyWith(color: c.text)),
                             Text('$kind · ${ready ? 'downloaded · ' : ''}${bytes(p.bytes)}', style: T.bodyS.copyWith(color: c.text2)),
                           ]),
                         ),
                         const SizedBox(width: 8),
-                        A4Button(ready ? 'Remove' : busy ? 'Stop' : 'Get', () => ready ? _remove(context, p, title.toLowerCase()) : busy ? app.packs.cancel(p) : get(), look: Look.outline),
+                        A4Button(ready ? 'Remove' : busy ? 'Stop' : error != null ? 'Try again' : 'Get', () => ready ? _remove(context, p, p.name.toLowerCase()) : busy ? app.packs.cancel(p) : app.packs.download(p), look: Look.outline),
                       ]),
                       if (busy) Padding(padding: const EdgeInsets.only(top: 12), child: PackBar(p)),
                       const SizedBox(height: 10),
-                      Text(app.packs.error(p) ?? body, style: T.bodyS.copyWith(color: app.packs.error(p) != null ? c.error : c.text2)),
+                      Text(error ?? body, style: T.bodyS.copyWith(color: error != null ? c.error : c.text2)),
                     ]);
                   },
                 ),
@@ -64,8 +70,8 @@ class ListeningSettings extends StatelessWidget {
         final voice = naturalVoices.where((v) => v.id == s.voice).firstOrNull;
         return [
           const Heading('Narration · on this device'),
-          pack(Pack.voices, A4Icons.audioLines, 'Natural voices', 'Kokoro model',
-              'Speech is made on your ${android ? 'phone' : 'computer'}, so narration costs nothing per book and works offline. ${android ? 'Slower phones use the built-in voices.' : 'Slower computers can use the built-in voices.'}', () => app.packs.download(Pack.voices)),
+          pack(Pack.voices, A4Icons.audioLines, 'Kokoro model',
+              'Speech is made on your ${android ? 'phone' : 'computer'}, so narration costs nothing per book and works offline. ${android ? 'Slower phones use the built-in voices.' : 'Slower computers can use the built-in voices.'}'),
           FutureBuilder(
             future: SystemVoices.all(),
             builder: (context, all) {
@@ -95,7 +101,8 @@ class ListeningSettings extends StatelessWidget {
           const Heading('Reading buddy'),
           ...buddyRows(context, s),
           const Heading('Read along'),
-          pack(Pack.ears, A4Icons.bookOpenText, 'Word matching', 'Speech model', 'Listens to an audiobook to time each word for Read along, or to write the words down when there is no ebook. English only.', () => app.packs.download(Pack.ears)),
+          pack(Pack.ears, A4Icons.bookOpenText, 'Speech model', 'Listens to an audiobook to time each word for Read along, or to write the words down when there is no ebook. English only.'),
+          pack(Pack.points, A4Icons.type, 'Text model', 'Puts capital letters, commas and full stops into the text that was written from a recording. English only.'),
         ];
       });
 }

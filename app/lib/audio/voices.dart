@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import 'give_back.dart';
 import 'say.dart';
 
 class Voice {
@@ -86,46 +87,73 @@ class _Ask {
 
 /// Runs the Kokoro model away from the screen's own work.
 class NaturalSpeaker {
-  NaturalSpeaker._(this._isolate, this._to, this._from);
-  final Isolate _isolate;
+  NaturalSpeaker._(this._to);
   final SendPort _to;
-  final ReceivePort _from;
-  final _waiting = <int, Completer<void>>{};
+  final _queue = <(_Ask, Completer<void>)>[];
+  (_Ask, Completer<void>)? _now;
+  final _gone = Completer<void>();
+  bool _stopping = false;
   int _next = 0;
 
   static Future<NaturalSpeaker> start(String dir) async {
-    final from = ReceivePort();
-    final first = Completer<Object?>();
-    late NaturalSpeaker me;
+    final from = ReceivePort(), first = Completer<Object?>();
+    NaturalSpeaker? me;
     from.listen((m) {
+      if (m == null) {
+        from.close();
+        me?._ended();
+      }
       if (!first.isCompleted) return first.complete(m);
-      final (int id, String? error) = m as (int, String?);
-      final c = me._waiting.remove(id);
-      error == null ? c?.complete() : c?.completeError(StateError(error));
+      if (m case (final int _, final String? error)) me?._done(error);
     });
     final threads = max(1, min(4, Platform.numberOfProcessors ~/ 2));
-    final isolate = await Isolate.spawn(_run, (from.sendPort, dir, threads));
+    await Isolate.spawn(_run, (from.sendPort, dir, threads), onExit: from.sendPort);
     final hello = await first.future;
-    if (hello is! SendPort) {
-      from.close();
-      throw StateError('$hello');
-    }
-    return me = NaturalSpeaker._(isolate, hello, from);
+    if (hello is! SendPort) throw StateError('$hello');
+    return me = NaturalSpeaker._(hello);
   }
 
   Future<void> make(String text, int sid, String out) {
-    final id = _next++, c = _waiting[id] = Completer<void>();
-    _to.send(_Ask(id, text, sid, out));
+    if (_stopping) return Future.error(StateError('stopped'));
+    final c = Completer<void>();
+    _queue.add((_Ask(_next++, text, sid, out), c));
+    _feed();
     return c.future;
   }
 
-  void stop() {
-    _isolate.kill(priority: Isolate.immediate);
-    _from.close();
-    for (final c in _waiting.values) {
+  void _feed() {
+    if (_now != null || _queue.isEmpty) return;
+    _to.send((_now = _queue.removeAt(0)).$1);
+  }
+
+  void _done(String? error) {
+    final c = _now?.$2;
+    _now = null;
+    error == null ? c?.complete() : c?.completeError(StateError(error));
+    _feed();
+  }
+
+  void _ended() {
+    _stopping = true;
+    for (final (_, c) in [?_now, ..._queue]) {
       c.completeError(StateError('stopped'));
     }
-    _waiting.clear();
+    _now = null;
+    _queue.clear();
+    _gone.complete();
+  }
+
+  /// Finishes the sentence it is at, then gives the memory of the model back.
+  Future<void> stop() {
+    if (!_stopping) {
+      _stopping = true;
+      for (final (_, c) in _queue) {
+        c.completeError(StateError('stopped'));
+      }
+      _queue.clear();
+      _to.send(null);
+    }
+    return _gone.future;
   }
 
   static void _run((SendPort, String, int) start) {
@@ -157,6 +185,12 @@ class NaturalSpeaker {
     final from = ReceivePort();
     to.send(from.sendPort);
     from.listen((m) {
+      if (m == null) {
+        tts.free();
+        giveBack();
+        from.close();
+        return;
+      }
       final a = m as _Ask;
       try {
         final said = lexicon(a.sid >= 20).say(a.text);

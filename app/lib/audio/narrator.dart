@@ -14,6 +14,7 @@ import '../platform/files.dart';
 import '../reader/document.dart';
 import '../reader/pdf_script.dart';
 import '../reader/piece.dart' show Run;
+import 'kept.dart';
 import 'packs.dart';
 import 'player.dart' show Sleep;
 import 'sentences.dart';
@@ -23,11 +24,15 @@ import 'voices.dart';
 /// Reads an ebook or a PDF out loud, sentence by sentence, with speech made on this
 /// device. Finished sentences are kept, so going back is instant.
 class Narrator extends Sound {
-  Narrator(this.lib, this.settings, this.packs, this.cache);
+  Narrator(this.lib, this.settings, this.packs, this.cache, {Future<NaturalSpeaker> Function(String dir) speak = NaturalSpeaker.start})
+      : speaker = Kept(() => speak(packs.dir(Pack.voices)), (s) => s.stop(), const Duration(minutes: 3));
   final Library lib;
   final Settings settings;
   final PackStore packs;
   final String cache;
+
+  /// One for the whole app, so the next book starts at once.
+  final Kept<NaturalSpeaker> speaker;
 
   @override
   Item? item;
@@ -51,8 +56,6 @@ class Narrator extends Sound {
   Voice? voice;
 
   mk.Player? _mk;
-  NaturalSpeaker? _speaker;
-  Future<NaturalSpeaker>? _starting;
   final _clips = <(int, int), Future<Clip>>{};
   final _clock = Stopwatch();
   int _base = 0, _length = 0, _round = 0;
@@ -245,7 +248,20 @@ class Narrator extends Sound {
     }
   }
 
-  Future<Clip> _clip(int s, int n, Sentence x) => _clips[(s, n)] ??= () async {
+  /// Clearing the storage may take a sentence that was ready. It is made again.
+  Future<Clip> _clip(int s, int n, Sentence x, {bool again = true}) async {
+    final job = _make(s, n, x);
+    try {
+      final clip = await job;
+      if (!again || File(clip.path).existsSync()) return clip;
+    } on FileSystemException {
+      if (!again) rethrow;
+    }
+    if (_clips[(s, n)] == job) unawaited(_clips.remove((s, n)));
+    return _clip(s, n, x, again: false);
+  }
+
+  Future<Clip> _make(int s, int n, Sentence x) => _clips[(s, n)] ??= () async {
         final file = File(_file(x)), v = voice!;
         if (!file.existsSync()) {
           await file.parent.create(recursive: true);
@@ -253,9 +269,7 @@ class Narrator extends Sound {
           final text = x.text.replaceAll(RegExp(r'[_*]+'), ' ').replaceAll('\n', ' ');
           final watch = Stopwatch()..start();
           if (v.natural) {
-            _starting ??= NaturalSpeaker.start(packs.dir(Pack.voices));
-            _speaker = await _starting!;
-            await _speaker!.make(text, v.sid, file.path);
+            await speaker.use((s) => s.make(text, v.sid, file.path));
           } else {
             await SystemVoices.make(text, v.id, file.path);
           }
@@ -281,7 +295,6 @@ class Narrator extends Sound {
       if (round != _round) return;
       debugPrint('narrate: $e');
       _clips.clear();
-      _starting = null;
       playing = waiting = false;
       problem = 'This voice couldn\'t speak. Try another one in Listening settings.';
       _sitting?.rest();
@@ -454,9 +467,6 @@ class Narrator extends Sound {
     _sitting?.rest();
     _sitting = null;
     await _mk?.stop();
-    _speaker?.stop();
-    _speaker = null;
-    _starting = null;
     _clips.clear();
     final d = doc;
     doc = null;
@@ -467,8 +477,34 @@ class Narrator extends Sound {
     notifyListeners();
   }
 
+  /// Deletes the speech that was made, apart from the sentence that is playing,
+  /// and makes what comes next again.
+  Future<void> clearCache() async {
+    String? now() => item == null || sentence == null || voice == null ? null : _file(sentence!);
+    _clips.removeWhere((k, _) => k != (section, _at));
+    final d = Directory(cache);
+    if (d.existsSync()) {
+      await for (final f in d.list(recursive: true)) {
+        final keep = now();
+        if (f is! File || keep != null && f.path.startsWith(keep)) continue;
+        try {
+          await f.delete();
+        } on FileSystemException catch (e) {
+          debugPrint('narration cache: $e');
+        }
+      }
+    }
+    if (now() != null && !waiting) unawaited(_ahead(_round));
+  }
+
+  /// Gives the memory of the voice back while nobody listens.
+  Future<void> relax() async {
+    if (!playing) await speaker.relax();
+  }
+
   Future<void> shutDown() async {
     await close();
+    await speaker.free().timeout(const Duration(seconds: 2), onTimeout: () {});
     await _mk?.dispose();
     _mk = null;
   }

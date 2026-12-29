@@ -18,11 +18,14 @@ import '../data/models.dart';
 import '../data/settings.dart';
 import '../data/sync.dart';
 import '../platform/files.dart';
+import '../platform/work.dart';
+import 'widgets.dart' show showNote;
 
 /// Everything that lives as long as the app does.
 class App {
   App._(this.dir, this.store, this.settings, this.lib) : importer = Importer(lib), player = Player(lib, settings), packs = PackStore(p.join(dir, 'models')) {
     Importer.measure = Player.measure;
+    Work.onTimeout = showNote;
     player.addListener(_follow);
     narrator.addListener(_follow);
   }
@@ -73,8 +76,17 @@ class App {
 
   Item? get nowPlaying => sound.value?.item;
 
+  /// Ends what the last run left half done.
+  Future<void> tidy() async {
+    await packs.tidy();
+    await matcher.polishAll();
+  }
+
+  /// What the device can have back when it runs out of memory.
+  Future<void> relax() => Future.wait([narrator.relax(), matcher.relax()]);
+
   Future<void> close() async {
-    await narrator.shutDown();
+    await Future.wait([narrator.shutDown(), matcher.shutDown()]);
     await player.shutDown();
     await sync.run().timeout(const Duration(seconds: 4), onTimeout: () {});
     store.close();

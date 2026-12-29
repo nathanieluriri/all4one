@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:ffi' show AllocatorAlloc, Int32, Int32Pointer, Pointer;
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:path/path.dart' as p;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
+
+import 'give_back.dart';
 
 /// A word heard in a recording, with its time in milliseconds.
 typedef Heard = (String word, int start, int end);
@@ -39,51 +43,75 @@ Future<void> decodeSound(String from, String out, {required int startMs, require
 
 /// The speech recogniser, working away from the screen.
 class Ears {
-  Ears._(this._isolate, this._to, this._from);
-  final Isolate _isolate;
+  Ears._(this._to, this._halt);
   final SendPort _to;
-  final ReceivePort _from;
+
+  /// Memory both sides can see, since the other one is too busy to hear.
+  final Pointer<Int32> _halt;
+  final _gone = Completer<void>();
   Completer<List<Heard>>? _job;
   void Function(double part)? _onPart;
+  bool _stopping = false;
 
   static Future<Ears> start(String dir) async {
     final from = ReceivePort(), first = Completer<Object?>();
-    late Ears me;
+    final halt = calloc<Int32>();
+    Ears? me;
     from.listen((m) {
+      if (m == null) {
+        from.close();
+        calloc.free(halt);
+        me?._ended();
+      }
       if (!first.isCompleted) return first.complete(m);
       switch (m) {
         case final double d:
-          me._onPart?.call(d);
+          me?._onPart?.call(d);
         case final List<Heard> words:
-          me._job?.complete(words);
+          me?._job?.complete(words);
         case final String e:
-          me._job?.completeError(StateError(e));
+          me?._job?.completeError(StateError(e));
       }
     });
-    final isolate = await Isolate.spawn(_run, (from.sendPort, dir, max(1, min(4, Platform.numberOfProcessors ~/ 2))));
+    await Isolate.spawn(_run, (from.sendPort, dir, max(1, min(4, Platform.numberOfProcessors ~/ 2)), halt.address), onExit: from.sendPort);
     final hello = await first.future;
-    if (hello is! SendPort) {
-      from.close();
-      throw StateError('$hello');
-    }
-    return me = Ears._(isolate, hello, from);
+    if (hello is! SendPort) throw StateError('$hello');
+    return me = Ears._(hello, halt);
   }
 
   Future<List<Heard>> hear(String wav, void Function(double part) onPart) {
+    if (_stopping) return Future.error(StateError('stopped'));
+    _halt.value = 0;
     _onPart = onPart;
     final job = _job = Completer<List<Heard>>();
     _to.send(wav);
     return job.future;
   }
 
-  void stop() {
-    _isolate.kill(priority: Isolate.immediate);
-    _from.close();
-    if (_job case final j? when !j.isCompleted) j.completeError(StateError('stopped'));
+  /// Ends the job after a few more seconds of sound, with what it heard so far.
+  void hush() {
+    if (!_gone.isCompleted) _halt.value = 1;
   }
 
-  static void _run((SendPort, String, int) start) {
-    final (to, dir, threads) = start;
+  void _ended() {
+    _stopping = true;
+    if (_job case final j? when !j.isCompleted) j.completeError(StateError('stopped'));
+    _gone.complete();
+  }
+
+  /// Gives the memory of the model back.
+  Future<void> stop() {
+    if (!_stopping) {
+      _stopping = true;
+      hush();
+      _to.send(null);
+    }
+    return _gone.future;
+  }
+
+  static void _run((SendPort, String, int, int) start) {
+    final (to, dir, threads, at) = start;
+    final halt = Pointer<Int32>.fromAddress(at);
     final sherpa.OfflineRecognizer model;
     try {
       sherpa.initBindings();
@@ -104,8 +132,14 @@ class Ears {
     final from = ReceivePort();
     to.send(from.sendPort);
     from.listen((m) {
+      if (m == null) {
+        model.free();
+        giveBack();
+        from.close();
+        return;
+      }
       try {
-        to.send(_hear(model, m as String, to));
+        to.send(_hear(model, m as String, to, halt));
       } on Object catch (e) {
         to.send('$e');
       }
@@ -114,12 +148,12 @@ class Ears {
 
   static const _rate = 16000;
 
-  static List<Heard> _hear(sherpa.OfflineRecognizer model, String path, SendPort to) {
+  static List<Heard> _hear(sherpa.OfflineRecognizer model, String path, SendPort to, Pointer<Int32> halt) {
     final bytes = File(path).readAsBytesSync();
     final pcm = Int16List.sublistView(bytes, 44, 44 + (bytes.length - 44) ~/ 2 * 2);
     final out = <Heard>[];
     var at = 0;
-    while (at < pcm.length) {
+    while (at < pcm.length && halt.value == 0) {
       final end = _cut(pcm, at);
       if (end - at > _rate ~/ 5) {
         final samples = Float32List(end - at);

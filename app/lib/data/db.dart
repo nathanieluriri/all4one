@@ -178,6 +178,12 @@ class Store {
 
   void setWords(String item, int chapter, String source, List<Object?> data) =>
       _put('words', {'item': item, 'chapter': chapter, 'source': source, 'data': jsonEncode(data)});
+  String? wordSource(String item, int chapter) => db.select('SELECT source FROM words WHERE item = ? AND chapter = ?', [item, chapter]).firstOrNull?['source'] as String?;
+
+  /// Every chapter whose words come from [source].
+  List<(String item, int chapter)> wordsFrom(String source) => [
+    for (final r in db.select('SELECT item, chapter FROM words WHERE source = ? ORDER BY item, chapter', [source])) (r['item'] as String, r['chapter'] as int),
+  ];
   void dropWords(String item) => db.execute('DELETE FROM words WHERE item = ?', [item]);
   int wordChapters(String item) => db.select('SELECT count(*) AS n FROM words WHERE item = ?', [item]).first['n'] as int;
 

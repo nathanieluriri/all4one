@@ -274,8 +274,8 @@ class _StorageSettingsState extends State<StorageSettings> {
               ? null
               : () async {
                   if (!await confirm(context, title: 'Clear cached narration?', body: 'It is made again when you listen.', yes: 'Clear')) return;
-                  await Directory('${app.dir}${Platform.pathSeparator}speech').delete(recursive: true);
-                  setState(() => _speech = _size('speech'));
+                  await app.narrator.clearCache();
+                  if (mounted) setState(() => _speech = _size('speech'));
                 },
         ),
       ),

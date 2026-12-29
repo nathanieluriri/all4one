@@ -37,9 +37,9 @@ class Settings extends ChangeNotifier {
 
   Object? raw(String key) => _v[key];
 
-  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview'};
+  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview', 'lang', 'welcomed'};
   void reset() {
-    for (final k in _v.keys.where((k) => !_kept.contains(k)).toList()) {
+    for (final k in _v.keys.where((k) => !_kept.contains(k) && !k.startsWith('voiceSpeed.')).toList()) {
       _v.remove(k);
       _store.setSetting(k, null);
     }
