@@ -346,6 +346,11 @@ def bend(hip, foot, a, b, up=(0, 0, 1)):
 INK, CREAM = rgb('0B0710'), rgb('FFF3DC')
 
 
+def blink(kind, t):
+    """Shut in one picture only, which the app shows for a tenth of a second."""
+    return .96 if abs(t - {'idle': .40, 'listen': .20}.get(kind, 9)) < .01 else 0
+
+
 def eye(at, r, gaze, iris='B4640F', lid=0.0, lid_skin=None, white=True, pupil=.46, wide=.86, lid_paint=None):
     """A wet eye. [lid] goes from 0, open, to 1, shut."""
     gaze = unit(gaze)

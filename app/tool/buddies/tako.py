@@ -45,9 +45,8 @@ def build(kind, t):
     tube('bulb', dome, lambda s: np.interp(fine(s), *WIDE) * (1 - squash * .5), wet, paint=lambda U, A: paint(fine(U), A), sides=140, up=(0, 1, 0))
 
     # Face
-    shut = {'sleep': .95, 'listen': .95 * smooth(.35, .5, t) * smooth(.98, .86, t)}.get(kind, 0)
-    if kind == 'idle':
-        shut = float(np.interp(t, [0, .20, .245, .29, 1], [0, 0, 1, 0, 0]))
+    shut = {'sleep': .95, 'listen': .95 * smooth(.58, .70, t) * smooth(.97, .87, t)}.get(kind, 0)
+    shut = max(shut, blink(kind, t))
     lid = skin('tako_lid', color=mix(SUN, CORAL, .5), rough=.35, sss=.3, coat=.6)
     c = path[66]
     for q in (1, -1):

@@ -572,6 +572,7 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
     super.dispose();
   }
 
+  bool _leads = false;
   double get _part => _drag ?? widget.p.part.clamp(0, 1);
 
   bool _tick(double dt) {
@@ -588,10 +589,14 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
     final kind = speciesOf(s.buddy), fresh = _walker?.species != kind;
     final w = _walker = fresh ? Walker(kind, listens: true) : _walker!;
     w.size = 80 * Guide.sizeOf(s.buddySize);
-    final target = Offset(max(w.size * .66, _x - w.size * .86), 0);
+    // Behind the thumb, or in front of it while there is no room behind.
+    final behind = _x - w.size * .86, first = behind < w.size * (_leads ? .74 : .60), turned = first != _leads;
+    _leads = first;
+    final target = Offset(first ? _x + w.size * .92 : behind, 0);
+    if (turned && !fresh && _drag == null) w.leap(target);
     if (fresh || MediaQuery.disableAnimationsOf(context) && s.buddyReduceMotion) w.place(target);
     // Out of the way when the thumb comes at it.
-    w.step(dt, target, awake: widget.p.playing, pull: w.at.dx > target.dx + 6 ? 26 : 11);
+    w.step(dt, target, awake: widget.p.playing, pull: (w.at.dx > target.dx + 6) != first ? 26 : 11);
     _steps.value++;
     return w.resting && (w.at.dx - target.dx).abs() < 1;
   }

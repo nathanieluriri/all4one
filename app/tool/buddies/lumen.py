@@ -44,9 +44,8 @@ def build(kind, t):
     R = .335
     face = lambda d: mix(np.broadcast_to(SHELL, d.shape), np.broadcast_to(WARM * 1.1, d.shape), smooth(.15, .75, d[..., 0]) * smooth(.55, -.1, d[..., 2]))
     ball('headball', h, (R, R * 1.06, R * .96), shell, paint=face, fine=(64, 48))
-    shut = {'sleep': .95, 'listen': .95 * smooth(.35, .5, t) * smooth(.98, .86, t)}.get(kind, 0)
-    if kind == 'idle':
-        shut = float(np.interp(t, [0, .42, .465, .51, 1], [0, 0, 1, 0, 0]))
+    shut = {'sleep': .95, 'listen': .95 * smooth(.58, .70, t) * smooth(.97, .87, t)}.get(kind, 0)
+    shut = max(shut, blink(kind, t))
     lid = skin('lumen_lid', color=WARM, rough=.3, coat=.6)
     for q in (1, -1):
         eye(h + np.array([.225, .160 * q, .050]), .170, (1, .22 * q, .02), iris='D98A17', white=True, pupil=.58, wide=1.16, lid=shut, lid_skin=lid)

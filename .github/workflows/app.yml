@@ -162,7 +162,7 @@ jobs:
           app=com.nathanieluriri.all4one
           pkill -f 'exec-out screencap' || true
           (for i in $(seq 240); do adb shell pm grant $app android.permission.POST_NOTIFICATIONS 2> /dev/null && break; sleep 1; done) &
-          (flutter test integration_test/notes_test.dart -d emulator-5554 > notes.log 2>&1; echo ended >> notes.log) &
+          (flutter test --reporter expanded integration_test/notes_test.dart -d emulator-5554 > notes.log 2>&1; echo ended >> notes.log) &
           for i in $(seq 280); do grep -qE 'NOTES|ended' notes.log && break; sleep 1; done
           snap() { adb exec-out screencap -p > "shots/notes-$1.png"; }
           adb shell cmd statusbar expand-notifications; sleep 3; snap 1

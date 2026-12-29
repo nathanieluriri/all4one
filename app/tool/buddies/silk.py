@@ -58,9 +58,8 @@ def build(kind, t):
 
     # Eyes
     f = np.array(head['m'])
-    shut = {'sleep': .93, 'listen': .93 * smooth(.35, .5, t) * smooth(.98, .86, t)}.get(kind, 0)
-    if idle:
-        shut = float(np.interp(t, [0, .60, .645, .69, 1], [0, 0, 1, 0, 0]))
+    shut = {'sleep': .93, 'listen': .93 * smooth(.58, .70, t) * smooth(.97, .87, t)}.get(kind, 0)
+    shut = max(shut, blink(kind, t))
     lid = skin('lid', color=mix(AMBER, BROWN, .25), rough=.7, sheen=.6)
     for s in (1, -1):
         at = head['at'] + f @ np.array([.345, .195 * s, .045])

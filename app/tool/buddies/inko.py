@@ -109,9 +109,8 @@ def build(kind, t):
     cheeks = lambda d: mix(mix(np.broadcast_to(HONEY, d.shape), np.broadcast_to(PEACH, d.shape), .15), np.broadcast_to(ROSE, d.shape), .75 * np.exp(-((d[..., 0] - .72) / .16) ** 2 - ((np.abs(d[..., 1]) - .62) / .15) ** 2 - ((d[..., 2] + .30) / .14) ** 2))
     head = ball('headball', h, (R, R * 1.04, R * .98), hide, turn=(0, pitch, math.atan2(face[1], face[0])), paint=cheeks, fine=(64, 48))
     m = head['m']
-    shut = {'sleep': .95, 'listen': .95 * smooth(.35, .5, t) * smooth(.98, .86, t)}.get(kind, 0)
-    if kind == 'idle':
-        shut = float(np.interp(t, [0, .32, .365, .41, 1], [0, 0, 1, 0, 0]))
+    shut = {'sleep': .95, 'listen': .95 * smooth(.58, .70, t) * smooth(.97, .87, t)}.get(kind, 0)
+    shut = max(shut, blink(kind, t))
     gold = skin('gold', color=rgb('E9B44C'), rough=.18, spec=1)
     gold.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 1
     lid = skin('inko_lid', color=PEACH, rough=.4, sss=.3)

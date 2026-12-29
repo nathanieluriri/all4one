@@ -80,10 +80,19 @@ class BuddySheet {
     void one(int i, double a) => c.drawImageRect(image, l[i].from, l[i].to, Paint()
       ..filterQuality = FilterQuality.medium
       ..color = Color.fromRGBO(0, 0, 0, a));
+    final rest = at - i, (shut, share) = _blinks[kind] ?? (-9, 0.0);
+    // Eyes shut in an instant: that picture is never melted into the others.
+    if (blend && i == shut && rest < share) return one(i, alpha);
+    if (blend && (i == shut || i == shut - 1)) {
+      one(shut - 1, alpha);
+      return one(shut + 1, alpha * (rest + (i == shut ? 1 : 0)) / 2);
+    }
     one(i, alpha);
-    final rest = at - i;
     if (blend && rest > .02) one((i + 1) % l.length, alpha * rest);
   }
+
+  /// The picture with shut eyes, and for how much of its time it shows.
+  static const _blinks = {'idle': (8, .42), 'listen': (4, .7)};
 }
 
 /// Holds the pictures of the buddy in use and lets go of the others.
@@ -197,6 +206,9 @@ class Walker extends ChangeNotifier {
     _leap(p, .5, size * .16, pop: true);
     _hop = _gone;
   }
+
+  /// Jumps to a place nearby.
+  void leap(Offset to) => _leap(to, .46, size * .42);
 
   /// A jump on the spot, for when someone taps it.
   void cheer({double high = .55}) {
@@ -502,8 +514,9 @@ class _LivePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final b = buddyShelf.of(walker.species)?.box('idle');
     if (b == null) return;
-    walker.size = min(size.width * fill * 1.42 / b.width, size.height * fill * 1.42 / b.height);
-    canvas.translate(size.width / 2 - b.center.dx * walker.size, size.height * .54 - b.center.dy * walker.size);
+    final tall = max(b.height, buddyShelf.of(walker.species)!.box('listen').height);
+    walker.size = min(size.width * fill * 1.42 / b.width, size.height * fill * 1.36 / tall);
+    canvas.translate(size.width / 2 - b.center.dx * walker.size, size.height * .55 - b.center.dy * walker.size);
     walker.paint(canvas, day: day);
   }
 

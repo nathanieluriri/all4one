@@ -85,9 +85,8 @@ def build(kind, t):
 
     # Eyes
     c, f, side, top = on(.905)
-    shut = {'sleep': .96, 'listen': .96 * smooth(.35, .5, t) * smooth(.98, .86, t)}.get(kind, 0)
-    if kind == 'idle':
-        shut = float(np.interp(t, [0, .50, .545, .59, 1], [0, 0, 1, 0, 0]))
+    shut = {'sleep': .96, 'listen': .96 * smooth(.58, .70, t) * smooth(.97, .87, t)}.get(kind, 0)
+    shut = max(shut, blink(kind, t))
     for q in (1, -1):
         at = c + side * .235 * q + top * .150 - f * .02
         ball('brow', at - top * .02 - side * .03 * q, (.215, .185, .185), hide, turn=(0, 0, math.atan2(f[1], f[0])), paint=lambda d: np.broadcast_to(SUN, d.shape))
