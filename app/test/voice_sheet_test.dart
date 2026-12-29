@@ -65,6 +65,20 @@ void main() {
     return got;
   }
 
+  test('readers of the last version who have Natural open this one with the same voice', () async {
+    app.store.close();
+    packs.here.add('kokoro');
+    app = App.open(dir.path, packs: packs, narrator: (a) => Narrator(a.lib, a.settings, a.packs, '${dir.path}/speech', speech: speech = _Speech(a), choice: VoiceChoice(a.settings, a.packs, phone: true)));
+    expect(app.settings.voice, isNull, reason: 'the first opening of this test had no pack, so it counts as a new reader');
+    app.settings.note('voicesFrom', null);
+    app.store.close();
+    app = App.open(dir.path, packs: packs, narrator: (a) => Narrator(a.lib, a.settings, a.packs, '${dir.path}/speech', speech: speech = _Speech(a), choice: VoiceChoice(a.settings, a.packs, phone: true)));
+    expect(app.settings.voice, 'af_heart');
+    packs.here.add('kitten');
+    expect((await app.narrator.pickVoice())!.name, 'Heart');
+    expect(speech.fits, isEmpty, reason: 'nothing is tried out for a voice that was there');
+  });
+
   testWidgets('a new reader on a phone is offered Quick first, and it reads as soon as it is there', (t) async {
     system = [_espeak];
     final got = await ask(t, book(language: 'en'));
