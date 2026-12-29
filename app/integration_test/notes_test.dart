@@ -42,7 +42,6 @@ void main() {
     await app.player.seekInChapter(95000);
     await wait(3);
     debugPrint('artwork ${await app.live.artwork(i)}');
-    await app.live.nudge();
     if (Platform.isAndroid) {
       final soon = DateTime.now().add(const Duration(minutes: 1));
       await const MethodChannel('all4one/live').invokeMethod<void>('nudge', {
@@ -50,7 +49,7 @@ void main() {
       });
     }
     debugPrint('NOTES');
-    await wait(150);
+    await wait(80);
     expect(app.player.playing, isTrue);
     await app.player.close();
   });

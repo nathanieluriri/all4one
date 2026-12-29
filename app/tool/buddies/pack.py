@@ -41,7 +41,7 @@ def main(path, out):
     if os.path.exists(f'{path}/big.png'):
         big = Image.open(f'{path}/big.png')
         big = big.crop(big.getbbox())
-        big.thumbnail((640, 640))
+        big.thumbnail((900, 900))
         big.save(f'{out}/{name}_big.webp', quality=88, alpha_quality=92, method=6)
     print(name, sheet.size, os.path.getsize(f'{out}/{name}.webp'))
 

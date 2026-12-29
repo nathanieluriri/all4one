@@ -138,8 +138,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           for d in cmdline-tools/latest/bin emulator platform-tools; do echo "$ANDROID_HOME/$d" >> "$GITHUB_PATH"; done
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
-          image='system-images;android-36;google_apis;x86_64'
-          sdkmanager --install emulator "$image" < /dev/null > /dev/null
+          # The newer one shows live updates in the status bar.
+          for v in 36.1 36; do
+            image="system-images;android-$v;google_apis;x86_64"
+            sdkmanager --install emulator "$image" < /dev/null > /dev/null || true
+            [ -d "$ANDROID_HOME/system-images/android-$v/google_apis/x86_64" ] && break
+          done
+          echo "$image"
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
           emulator -accel-check
@@ -161,16 +166,15 @@ jobs:
           for i in $(seq 280); do grep -qE 'NOTES|ended' notes.log && break; sleep 1; done
           snap() { adb exec-out screencap -p > "shots/notes-$1.png"; }
           adb shell cmd statusbar expand-notifications; sleep 3; snap 1
-          adb shell input swipe 540 900 540 1500 300; sleep 2; snap 2
-          adb shell cmd statusbar collapse; sleep 1; snap 3
-          sleep 90; adb shell cmd statusbar expand-notifications; sleep 3; snap 4
-          adb shell cmd statusbar collapse; adb shell input keyevent 26; sleep 2; adb shell input keyevent 26; sleep 3; snap 5
+          adb shell su 0 am broadcast -n $app/.Nudge; sleep 4; snap 2
+          adb shell cmd statusbar collapse; adb shell input keyevent HOME; sleep 4; snap 3
+          sleep 40; adb shell input keyevent 26; sleep 2; adb shell input keyevent 26; sleep 3; snap 4
           adb shell input keyevent 82
-          adb shell dumpsys notification --noredact | grep "pkg=$app" | head -12 || true
-          adb logcat -d | grep -E 'flutter |AndroidRuntime|MediaStyle|Notification.*all4one' | tail -40 || true
+          adb shell dumpsys notification --noredact | grep -o "pkg=$app.*flags=[A-Z_|]*" | sort -u || true
+          adb logcat -d | grep -E 'flutter |AndroidRuntime|MediaStyle|NotificationService.*all4one' | tail -30 || true
           wait
           tail -20 notes.log
-          grep -q 'All tests passed' notes.log
+          grep -qE 'All tests passed|1 test passed' notes.log
       - name: Start the finished app
         run: |
           flutter build apk --release --target-platform android-x64

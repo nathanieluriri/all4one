@@ -135,7 +135,8 @@ class Live {
     });
   }
 
-  String _shown = '';
+  String _shown = '', _where = '';
+  DateTime _sent = DateTime(0);
   bool _up = false;
 
   /// Follows what is playing. Only the newest Android versions have a place for
@@ -155,10 +156,15 @@ class Live {
     } else {
       parts.add(1000);
     }
-    final title = s.heading, text = s is Player ? 'Chapter ${s.chapterIndex + 1} of ${s.chapters.length} · ${f.span(left ~/ 1000)} left' : '${s.line.isEmpty ? 'Reading to you' : s.line} · ${f.span(left ~/ 1000)} left';
+    final where = s is Player ? 'Chapter ${s.chapterIndex + 1} of ${s.chapters.length}' : s.line.isEmpty ? 'Reading to you' : s.line;
+    final title = s.heading, text = '$where · ${minutes < 2 ? 'a minute' : f.span(minutes * 60)} left';
     final key = '$title|$text|${at ~/ 4}|${_buddy?.name}';
-    if (_up && key == _shown) return;
+    // Android drops the updates of an app that sends too many.
+    final now = DateTime.now(), same = '$title|$where|${_buddy?.name}';
+    if (_up && (key == _shown || same == _where && now.difference(_sent).inSeconds < 5)) return;
     _shown = key;
+    _where = same;
+    _sent = now;
     _up = true;
     final buddy = await _walker(), cover = await artwork(book);
     if (!_up) return;
