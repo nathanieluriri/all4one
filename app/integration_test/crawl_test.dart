@@ -63,7 +63,7 @@ void main() {
     UrlLauncherPlatform.instance = _NoLinks();
     HttpOverrides.global = _Offline();
     final dir = Directory.systemTemp.createTempSync('a4crawl');
-    await a4.main(['--data=${dir.path}']);
+    await a4.main(['--data=${dir.path}', '--no-welcome']);
 
     Future<void> wait(int ms) async {
       for (var i = 0; i < ms ~/ 50; i++) {

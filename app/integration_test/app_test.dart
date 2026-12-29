@@ -72,7 +72,7 @@ void main() {
       await wait(700);
     }
 
-    await a4.main(['--data=${p.join(dir.path, 'data')}']);
+    await a4.main(['--data=${p.join(dir.path, 'data')}', '--no-welcome']);
     await wait(3500);
     await shot('01-empty');
 

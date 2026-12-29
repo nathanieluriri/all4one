@@ -54,7 +54,7 @@ void main() {
     });
     final slow = Pack('slow', 'Something slow', 'http://127.0.0.1:${http.port}/slow', big.length, '0' * 64, const ['words.txt']);
 
-    await a4.main(['--data=${p.join(dir.path, 'data')}']);
+    await a4.main(['--data=${p.join(dir.path, 'data')}', '--no-welcome']);
     for (var i = 0; i < 40; i++) {
       await t.pump(const Duration(milliseconds: 50));
     }

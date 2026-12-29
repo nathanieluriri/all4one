@@ -531,7 +531,17 @@ class LivelyStep extends StatefulWidget {
   State<LivelyStep> createState() => _LivelyStepState();
 }
 
+/// What was played with, kept when the page is laid out in another way.
+class _Toys {
+  /// The row of cards has no end, so that there is one on either side of the first one too.
+  int card = 500;
+  bool lamp = false, panel = false;
+  double dial = 40;
+}
+
 class _LivelyStepState extends State<LivelyStep> {
+  final _toys = _Toys();
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: app.settings, builder: (context, _) {
         final c = context.c, s = app.settings, size = MediaQuery.sizeOf(context);
@@ -549,10 +559,10 @@ class _LivelyStepState extends State<LivelyStep> {
           return _Leaf(
             widget.side,
             head: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, const SizedBox(height: 24), choices]),
-            body: (context, split) => _In(.08, child: _Families(c, board: true)),
+            body: (context, split) => _In(.08, child: _Families(c, _toys, board: true)),
           );
         }
-        return _Leaf(widget.side, head: _In(0, child: head), body: (context, split) => _In(.08, child: _Families(c, bleed: split ? 12 : null)), under: _In(.16, child: Padding(padding: const EdgeInsets.only(bottom: 4), child: choices)));
+        return _Leaf(widget.side, head: _In(0, child: head), body: (context, split) => _In(.08, child: _Families(c, _toys, bleed: split ? 12 : null)), under: _In(.16, child: Padding(padding: const EdgeInsets.only(bottom: 4), child: choices)));
       });
 }
 
@@ -626,8 +636,9 @@ class _Look extends CustomPainter {
 
 /// A card for each of the five families, with a real control of it to play with and the switch of the family.
 class _Families extends StatefulWidget {
-  const _Families(this.colors, {this.board = false, this.bleed});
+  const _Families(this.colors, this.toys, {this.board = false, this.bleed});
   final A4Colors colors;
+  final _Toys toys;
 
   /// All of them side by side, where there is room.
   final bool board;
@@ -639,12 +650,9 @@ class _Families extends StatefulWidget {
 }
 
 class _FamiliesState extends State<_Families> {
-  /// The row has no end, so that there is a card on either side of the first one too.
-  int _card = 500;
-  int get _now => _card % 5;
+  late final _t = widget.toys;
+  int get _now => _t.card % 5;
   PageController? _way;
-  bool _lamp = false, _panel = false;
-  double _dial = 40;
 
   @override
   void dispose() {
@@ -657,15 +665,15 @@ class _FamiliesState extends State<_Families> {
     if (_way case final way? when (way.viewportFraction - part).abs() < .01) return way;
     final old = _way;
     WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
-    return _way = PageController(viewportFraction: part, initialPage: _card);
+    return _way = PageController(viewportFraction: part, initialPage: _t.card);
   }
 
   Object _data(Style f) => switch (f) {
         Style.manga => ButtonData(t('welcome.lively.tap'), () {}),
-        Style.cartoon => ToggleData(_lamp, onChanged: (v) => setState(() => _lamp = v), label: t('welcome.lively.lamp')),
+        Style.cartoon => ToggleData(_t.lamp, onChanged: (v) => setState(() => _t.lamp = v), label: t('welcome.lively.lamp')),
         Style.pixel => HoldData(t('welcome.lively.raven'), () {}, seconds: 0, done: t('welcome.lively.ravenDone'), role: FxRole.read),
-        Style.cockpit => ToggleData(_panel, onChanged: (v) => setState(() => _panel = v), label: t('welcome.lively.panel')),
-        _ => AmountData(_dial, min: 0, max: 100, steps: 20, label: t('welcome.lively.dial'), say: (v) => '${v.round()} %', onChanged: (v) => setState(() => _dial = v)),
+        Style.cockpit => ToggleData(_t.panel, onChanged: (v) => setState(() => _t.panel = v), label: t('welcome.lively.panel')),
+        _ => AmountData(_t.dial, min: 0, max: 100, steps: 20, label: t('welcome.lively.dial'), say: (v) => '${v.round()} %', onChanged: (v) => setState(() => _t.dial = v)),
       };
 
   static const _toys = {Style.manga: 'manga.button', Style.cartoon: 'cartoon.toggle', Style.pixel: 'pixel.raven', Style.cockpit: 'cockpit.mode', Style.soap: 'soap.dial'};
@@ -698,7 +706,7 @@ class _FamiliesState extends State<_Families> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(f.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleM.copyWith(color: c.text)),
-              if (!widget.board) Text(f.line, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text2)),
+              if (!widget.board) Text(f.line, style: T.bodyS.copyWith(color: c.text2)),
             ]),
           ),
           const SizedBox(width: 10),
@@ -710,7 +718,6 @@ class _FamiliesState extends State<_Families> {
 
   @override
   Widget build(BuildContext context) {
-    final words = 46 + 34 * grow(context) + 28;
     if (widget.board) {
       return LayoutBuilder(builder: (context, room) {
         final more = ((MediaQuery.sizeOf(context).height - 740) / 3).clamp(0.0, 50.0), half = (room.maxWidth - 12) / 2;
@@ -721,7 +728,9 @@ class _FamiliesState extends State<_Families> {
       });
     }
     return LayoutBuilder(builder: (context, room) {
-      final screen = MediaQuery.sizeOf(context).height, bleed = widget.bleed ?? (MediaQuery.sizeOf(context).width - room.maxWidth) / 2, whole = room.maxWidth + bleed * 2, high = screen < 480 ? max(96.0, screen - 116 - words - 40) : screen < 700 ? 104.0 : 168.0;
+      // As high as the longest of the five lines needs, in any language.
+      final scale = MediaQuery.textScalerOf(context), lines = Style.families.map((f) => (TextPainter(textDirection: TextDirection.ltr, textScaler: scale, text: TextSpan(text: f.line, style: T.bodyS))..layout(maxWidth: max(80, room.maxWidth * .94 - 110))).height).reduce(max);
+      final words = 34 + scale.scale(22) + lines + 4, screen = MediaQuery.sizeOf(context).height, bleed = widget.bleed ?? (MediaQuery.sizeOf(context).width - room.maxWidth) / 2, whole = room.maxWidth + bleed * 2, high = screen < 480 ? max(96.0, screen - 116 - words - 52) : screen < 700 ? 96.0 : 168.0;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(children: [
@@ -732,7 +741,7 @@ class _FamiliesState extends State<_Families> {
               child: PageView.builder(
                 key: ValueKey(_cards((room.maxWidth * .94 / whole).clamp(.3, .9))),
                 controller: _way,
-                onPageChanged: (i) => setState(() => _card = i),
+                onPageChanged: (i) => setState(() => _t.card = i),
                 itemBuilder: (context, i) => Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: _toyCard(context, Style.families[i % 5], high)),
               ),
             ),
@@ -743,10 +752,10 @@ class _FamiliesState extends State<_Families> {
                 circle: true,
                 label: f.title,
                 selected: i == _now,
-                onTap: () => _way!.animateToPage(_card - _now + i, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
+                onTap: () => _way!.animateToPage(_t.card - _now + i, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
                 child: SizedBox(
-                  width: 34,
-                  height: 32,
+                  width: 44,
+                  height: 44,
                   child: Center(child: AnimatedContainer(duration: const Duration(milliseconds: 180), width: i == _now ? 18 : 8, height: 8, decoration: BoxDecoration(color: i == _now ? widget.colors.accent : widget.colors.track, borderRadius: BorderRadius.circular(4)))),
                 ),
               ),
@@ -792,32 +801,55 @@ Future<Uint8List?> _aliceCover() async {
 }
 
 class BooksStep extends StatefulWidget {
-  const BooksStep(this.side, {super.key, required this.onEnd});
+  const BooksStep(this.side, {super.key, required this.onSeal, required this.onEnd});
   final double side;
+
+  /// The welcome is done, and closed by whoever comes next, or by [onEnd].
+  final VoidCallback onSeal;
   final VoidCallback onEnd;
   @override
   State<BooksStep> createState() => _BooksStepState();
 }
 
-class _BooksStepState extends State<BooksStep> {
+class _BooksStepState extends State<BooksStep> with SingleTickerProviderStateMixin {
   late final _cover = _aliceCover();
-  bool _busy = false;
 
-  /// Leaves the welcome only when there is something to add.
-  Future<void> _bring(Future<List<String>> Function() pick, {required bool move, bool open = false}) async {
-    if (_busy) return;
-    _busy = true;
-    try {
-      final paths = await pick();
-      if (paths.isEmpty || !mounted) return;
-      widget.onEnd();
-      await importPaths(paths, move: move, open: open);
-    } finally {
-      _busy = false;
-    }
+  /// The cover hops while its book is fetched.
+  late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  bool _busy = false, _opens = false;
+
+  @override
+  void dispose() {
+    _hop.dispose();
+    super.dispose();
   }
 
-  void _alice() => unawaited(_bring(() async => [await aliceFile()], move: true, open: true));
+  /// Leaves the welcome only when there is something to add.
+  Future<void> _bring(Future<List<String>> Function() pick) async {
+    if (_busy) return;
+    _busy = true;
+    final paths = await pick();
+    _busy = false;
+    if (paths.isEmpty || !mounted) return;
+    widget.onEnd();
+    await importPaths(paths, move: Files.copies);
+  }
+
+  /// Goes from here straight into the book, without the empty library in between.
+  Future<void> _alice() async {
+    if (_busy) return;
+    _busy = true;
+    setState(() => _opens = true);
+    final look = Motion.read(context);
+    if (look.on && !look.reduced) unawaited(_hop.repeat());
+    try {
+      widget.onSeal();
+      await importPaths([await aliceFile()], move: true, open: true);
+    } finally {
+      if (mounted) _hop.reset();
+      widget.onEnd();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -844,7 +876,7 @@ class _BooksStepState extends State<BooksStep> {
                 Positioned(
                   bottom: 14,
                   child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Tap(
+                    AnimatedBuilder(animation: _hop, builder: (context, child) => Transform.translate(offset: Offset(0, -12 * sin(_hop.value * pi)), child: child), child: Tap(
                       radius: 8,
                       label: t('welcome.books.alice'),
                       onTap: _alice,
@@ -855,7 +887,7 @@ class _BooksStepState extends State<BooksStep> {
                         decoration: BoxDecoration(color: Dye.plum, borderRadius: BorderRadius.circular(8), boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6))]),
                         child: FutureBuilder(future: _cover, builder: (context, f) => f.data == null ? const SizedBox() : Image.memory(f.data!, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true, excludeFromSemantics: true)),
                       ),
-                    ),
+                    )),
                     const SizedBox(width: 10),
                     _Host(high * .56),
                   ]),
@@ -863,7 +895,7 @@ class _BooksStepState extends State<BooksStep> {
               ]),
             ),
             const SizedBox(height: 12),
-            A4Button(t('welcome.books.alice'), _alice, icon: A4Icons.sparkles, look: Look.tonal, expand: true),
+            A4Button(_opens ? t('welcome.books.opening') : t('welcome.books.alice'), _alice, icon: A4Icons.sparkles, look: Look.tonal, expand: true),
             const SizedBox(height: 4),
             Text(t('welcome.books.aliceLine'), textAlign: TextAlign.center, style: T.bodyS.copyWith(color: c.text3)),
           ]),
@@ -872,9 +904,9 @@ class _BooksStepState extends State<BooksStep> {
       under: _In(
         .16,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          A4Button(t('welcome.books.files'), () => unawaited(_bring(Files.pickBooks, move: Files.copies)), icon: A4Icons.plus, expand: true),
+          A4Button(t('welcome.books.files'), () => unawaited(_bring(Files.pickBooks)), icon: A4Icons.plus, expand: true),
           const SizedBox(height: 10),
-          A4Button(t('welcome.books.folder'), () => unawaited(_bring(() async => [?await Files.pickFolder(button: t('welcome.books.thisFolder'))], move: Files.copies)), icon: A4Icons.folderPlus, look: Look.outline, expand: true),
+          A4Button(t('welcome.books.folder'), () => unawaited(_bring(() async => [?await Files.pickFolder(button: t('welcome.books.thisFolder'))])), icon: A4Icons.folderPlus, look: Look.outline, expand: true),
           const SizedBox(height: 6),
         ]),
       ),

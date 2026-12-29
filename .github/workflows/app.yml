@@ -62,6 +62,7 @@ jobs:
         run: |
           dart run tool/pack_fixtures.dart
           xvfb-run -s '-screen 0 1600x1000x24' flutter test integration_test/app_test.dart -d linux --dart-define=SHOTS=$PWD/shots --dart-define=VOICES=true
+          xvfb-run -s '-screen 0 1600x1000x24' flutter test integration_test/start_test.dart -d linux --dart-define=SHOTS=$PWD/shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -163,6 +164,8 @@ jobs:
           adb shell settings put secure immersive_mode_confirmations confirmed
           (while sleep 4; do adb shell pidof com.nathanieluriri.all4one > /dev/null && adb exec-out screencap -p > "shots/$(date +%H%M%S).png"; done) &
           flutter test integration_test/app_test.dart -d emulator-5554 --dart-define=VOICES=true
+      - name: Start for the first time
+        run: flutter test integration_test/start_test.dart -d emulator-5554
       - name: Look at the notifications
         run: |
           app=com.nathanieluriri.all4one

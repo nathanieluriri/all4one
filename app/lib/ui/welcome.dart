@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../data/lang.dart';
 import '../data/settings.dart';
+import '../motion/stage.dart' show Calm;
 import '../motion/style.dart' show Motion;
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -53,8 +54,27 @@ class _WelcomeState extends State<Welcome> {
   late final _pages = PageController(initialPage: _page);
   bool _over = false;
 
+  final _keys = FocusNode(debugLabel: 'welcome', skipTraversal: true);
+
+  /// The pages of the app below take the keyboard as they are built, and none of their buttons can be seen.
+  void _hold() {
+    final now = FocusManager.instance.primaryFocus;
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    final here = FocusScope.of(context);
+    if (now != here && !(now?.ancestors.contains(here) ?? false)) _keys.requestFocus();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_hold);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _hold());
+  }
+
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_hold);
+    _keys.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -72,15 +92,19 @@ class _WelcomeState extends State<Welcome> {
   void _leave() => widget.again ? Navigator.pop(context) : unawaited(SystemNavigator.pop());
 
   void _end() {
-    if (_over) return;
+    if (_over || !mounted) return;
     _over = true;
-    if (!widget.again) {
-      app.settings
-        ..note('welcomed', true)
-        ..note('newsSeen', appVersion)
-        ..note('welcomePage', null);
-    }
+    _seal();
     Navigator.pop(context);
+  }
+
+  /// It won't come again by itself.
+  void _seal() {
+    if (widget.again) return;
+    app.settings
+      ..note('welcomed', true)
+      ..note('newsSeen', appVersion)
+      ..note('welcomePage', null);
   }
 
   @override
@@ -94,7 +118,7 @@ class _WelcomeState extends State<Welcome> {
       onPopInvokedWithResult: (did, _) => did ? null : _go(_page - 1),
       child: CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => _page > 0 || widget.again ? _go(_page - 1) : null},
-        child: Material(
+        child: Focus(focusNode: _keys, child: Material(
           color: c.canvas,
           child: SafeArea(
             child: FocusTraversalGroup(
@@ -120,7 +144,7 @@ class _WelcomeState extends State<Welcome> {
                       controller: _pages,
                       // The pages have bubbles and dials that are dragged themselves.
                       physics: const NeverScrollableScrollPhysics(),
-                      children: [LanguageStep(side), BuddyStep(side), LivelyStep(side), BooksStep(side, onEnd: _end)],
+                      children: [LanguageStep(side), BuddyStep(side), LivelyStep(side), BooksStep(side, onSeal: _seal, onEnd: _end)],
                     ),
                   ),
                 ),
@@ -128,20 +152,21 @@ class _WelcomeState extends State<Welcome> {
                   order: const NumericFocusOrder(2),
                   child: Rise(
                     wait: .2,
-                    child: Padding(
+                    // The pages are loud enough.
+                    child: Calm(child: Padding(
                       padding: EdgeInsets.fromLTRB(foot - 8, 8, foot, size.height < 480 ? 10 : 18),
                       child: Row(children: [
                         if (_page > 0 || widget.again) ...[IconBtn(A4Icons.arrowLeft, t('welcome.back'), () => _go(_page - 1)), const SizedBox(width: 8)] else const SizedBox(width: 8),
                         if (wide) const Spacer(),
                         _wide(wide, last ? A4Button(t('welcome.later'), () => _go(_page + 1), look: Look.tonal, expand: true) : A4Button(t('welcome.next'), () => _go(_page + 1), expand: true)),
                       ]),
-                    ),
+                    )),
                   ),
                 ),
               ]),
             ),
           ),
-        ),
+        )),
       ),
     );
   }

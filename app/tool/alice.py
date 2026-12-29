@@ -53,11 +53,23 @@ def blocks(e, verse=False):
         else: yield from blocks(k, verse or tag == 'blockquote')
 
 
+# The tale of the Mouse was printed as a tail, two words to a line. Told aloud it needs its rhymes.
+RHYMES = 'That he met|‘Let us|Come, I’ll|We must|For really|I’ve nothing|Said the mouse|‘Such a|With no jury|would be|‘I’ll be judge|said cunning|‘I’ll try|and condemn'
+
+
+def tale(p):
+    text = re.sub(r'\s+', ' ', p.replace('<br/>', ' ').replace('\u2003', ' '))
+    for start in RHYMES.split('|'):
+        text, n = re.subn(rf' (?=(?:<em>)?{start})', '<br/>', text, count=1, flags=re.I)
+        assert n, start
+    return text
+
+
 def chapter(path):
     root = xml.fromstring(path.read_text(encoding='utf-8'))
     section = root.find(f'.//{H}section')
     title = next((clean(''.join(p.itertext())) for p in section.iter(f'{H}p') if 'title' in (p.get('{http://www.idpf.org/2007/ops}type') or '')), '')
-    return title, list(blocks(section))
+    return title, [tale(b) if 'Fury said to' in b else b for b in blocks(section)]
 
 
 def page(title, body): return f'''<?xml version="1.0" encoding="utf-8"?>
@@ -143,9 +155,10 @@ def cover():
   <path d="M0 0V-23M0 0L15 9" stroke="{ink}" stroke-width="6" stroke-linecap="round"/><circle r="4.500" fill="{ink}"/></g>'''
     cup = f'<g transform="translate(94 500) rotate(-24)"><path d="M30 -14C54 -20 54 18 24 14" fill="none" stroke="{amber}" stroke-width="9"/><path d="M-38 -26H36C36 14 22 30 -1 30C-24 30 -38 14 -38 -26Z" fill="{amber}"/><ellipse cx="-1" cy="-26" rx="37" ry="9" fill="{gold}"/><ellipse cx="-1" cy="-25" rx="29" ry="5.500" fill="#8A5A0B"/></g>'
     key = f'<g transform="translate(74 634) rotate(38)" fill="none" stroke="{amber}" stroke-width="9" stroke-linecap="round"><circle r="15"/><path d="M15 0H62M48 2V15M60 2V13"/></g>'
+    # The library puts its marks into the top corners, so the title begins below them.
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900"><defs>{clip}</defs><rect width="600" height="900" fill="{violet}"/>{rings}
 {card(520, 486, 19, '#D93A40', 'heart')}{card(548, 604, -28, ink, 'spade', .72)}{cup}{key}<g clip-path="url(#in)">{rabbit}</g><g transform="translate(0 14)">{paws}{watch}</g>
-{words('Alice’s', 700, 158, 44, 176, '#FFFFFF', 512)}{words('Adventures in', 600, 58, 48, 246, lilac)}{words('Wonderland', 700, 120, 46, 344, '#FFFFFF', 508)}
+{words('Alice’s', 700, 134, 44, 204, '#FFFFFF')}{words('Adventures in', 600, 54, 47, 266, lilac)}{words('Wonderland', 700, 120, 46, 356, '#FFFFFF', 500)}
 {words(AUTHOR, 700, 34, 48, 878, '#FFFFFF')}</svg>'''
     big = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=1600))).convert('RGB').resize((800, 1200), Image.LANCZOS)
     out = io.BytesIO()

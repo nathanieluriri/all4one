@@ -28,7 +28,7 @@ void main() {
       }
     }
 
-    await a4.main(['--data=${p.join(dir.path, 'data')}']);
+    await a4.main(['--data=${p.join(dir.path, 'data')}', '--no-welcome']);
     await wait(2);
     await importPaths([book.path]);
     final i = app.lib.everything.single;

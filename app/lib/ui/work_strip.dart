@@ -145,7 +145,10 @@ class _WorkStripState extends State<WorkStrip> {
   @override
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) stripHeight.value = _shown.isEmpty ? 0 : (context.size?.height ?? 0) - (widget.safe ? MediaQuery.paddingOf(context).bottom : 0);
+      if (!mounted) return;
+      // Under a page that covers it, it has no new size yet.
+      final box = context.findRenderObject();
+      stripHeight.value = _shown.isEmpty || box is! RenderBox || !box.hasSize ? 0 : box.size.height - (widget.safe ? MediaQuery.paddingOf(context).bottom : 0);
     });
     if (_shown.isEmpty) return const SizedBox(width: double.infinity);
     final c = context.c, one = _shown.length == 1 ? _shown.single : null;

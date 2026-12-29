@@ -66,7 +66,7 @@ void main() {
     Pack pack(String id, List<int> data) => Pack(id, id, 'http://127.0.0.1:${http.port}/$id', data.length, '${sha256.convert(data)}', const ['words.txt']);
     final slow = pack('big', big), small = pack('small', _small);
 
-    await a4.main(['--data=${p.join(dir.path, 'data')}']);
+    await a4.main(['--data=${p.join(dir.path, 'data')}', '--no-welcome']);
     await wait(2);
     final book = File(p.join(dir.path, 'tiny.epub'))..writeAsBytesSync(base64Decode(fixtures['tiny.epub']!));
     final sound = File(p.join(dir.path, 'hum.wav'))..writeAsBytesSync(_hum(20 * 60));

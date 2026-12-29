@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -120,6 +119,10 @@ void _film(Map<String, String> env) {
         }
         // Pictures and files come in real time.
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      }
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+        await t.pump(Duration.zero);
       }
       await t.pump(const Duration(microseconds: 33333));
     }
