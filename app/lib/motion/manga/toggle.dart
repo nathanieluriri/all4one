@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../kit.dart';
+import 'small.dart';
 import 'toggle_poses.dart';
 
 final mangaToggle = Control(
@@ -29,9 +30,9 @@ const _onEnd = 48.0, _offEnd = 19.0, _onHit = 12.5, _offHit = 8.5;
 
 /// One way across: which way, how far in drawings, and how fast.
 class _Flip {
-  _Flip(this.on, this.f, {this.seed = 0, this.from = 160, this.held = false});
+  _Flip(this.on, this.f, {this.seed = 0, this.held = false});
   final bool on;
-  final double seed, from;
+  final double seed;
   double f, rate = 1, k = 1;
   bool held;
   double get end => on ? _onEnd : _offEnd;
@@ -98,9 +99,8 @@ class _MangaToggleState extends State<MangaToggle> with FxControl {
     } else if (n.f < (n.on ? _onHit : _offHit)) {
       n.rate = n.on == on ? 1 : -1.5;
     } else {
-      final from = n.on && n.f < 29 ? _floodTop(n.f) : 160.0;
       _was = _still ? null : n;
-      _now = _Flip(on, 0, seed: rnd(1000), from: from);
+      _now = _Flip(on, 0, seed: rnd(1000));
       _beat = 0;
     }
     wake();
@@ -147,7 +147,8 @@ class _MangaToggleState extends State<MangaToggle> with FxControl {
       Haptic.beat();
       shout(_box.center(Offset.zero));
     }
-    if (n.on && at(17)) front.sfx('kachi', const Offset(-22, -20), or: const Offset(-22, 62), size: 56, rot: -.1, life: .5);
+    // Straight over the switch, where a row has no words to cover.
+    if (n.on && at(15) && freshWord()) front.sfx('kachi', const Offset(26, -24), or: const Offset(26, 58), size: 56, rot: -.1, life: .5);
     if (!n.on && at(9)) {
       Haptic.tick();
       front.puff(const Offset(-3, 22), size: 5, n: 3, v: const Offset(-26, -6), life: .5);
@@ -263,8 +264,6 @@ List<_Dot> _trace(List<double> p, [Set<int> cut = const {}]) {
 }
 
 Path _path(List<_Dot> dots) => poly([for (final d in dots) d.$1]);
-
-double _floodTop(double f) => _table(f, const [(25.5, 292), (26, 262), (27, 236), (28, 202), (29, 160)]);
 
 const _teeth = {7, 8, 9, 11, 13, 14, 15, 0}, _tornTeeth = {2, 3, 7, 10, 11}, _crownCuts = {3, 5, 10, 14, 17, 22, 24};
 const _fingers = [[12, 13, 14, 15, 16], [19, 20, 21], [24, 25, 26], [31, 32, 33], [38, 39, 40]];
@@ -528,7 +527,7 @@ class _Drawing {
       ..clipRRect(_inside)
       ..drawRect(const Rect.fromLTWH(40, 176, 224, 110), flat(full ? d.full : d.empty));
     if (dr != null && !empty && dr.f < 14.5) {
-      final t = dr.f, y = t < 1.5 ? dr.from : lerp(dr.from, 296, pow(_soft(span(t, 1.5, 14)), .9).toDouble());
+      final t = dr.f, y = t < 1.5 ? 160.0 : lerp(160, 296, pow(_soft(span(t, 1.5, 14)), .9).toDouble());
       if (y < 172) {
         c.drawRect(const Rect.fromLTWH(40, 176, 224, 110), flat(d.full));
       } else {
@@ -536,11 +535,8 @@ class _Drawing {
         _water((x) => y - 5.5 * cos(turn(x)) * span(t, 2, 5) * (1 - span(t, 8.6, 11.4)) + (x - 150) * .16 * sin(t * .52), turn, 44, 257, foam: 7, body: d.full);
       }
     }
-    if (sp == now && s > 25.5 && s < 29) {
-      final y = _floodTop(s);
-      double turn(double x) => (x - s * 11) / 74 * tau;
-      _water((x) => y - 5 * cos(turn(x)) + (150 - x) * .2, turn, 44, 257, foam: 4.5, body: d.full, currents: false);
-    }
+    // The knob drags the colour in behind it: a switch must say at once that it is on, and the water is only for show.
+    if (now.on && !full && f > 4) c.drawRect(Rect.fromLTRB(40, 176, lerp(96, 264, span(f, 4, _onHit)), 286), flat(d.full));
     List<_Dot>? wave_;
     final loose = wet && s >= 24;
     if (wet && !loose) {

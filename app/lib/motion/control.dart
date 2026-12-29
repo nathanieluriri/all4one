@@ -100,7 +100,7 @@ List<Act> run(double at, double seconds, double from, double to) => [
 
 /// What happens at which second, and the moments worth a picture.
 class Film {
-  const Film(this.data, {this.acts = const [], this.shots = const [0, .15, .25, .35, .55, .95], this.size = const Size(240, 180), this.width, this.start, this.pose, this.show});
+  const Film(this.data, {this.acts = const [], this.shots = const [0, .15, .25, .35, .55, .95], this.size = const Size(240, 180), this.width, this.air = 14, this.most, this.start, this.pose, this.show});
 
   /// What the control is given, made again whenever the toy changes.
   final Object Function(Toy toy) data;
@@ -110,6 +110,11 @@ class Film {
   /// The picture, and how wide the control may be in it.
   final Size size;
   final double? width;
+
+  /// How much room it needs over itself where it stands under words, in the settings, and how high it may get there when
+  /// it would take all there is.
+  final double air;
+  final double? most;
   final void Function(Toy toy)? start;
 
   /// How it stands in the settings and the gallery until somebody touches it, like a bar that is half full.

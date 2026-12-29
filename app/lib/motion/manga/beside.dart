@@ -37,13 +37,16 @@ class Beside extends SingleChildLayoutDelegate {
 class Mirrored extends Fx {
   Mirrored(Fx fx, this.y) : super(fx.layer, fx.p, fx.power);
   final double y;
-  @override
-  void add(double life, Draw draw, {bool loud = false}) => super.add(life, (c, k, t) {
+  Draw _turned(Draw draw) => (c, k, t) {
         c
           ..translate(0, y * 2)
           ..scale(1, -1);
         draw(c, k, t);
-      }, loud: loud);
+      };
+  @override
+  void add(double life, Draw draw, {bool loud = false}) => super.add(life, _turned(draw), loud: loud);
+  @override
+  void cut(double life, Draw draw) => super.cut(life, _turned(draw));
 }
 
 /// Shows only a part of [child] while it opens and shuts. The part that can't be seen yet already hears taps.

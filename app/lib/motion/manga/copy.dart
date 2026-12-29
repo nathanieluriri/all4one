@@ -94,7 +94,7 @@ class _MangaCopyState extends State<MangaCopy> with FxControl {
     }
     shout(mid);
     rear.sized(u).impactFlash(mid, r: 122, life: .24);
-    front.sized(u).sfx('kasha', mid + const Offset(-52, -72), or: mid + const Offset(-52, 72), size: 142, rot: -.1, life: .46);
+    front.sized(u).sfx('kasha', mid + const Offset(-64, -72), or: mid + const Offset(-64, 72), size: 126, rot: -.1, life: .34);
     after(.09, () => shot == _shots ? _drop(mid, u) : null);
   }
 

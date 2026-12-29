@@ -8,7 +8,7 @@ import 'dialog.dart' show slabs;
 final Control mangaSelect = Control(
   Style.manga,
   'select',
-  words: ['shupa', 'patapata', 'pachin'],
+  words: ['patapata', 'pachin'],
   leave: .26,
   skins: [Skin<MenuData>(MangaSelect.new)],
   film: Film(
@@ -16,6 +16,7 @@ final Control mangaSelect = Control(
     acts: [...tap(.05, y: .28, hold: .05), ...tap(1.6, y: .575, hold: .05)],
     shots: const [0, .12, .15, .19, .24, .3, .4, .6, 1.4, 1.68, 1.78, 1.84, 1.95, 2.15],
     size: const Size(320, 350),
+    most: 100,
     show: (context, toy) => Align(
       alignment: const Alignment(0, -.5),
       child: Opener('Sort by', (context, from) => Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: mangaSelect, from: from, role: toy.role, items: [MenuItem('Last opened', A4Icons.clock, () {}), MenuItem('Title', A4Icons.type, () {}), MenuItem('Delete', A4Icons.trash2, () {}, danger: true)]))),
@@ -35,7 +36,7 @@ class MangaSelect extends StatefulWidget {
 class _MangaSelectState extends State<MangaSelect> with FxControl {
   final _card = GlobalKey();
   final _high = Spring(1, 420, 18);
-  late final _lines = [for (final _ in d.items) Spring(0, 380, 17)];
+  late final _lines = [for (final _ in d.items) Spring(1, 380, 17)];
   late final _keys = [for (final _ in d.items) GlobalKey()];
   late final _wait = [for (final _ in d.items) 0.0];
   MenuItem? _picked;
@@ -87,14 +88,14 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
       _t = 0;
       _cut(r);
     }
-    if (!_seen && !_shut && _t >= .03) _flap();
+    if (!_seen && !_shut && _t >= .045) _flap();
     for (final (i, s) in _lines.indexed) {
       if (_wait[i] > 0 && (_wait[i] -= dt) <= 0) _fall(i);
       if (_wait[i] <= 0) s.step(dt);
     }
     if (_shut) {
       final from = _picked == null ? .0 : .09;
-      if (_t >= from && !_clapped) _clap();
+      if (_t >= from + .055 && !_clapped) _clap();
       _high.x = 1 - inn(clamp01((_t - from) / .08));
       if (_t > from + .08) _seen = false;
       return _seen;
@@ -107,15 +108,14 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
     if (strike() == 0) return;
     Haptic.beat();
     final up = _above(r), side = up ? -1.0 : 1.0, edge = up ? r.bottom + 8 : r.top - 8, at = Offset(r.center.dx, edge), f = up ? Mirrored(front, edge) : front;
-    f.seamSlash(at - Offset(0, up ? -14 : 14), w: r.width + 20, life: .16);
+    f.seamSlash(at - Offset(0, up ? -14 : 14), w: r.width + 20, life: .11);
     front
       ..shards(Offset(r.left + 8, edge + 14 * side), n: 4, speed: 145, size: 5.2, dir: pi + .7 * side, arc: 1.3, life: .34)
-      ..shards(Offset(r.right - 4, edge - 4 * side), n: 4, speed: 155, size: 5.2, dir: -.5 * side, arc: 1.3, life: .34)
-      ..sfx('shupa', Offset(d.from.left - 44, d.from.center.dy), or: Offset(d.from.center.dx, edge - (d.from.height + 34) * side), size: 92, rot: -.14, life: .32);
+      ..shards(Offset(r.right - 4, edge - 4 * side), n: 4, speed: 155, size: 5.2, dir: -.5 * side, arc: 1.3, life: .34);
     shout(at, true);
   }
 
-  /// The menu springs open and its lines drop in.
+  /// The menu springs open and its lines flap down, the first one first, so that nothing stands in another one's place.
   void _flap() {
     _seen = true;
     _high.x = .62;
@@ -124,7 +124,7 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
     final up = _above(r), side = up ? -1.0 : 1.0, near = up ? r.bottom : r.top, far = up ? r.top : r.bottom, gap = min(.03, .16 / max(1, _lines.length));
     for (var i = 0; i < _lines.length; i++) {
       final n = up ? _lines.length - 1 - i : i;
-      _lines[i].x = -54 * side;
+      _lines[i].x = 0;
       _wait[i] = n * gap + .001;
     }
     front
@@ -144,7 +144,7 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
     final r = _rect;
     if (r == null) return;
     final up = _above(r), side = up ? -1.0 : 1.0, y = r.top + r.height * (i + .5) / _lines.length;
-    _lines[i].v = 600 * side;
+    _lines[i].v = 11;
     // The streaks run beside the words and not across them.
     for (final x in [r.left - 5, r.right + 6]) {
       front.lines(Offset(x, y - 16 * side), n: 2, dir: side * pi / 2, len: 40, spread: 5, life: .2);
@@ -225,15 +225,14 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
       key: key,
       listenable: frame,
       builder: (context, child) {
-        final s = _lines[i], tall = 1.0 + min(.45, s.v.abs() * .00055);
+        final x = _lines[i].x, r = x == 1 ? null : _rect;
         return Transform(
-          transform: Matrix4.translationValues(0, s.x, 0)..scaleByDouble(1 / sqrt(tall), tall, 1, 1),
-          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(1 / sqrt(max(1, x)), x.clamp(.001, 1.35), 1),
+          alignment: r != null && _above(r) ? Alignment.bottomCenter : Alignment.topCenter,
           transformHitTests: false,
           child: child,
         );
       },
-      // Opaque, since each line falls over the ones before it.
       child: ColoredBox(
         color: context.c.dark ? context.c.surface3 : context.c.surface,
         child: MenuLine(

@@ -172,10 +172,11 @@ class _MangaHoldButtonState extends State<MangaHoldButton> with FxControl {
     }
     shout(mid);
     rear.inkBurst(mid, r: 136, spikes: 15, life: .44, twice: true);
+    // Calm throws nothing else, and there the ring must not cross what is done.
+    (stage.strength.loud ? front : rear).ring(mid, rx: 116, ry: 36, rot: rnd(-.38, -.26), life: .4, w: 11);
     front
       ..smokePlume(mid, ang: -.78 + rnd(-.1, .1), startR: 48, len: 118, headR: 27, life: .62)
       ..smokePlume(mid, ang: 2.36 + rnd(-.1, .1), startR: 48, len: 118, headR: 27, life: .62)
-      ..ring(mid, rx: 116, ry: 36, rot: rnd(-.38, -.26), life: .4, w: 11)
       ..yutaponCubes(mid, n: 8, speed: 270, size: 15, life: .72, grav: 300, spread: 40, focal: 175)
       ..shards(mid, n: 7, speed: 250, size: 7.5, dir: 0, arc: tau, grav: 220, life: .66);
     _shatter(s);

@@ -40,6 +40,10 @@ class _MangaDialState extends State<MangaDial> with FxControl {
   late double _trail = _ang.x, _v = widget.data.value;
   double _t = 0, _pulse = 0, _burst = 0, _cool = 0, _live = 0, _last = 0;
   int? _pointer;
+
+  /// How far each number has stepped aside for the needle, in degrees.
+  late var _aside = _steps();
+  List<Spring> _steps() => [for (final (at, _) in _figures(d)) Spring(dodge(at, _angle(d.part)), 420, 26)];
   bool _ring = false;
 
   AmountData get d => widget.data;
@@ -56,6 +60,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
   @override
   void didUpdateWidget(MangaDial old) {
     super.didUpdateWidget(old);
+    if (d.min != old.data.min || d.max != old.data.max || d.steps != old.data.steps) _aside = _steps();
     if ((d.value - _v).abs() < 1e-9 && d.min == old.data.min && d.max == old.data.max) return;
     _v = d.value;
     _ang.to = _angle(d.part);
@@ -71,6 +76,11 @@ class _MangaDialState extends State<MangaDial> with FxControl {
     for (final s in [_ang, _squash, _pop]) {
       s.step(dt);
     }
+    for (final (i, (at, _)) in _figures(d).indexed) {
+      _aside[i]
+        ..to = dodge(at, _ang.to)
+        ..step(dt);
+    }
     if (!lively) {
       _trail = _ang.x;
       _live = _burst = 0;
@@ -85,7 +95,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
         _spark();
       }
     }
-    return _live > 0 || _burst > 0 || _trail != _ang.x || ![_ang, _squash, _pop].every((s) => s.rests);
+    return _live > 0 || _burst > 0 || _trail != _ang.x || ![_ang, _squash, _pop].every((s) => s.rests) || _aside.any((s) => !s.rests);
   }
 
   // ---------------------------------------------------------------- the hand
@@ -293,6 +303,24 @@ class _MangaDialState extends State<MangaDial> with FxControl {
   }
 }
 
+/// The whole numbers and where they stand, as long as there are few.
+List<(double angle, int number)> _figures(AmountData d) {
+  if (d.max - d.min > 12) return const [];
+  final long = _marks(d).long;
+  return [
+    for (var i = 0; i <= long; i++)
+      if (d.min + (d.max - d.min) * i / long case final v when (v - v.roundToDouble()).abs() < 1e-6) (_MangaDialState._angle(i / long), v.round()),
+  ];
+}
+
+/// The needle must not lie across a number: it goes to the side it is on already, and at the ends to where there is room.
+double dodge(double at, double needle) {
+  const room = 17.0;
+  final by = needle - at;
+  if (by.abs() >= room) return 0;
+  return by > 0 && at > _low + 1 || at > _high - 1 ? by - room : by + room;
+}
+
 /// How many long strokes there are, so that they stand at round numbers where that is possible, and how many short ones
 /// lie between two of them.
 ({int long, int short}) _marks(AmountData d) {
@@ -318,7 +346,6 @@ class _Gauge extends CustomPainter {
   final ({int long, int short}) marks;
   late final _ink = on ? mangaInk(a, p) : a.text3;
   late final _strokes = _ticks();
-  late final _numbers = _figures();
 
   static Path _arc(double r, double from, double to) => Path()..addArc(Rect.fromCircle(center: _c, radius: r), _rad(from), (to - from) * pi / 180);
   static Path _wedge(double r, double from, double to) => Path()
@@ -337,16 +364,10 @@ class _Gauge extends CustomPainter {
     return (long, short);
   }
 
-  /// The whole numbers, as long as there are few.
-  List<(Offset, TextPainter)> _figures() {
-    final d = s.d;
-    if (d.max - d.min > 12) return const [];
-    return [
-      for (var i = 0; i <= marks.long; i++)
-        if (d.min + (d.max - d.min) * i / marks.long case final v when (v - v.roundToDouble()).abs() < 1e-6)
-          (_c + _out(_MangaDialState._angle(i / marks.long), 50), TextPainter(textDirection: TextDirection.ltr, text: TextSpan(text: '${v.round()}', style: T.labelM.copyWith(fontSize: 12, height: 1, letterSpacing: 0, color: a.text2, fontWeight: FontWeight.w700)))..layout()),
-    ];
-  }
+  late final _numbers = [
+    for (final (at, n) in _figures(s.d))
+      (at, TextPainter(textDirection: TextDirection.ltr, text: TextSpan(text: '$n', style: T.labelM.copyWith(fontSize: 12, height: 1, letterSpacing: 0, color: a.text2, fontWeight: FontWeight.w700)))..layout()),
+  ];
 
   @override
   void paint(Canvas c, Size size) {
@@ -377,8 +398,8 @@ class _Gauge extends CustomPainter {
         ..drawPath(_arc(84, a0 - way * 12, at + way * 8), line)
         ..drawPath(_arc(92, a0 + way * 18, at + way * 16), line);
     }
-    for (final (o, t) in _numbers) {
-      t.paint(c, o - Offset(t.width / 2, t.height / 2));
+    for (final (i, (at, t)) in _numbers.indexed) {
+      t.paint(c, _c + _out(at + s._aside[i].x, 50) - Offset(t.width / 2, t.height / 2));
     }
     c
       ..drawPath(_strokes.$2, pen(_ink, 1.7))

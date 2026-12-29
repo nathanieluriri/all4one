@@ -71,7 +71,10 @@ class _Slab extends StatefulWidget {
 }
 
 class _SlabState extends State<_Slab> with FxControl {
-  static const _drop = .1, _zip = .09;
+  static const _drop = .1;
+
+  /// The blade takes over from the squeezed card at once. Without one the card has to go all the way by itself.
+  double get _zip => stage.strength.loud ? .09 : .17;
   final _fall = Spring(0, 380, 18), _wide = Spring(1, 440, 15), _high = Spring(1, 440, 17), _tip = Spring(0, 320, 14), _turn = Spring(0, 340, 14), _bow = Spring(0, 300, 12);
   final _scroll = ScrollController();
   double _t = 0;
@@ -217,6 +220,7 @@ class _SlabState extends State<_Slab> with FxControl {
     if (!lively || s == null || strike() == 0) return wake();
     Haptic.tick();
     final mid = s.center(Offset.zero), high = min(150.0, s.height * .7);
+    if (!stage.strength.loud) after(.12, () => front.puff(mid - const Offset(0, 14), size: 15, n: 5, v: const Offset(0, -34), life: .42));
     after(.035, () => front
       ..dialogZipDismiss(Offset(mid.dx, mid.dy + 4), bladeW: 58, bladeH: high, tailH: 150, life: .38)
       ..sfx('shu', Offset(mid.dx + 92, mid.dy - 8), size: 98, rot: -.06, life: .4));
@@ -232,7 +236,7 @@ class _SlabState extends State<_Slab> with FxControl {
       builder: (context, child) {
         final at = _gone ? inn(clamp01(_t / _zip)) : 0.0;
         // Squeezed to the width of the blade that takes over.
-        final w = _wide.x * lerp(1, .16, at), h = _high.x * lerp(1, 1.12, at);
+        final loud = stage.strength.loud, w = _wide.x * lerp(1, loud ? .16 : .02, at), h = _high.x * lerp(1, loud ? 1.12 : .5, at);
         return Visibility.maintain(
           visible: !_gone || (lively && at < 1),
           child: Transform(

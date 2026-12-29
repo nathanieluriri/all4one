@@ -92,17 +92,17 @@ class _MangaTabsState extends State<MangaTabs> with FxControl {
     _way = _hurt = true;
     _hop.x = -4;
     wake();
-    _show(true);
+    _show(true, i);
   }
 
   /// Rolls a long row so that the open tab and a bit of its neighbours are seen.
-  void _show(bool roll) {
+  void _show(bool roll, [int? to]) {
     if (_bar || !_scroll.hasClients || !_scroll.position.hasContentDimensions) return;
-    final r = _slots.of(d.index, _inner.currentContext?.findRenderObject()), p = _scroll.position;
+    final r = _slots.of(to ?? d.index, _inner.currentContext?.findRenderObject()), p = _scroll.position;
     if (r == null) return;
-    final to = (r.center.dx - p.viewportDimension / 2).clamp(p.minScrollExtent, p.maxScrollExtent);
-    if ((to - p.pixels).abs() < 1) return;
-    roll && lively ? _scroll.animateTo(to, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic) : _scroll.jumpTo(to);
+    final at = (r.center.dx - p.viewportDimension / 2).clamp(p.minScrollExtent, p.maxScrollExtent);
+    if ((at - p.pixels).abs() < 1) return;
+    roll && lively ? _scroll.animateTo(at, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic) : _scroll.jumpTo(at);
   }
 
   void _pick(int i) {
@@ -226,6 +226,7 @@ class _MangaTabsState extends State<MangaTabs> with FxControl {
       label: o.count == null ? o.label : '${o.label}, ${o.count}',
       selected: on,
       radius: 12,
+      gap: -3,
       onTap: () => _pick(i),
       onDown: (_) {
         _down = i;

@@ -16,6 +16,7 @@ final Control mangaPopover = Control(
     acts: [...tap(.05, y: .28, hold: .05), ...tap(1.6, y: .58, hold: .05)],
     shots: const [0, .14, .18, .24, .32, .42, .55, 1.4, 1.7, 1.78, 1.86, 1.94, 2.06],
     size: const Size(320, 380),
+    most: 100,
     show: (context, toy) => Align(
       alignment: const Alignment(0, -.5),
       child: Opener('Actions', (context, from) => Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: mangaPopover, from: from, role: toy.role, items: [MenuItem('Bookmark', A4Icons.bookmark, () {}), MenuItem('Share a quote', A4Icons.share, () {}), MenuItem('Sleep timer', A4Icons.moon, () {})]))),
