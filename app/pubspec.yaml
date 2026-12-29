@@ -54,6 +54,7 @@ flutter:
     - assets/voices/
     - assets/buddies/
     - assets/words/
+    - assets/lang/
     - assets/motion/cartoon/
     - assets/motion/cockpit/
   fonts:

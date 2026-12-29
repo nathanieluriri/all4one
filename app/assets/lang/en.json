@@ -1,0 +1,4 @@
+{
+  "common.books": {"one": "{n} book", "other": "{n} books"},
+  "common.cancel": "Cancel"
+}

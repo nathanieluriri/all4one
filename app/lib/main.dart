@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'data/lang.dart';
 import 'data/settings.dart';
 import 'demo/demo.dart';
 import 'demo/frames.dart';
@@ -40,6 +41,7 @@ Future<void> main(List<String> args) async {
   final wait = demo && (Platform.environment['A4_GO'] ?? '').startsWith('wait') ? DemoWait.of(Platform.environment['A4_GO']!) : null;
   app = App.open(dir, narrator: wait?.narrator);
   demoWait = wait;
+  await Lang.use(demo ? Platform.environment['A4_LANG'] ?? 'en' : app.settings.lang);
   if (demo) {
     await seedDemo(app);
     dressDemo(app);
