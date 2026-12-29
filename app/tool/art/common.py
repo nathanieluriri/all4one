@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-ART = Path(os.environ.get('ART_SOURCE', '/home/claude/originals'))
+ART = Path(os.environ['ART_SOURCE'])
 COCKPIT, HOSE = ART / 'cockpit-ui' / 'art', ART / 'rubber-hose-ui' / 'art'
 WORK = Path(os.environ.get('ART_WORK', '/tmp/a4-art'))
 CLEAN, FULL = WORK / 'clean', WORK / 'full'
