@@ -8,7 +8,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 const [specFile, outDir, only] = process.argv.slice(2), spec = JSON.parse(fs.readFileSync(specFile, 'utf8')), base = process.env.BASE || 'http://127.0.0.1:8123';
 const shots = spec.shots.filter((s) => !only || only.split(',').includes(s.name)), out = path.resolve(outDir); fs.mkdirSync(out, { recursive: true });
 
-// One clock for the page: frames, timers, CSS animations and video clips all follow it. It stands still until it is told to run, so every run gives the same pictures.
+// One clock for the page: frames, timers, CSS animations and video clips all follow it. It stands still until it is told to run, so two runs differ by a few edge pixels at most.
 function clock() {
   let now = 1000, ids = 1, frames = new Map(), seed = 7; const timers = new Map(), roots = new Set([document]), born = new WeakMap(), clips = new Map(), paper = new Set();
   const raf = window.requestAnimationFrame.bind(window), wait = window.setTimeout.bind(window), date = Date.now();
