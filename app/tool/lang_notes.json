@@ -404,6 +404,7 @@
   "motion.strength.calm": "motion.strength.*: how lively the animations are. Three stand side by side on a phone: up to 12 characters.",
   "motion.try.bim": "motion.try.bim, .bam, .boom: three choices to try, any funny sounds. Up to 6 characters.",
   "motion.try.button": "A button to try. Up to 14 characters.",
+  "motion.tryAs": "On the page where every animation can be tried, over four small buttons: Reading, Light, Normal, English. Each tap changes one of them.",
   "motion.useHere": "Button: let this place wear this control. Up to 14 characters.",
   "motion.words": "The words of a comic, like BOOM. Up to 24 characters.",
   "narration.back": "A button: reads the sentence before this one.",

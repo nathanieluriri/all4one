@@ -249,7 +249,6 @@ class _CockpitStepperState extends State<CockpitStepper> with FxControl, Painted
           onIncrease: _can(1) ? () => _key(1) : null,
           onDecrease: _can(-1) ? () => _key(-1) : null,
           onTap: on ? d.onAsk : null,
-          excludeSemantics: true,
           child: FocusableActionDetector(
             enabled: on,
             onShowFocusHighlight: (v) => setState(() => _ring = v),
@@ -265,7 +264,7 @@ class _CockpitStepperState extends State<CockpitStepper> with FxControl, Painted
               _By: CallbackAction<_By>(onInvoke: (i) => _key(i.by)),
               if (d.onAsk != null) ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => d.onAsk!()),
             },
-            child: CustomPaint(
+            child: ExcludeSemantics(child: CustomPaint(
               painter: FxPainter((c, s) => _paint(c, s, p), frame),
               foregroundPainter: _ring ? _Ring(keys, p.night ? const Color(0xFFFFFFFF) : context.c.accent) : null,
               child: SizedBox.fromSize(
@@ -276,7 +275,7 @@ class _CockpitStepperState extends State<CockpitStepper> with FxControl, Painted
                   Positioned(left: b, top: 0, bottom: 0, width: min(size.width - b, keys.right - b + 14), child: side(1)),
                 ]),
               ),
-            ),
+            )),
           ),
         ),
       );

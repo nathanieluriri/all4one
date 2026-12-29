@@ -78,7 +78,7 @@ class _MangaCopyState extends State<MangaCopy> with FxControl {
 - **Colours** come from `colors` (drawing), `role.main(context.c)`, `role.box(context.c)` and `context.c`. Never write a colour, except the few that the original paints in real ones. Text on a fill: `role.onMain`, `role.onBox`. Bare lines on the page: `colors.bare`.
 - **Text is the app's** (`T.`), real `Text`, never drawn into a path. Only `sfx` shouts. A word never is the only sign that something happened, and stays off what must be read then.
 - **Meaning stays**: a label for screen readers (`Touch.label`, `toggled`, `selected`, or `Semantics`), the keyboard, a focus ring, 44 px to hit.
-- **Never twice the same**: some chance in angles, sizes and counts. Quick repeats shrink and the fourth is big; `strike()` does that for all you throw after it.
+- **Never twice the same**: some chance in angles, sizes and counts. When the finger quickly presses the same thing again the answer shrinks, and the fourth is big; `strike()` does that for all you throw after it. The beats of one story are no repeats, however fast they come. Give different answers of one control a name each, `strike('open')` and `strike('pick')`, so that a quick pick doesn't count as a second opening.
 - **One word at a time**: a new one takes the place of the one that still stands, and `strike()` sends the blades and bursts of the last reaction away. Several controls that follow each other, like notes, share one `Said` (see `manga/toast.dart`). Give what belongs to one word some time before the next. What is pressed all day asks `freshWord()` first.
 - **Unseen is unheard**: `strike()` is 0 and nothing is thrown while the control is scrolled away, cut off or put away (`seen`).
 - **Calm keeps the way**: `loud: true` leaves a piece out, so nothing that carries a movement may say it. Things still leave by shrinking.
@@ -87,7 +87,7 @@ class _MangaCopyState extends State<MangaCopy> with FxControl {
 
 ## The pieces
 
-**`FxControl`** (mixin): `move(dt)`, `wake()`, `frame` (for `ListenableBuilder` or `CustomPainter(repaint:)`), `front` and `rear` (`Fx` over and behind), `staged(child)` or, in a painter of your own, `behind(canvas)`, `strike()` (begins a reaction, answers its power), `after(sec, fn)`, `shout(at, cut)` (the buddy reacts; `cut` for slashes), `colors`, `lively`, `box`, `spot`. Hang what is not tied to a control on `stage.fx(role.colors(c))`, in app coordinates.
+**`FxControl`** (mixin): `move(dt)`, `wake()`, `frame` (for `ListenableBuilder` or `CustomPainter(repaint:)`), `front` and `rear` (`Fx` over and behind), `staged(child)` or, in a painter of your own, `behind(canvas)`, `strike([beat])` (begins a reaction, answers its power), `after(sec, fn)`, `shout(at, cut)` (the buddy reacts; `cut` for slashes), `colors`, `lively`, `box`, `spot`. Hang what is not tied to a control on `stage.fx(role.colors(c))`, in app coordinates.
 
 **`Spring(x, stiff, damp)`**: set `.to`, call `.step(dt)`, read `.x`; `.x = 1.2` gives it a kick; `.rests`.
 
@@ -150,7 +150,7 @@ class _CartoonRadioState extends State<CartoonRadio> with FxControl, Painted {
 
 `art` is null until all of them are decoded, some frames after the first. Until then paint nothing, but have your size and take taps. When the role changes, the old pictures stay until the new ones are there; when only your list changes, call `refresh()`. `arrived()` is called once, for something that has to start by itself. Pictures that nobody holds leave the memory.
 
-**Colours.** A picture is painted in violet and turned into amber, red or green when it is drawn, by a matrix in `art.json`; where that was not good enough, a role has a file of its own or a patch. You see nothing of this: `Art` was taken for a role and draws in it. `role:` of a single `place` overrides it. These have no role and are always the same: birds, bulb, trombone, note, check, pen, drop, puff, toast, balloon, the radio that is not picked, the tab that is, hands and shoes. `star-0` and `spark` were painted gold and turn violet in `read`; give them `role: FxRole.listen` if they shall be gold. There is no green: `FxRole.done` shows the violet picture, and `role.light` gives green light in the cockpit. Use `alert` with `FxRole.danger`.
+**Colours.** A picture is painted in violet and turned into amber, red or green when it is drawn, by a matrix in `art.json`; where that was not good enough, a role has a file of its own or a patch. You see nothing of this: `Art` was taken for a role and draws in it. `role:` of a single `place` overrides it. These have no role and are always the same: birds, bulb, trombone, note, check, pen, drop, puff, toast, balloon, the radio that is not picked, the tab that is shut, hands and shoes. `star-0` and `spark` were painted gold and turn violet in `read`; give them `role: FxRole.listen` if they shall be gold. There is no green: `FxRole.done` shows the violet picture, and `role.light` gives green light in the cockpit. Use `alert` with `FxRole.danger`.
 
 **Words.** No picture has any, so you write them into the slots, in the reader's language. What a picture itself says comes from `Signs.of(key)`; what the control is about comes from its data. A word starts at the size of the old one, shrinks until it fits, and is left out (null) when it would be smaller than `least` points. So nothing may depend on it: say it in `Touch.label` too. Text to be read, like a note or a hint, needs `least: 9` or more; if it does not fit, make the picture larger or put a real `Text` over it.
 
@@ -231,6 +231,7 @@ cutIn(c, art, 'launch-cutin', Rect.fromLTWH(0, h * .15, w, h * .5), _since - .42
 | `deck.at` `box` `spot` `spots` `points` | where things are, in points: a part, a rectangle of the page, one place in a part, several, several points. `on:` for a part that you put somewhere else |
 | `mount(as:, on:, shadow:)` `write` `signs` `caution` | a part, another picture in its place, elsewhere; a word in a slot; all words of a sheet; the plate |
 | `Screen.draw` | light on a dark glass, `wide` units across. In it `block`, `line`, `warn`, `text` (coarse dots, any language), `snow`; `ink`, `soft`; `flash: true` turns it round |
+| `Struck(() => hit, frame, p, child:)` | goes round real text that lies over the panel, so that it turns light and dark round with `impactFrames` |
 | `lamp` `glow` `lit` | a lamp that is on, round or a `cell`; light that falls on a part for a moment; a key lit through its paint |
 | `impactFrames` `cutIn` `shake` | the reactions; when they come is in `cockpit/loading.dart`: hit at 0, word at .168, band from .42 for 1.5 s. Calm has no impact and no band |
 | `slam(front, 'don', at)` | the word that falls onto the panel, 2.4 times too large first. Throw it at .168, after the impact |

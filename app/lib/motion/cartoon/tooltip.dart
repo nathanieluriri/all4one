@@ -74,7 +74,9 @@ class _CartoonTooltipState extends State<CartoonTooltip> with FxControl, Painted
       if (d.leaving.value || _side == 0) return;
       Haptic.tick();
       final mouth = _nest + Offset(_side * 8, -_bird * .75);
-      if (freshWord() && mouth.dx > 40 && mouth.dx < stage.size.width - 40) front.sfx('tweet', mouth + Offset(_side * 12, -12), or: mouth + Offset(_side * 12, 44), size: 50, rot: .06, life: .5);
+      // At the edge of the screen it stands over the bird, not on the words.
+      final tight = mouth.dx < 40 || mouth.dx > stage.size.width - 40, at = tight ? Offset(mouth.dx, min(mouth.dy - 14, _box.top - 16)) : mouth + Offset(_side * 12, -12);
+      if (freshWord()) front.sfx('tweet', at, or: mouth + Offset(_side * 12, 44), size: 50, rot: .06, life: .5);
     });
   }
 

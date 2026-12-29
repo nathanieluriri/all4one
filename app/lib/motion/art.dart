@@ -359,7 +359,18 @@ class Art {
   /// Writes into a slot of a picture that was drawn into [to]. It starts at the size of the old word, shrinks until it
   /// fits the room, and breaks where the slot has more than one line. Answers how wide it became, or null when it would
   /// be too small to read and was left out.
-  double? write(Canvas c, String name, String key, String text, Rect to, {Color? color, TextStyle? style, double least = 5, bool upper = false}) {
+  double? write(Canvas c, String name, String key, String text, Rect to, {Color? color, TextStyle? style, double least = 5, double? most, bool upper = false}) {
+    final (s, at, free) = _slot(name, key, to);
+    return letter(c, upper ? text.toUpperCase() : text, at & Size.zero, size: min(most ?? double.infinity, s.size * to.height), room: free.size, color: color ?? s.color ?? const Color(0xFF251D16), align: s.align, turn: s.turn, lines: s.lines, style: style, least: least);
+  }
+
+  /// How high the capitals of [text] would be in that slot.
+  double tall(String name, String key, String text, Rect to, {TextStyle? style, bool upper = false}) {
+    final (s, _, free) = _slot(name, key, to);
+    return _setIn(upper ? text.toUpperCase() : text, size: s.size * to.height, room: free.size, color: const Color(0xFF251D16), align: s.align, lines: s.lines, style: style).$2;
+  }
+
+  (ArtSlot, Offset, Rect) _slot(String name, String key, Rect to) {
     final s = slots(name)[key]!;
     Rect at(Rect r) => Rect.fromLTWH(to.left + r.left * to.width, to.top + r.top * to.height, r.width * to.width, r.height * to.height);
     final box = at(s.box), room = at(s.room);
@@ -369,7 +380,7 @@ class Art {
       TextAlign.right => Rect.fromLTRB(room.left, room.top, box.right, room.bottom),
       _ => Rect.fromCenter(center: box.center, width: 2 * min(box.center.dx - room.left, room.right - box.center.dx), height: room.height),
     };
-    return letter(c, upper ? text.toUpperCase() : text, Offset(free.center.dx, s.lines > 1 ? room.center.dy : box.center.dy) & Size.zero, size: s.size * to.height, room: free.size, color: color ?? s.color ?? const Color(0xFF251D16), align: s.align, turn: s.turn, lines: s.lines, style: style, least: least);
+    return (s, Offset(free.center.dx, s.lines > 1 ? room.center.dy : box.center.dy), free);
   }
 }
 
@@ -379,6 +390,20 @@ final _set = <(String, TextStyle, double, double, int, TextAlign), (TextPainter,
 /// once and kept. Answers their width, or null when they would be smaller than [least] and were left out.
 double? letter(Canvas c, String text, Rect at, {required double size, required Size room, required Color color, TextAlign align = TextAlign.center, double turn = 0, int lines = 1, TextStyle? style, double least = 5}) {
   if (text.isEmpty || room.width <= 0) return 0;
+  final (painter, cap) = _setIn(text, size: size, room: room, color: color, align: align, lines: lines, style: style);
+  if (cap < least * .7) return null;
+  final x = switch (align) { TextAlign.left => -room.width / 2, TextAlign.right => room.width / 2 - painter.width, _ => -painter.width / 2 };
+  c
+    ..save()
+    ..translate(at.center.dx, at.center.dy)
+    ..rotate(turn);
+  painter.paint(c, Offset(x, -painter.height / 2));
+  c.restore();
+  return painter.width;
+}
+
+/// The letters as large as they can be there, and how high their capitals are.
+(TextPainter, double) _setIn(String text, {required double size, required Size room, required Color color, TextAlign align = TextAlign.center, int lines = 1, TextStyle? style}) {
   final look = (style ?? T.titleS).copyWith(color: color, letterSpacing: style?.letterSpacing ?? 0, height: 1.02, fontFamilyFallback: const ['Reddit Sans', 'Literata', ...T.letters]);
   final wide = (room.width * 2).floor() / 2, tall = (size * 4).round() / 4, key = (text, look, tall, wide, lines, align);
   final (painter, cap) = _set.remove(key) ??
@@ -394,16 +419,7 @@ double? letter(Canvas c, String text, Rect at, {required double size, required S
         return (p, px * .7);
       }();
   if (_set.length > 60) _set.remove(_set.keys.first)!.$1.dispose();
-  _set[key] = (painter, cap);
-  if (cap < least * .7) return null;
-  final x = switch (align) { TextAlign.left => -room.width / 2, TextAlign.right => room.width / 2 - painter.width, _ => -painter.width / 2 };
-  c
-    ..save()
-    ..translate(at.center.dx, at.center.dy)
-    ..rotate(turn);
-  painter.paint(c, Offset(x, -painter.height / 2));
-  c.restore();
-  return painter.width;
+  return _set[key] = (painter, cap);
 }
 
 /// Whether a line break fell into the middle of a word.

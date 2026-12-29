@@ -199,8 +199,10 @@ class _MangaComposerState extends State<MangaComposer> with FxControl {
         sky.puff(here + const Offset(0, 10), size: 10, n: 4, v: const Offset(0, 10), life: .4);
       }
       sky.beamJet(here, height: 146, width: 34, life: .46);
-      for (final (x, dir) in const [(-58.0, -2.55), (58.0, -.59)]) {
-        sky.yutaponCubes(here + Offset(x, -72), n: 3, speed: 165, size: 12.5, life: .56, grav: 140, spread: 34, dir: dir, arc: 1.45, focal: 165);
+      // Where there is no room over the beam the word stands beside it, and the stones on that side fly above it.
+      final low = here.dy - 206 < stage.safe.top + 34;
+      for (final (x, y, dir) in [low ? (-34.0, -150.0, -2.2) : (-58.0, -72.0, -2.55), (58.0, -72.0, -.59)]) {
+        sky.yutaponCubes(here + Offset(x, y), n: 3, speed: 165, size: 12.5, life: .56, grav: 140, spread: 34, dir: dir, arc: 1.45, focal: 165);
       }
       sky.sfx('doon', here + const Offset(-18, -206), or: here + const Offset(-116, -96), size: 144, rot: -.05, life: .56);
     });

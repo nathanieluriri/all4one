@@ -165,11 +165,12 @@ void main() {
       await end(t);
     });
 
-    testWidgets('notes in a row are as quiet as presses in a row', (t) async {
+    testWidgets('notes that a hand calls up in a row are as quiet as presses in a row', (t) async {
       await words(t);
       phone(t);
       await t.pumpWidget(frame(const SizedBox.expand()));
       for (var i = 0; i < 4; i++) {
+        stage.presses++;
         showNote('Note $i');
         await run(t, .35);
         expect(stage.words, lessThanOrEqualTo(1), reason: 'note $i');

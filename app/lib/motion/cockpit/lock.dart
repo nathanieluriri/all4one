@@ -143,8 +143,10 @@ class _CockpitLockState extends State<CockpitLock> with FxControl, Painted {
         ..slice(other, on ? const Rect.fromLTWH(.52, .37, .3, .26) : const Rect.fromLTWH(.18, .37, .3, .26), Rect.fromLTWH(at.left + arm.left * at.width, at.top + arm.top * at.height, arm.width * at.width, arm.height * at.height))
         ..slice(now, arm, Rect.fromLTWH(on ? mid + at.width * .02 : mid - at.width * .02 - near, at.top + arm.top * at.height, max(1, near), arm.height * at.height));
     }
+    // Two words of very different length still look like a pair.
+    final most = [for (final slot in const ['left', 'right']) deck.tall(now, slot, Signs.of(slot), on: at)].reduce(min) * 1.12;
     for (final slot in const ['left', 'right']) {
-      deck.write(now, slot, Signs.of(slot), on: at);
+      deck.write(now, slot, Signs.of(slot), on: at, most: most);
     }
   }
 

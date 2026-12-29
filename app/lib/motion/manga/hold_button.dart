@@ -260,17 +260,17 @@ class _MangaHoldButtonState extends State<MangaHoldButton> with FxControl {
       // Nobody can hold it with a screen reader's double tap, so that starts it, slower, and a second one stops it.
       onTap: on ? () => quick ? _burst() : (_held ? _stop() : _start(alone: true)) : null,
       onLongPress: on ? _burst : null,
-      excludeSemantics: true,
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
+        includeSemantics: false,
         onKeyEvent: _key,
         child: FocusableActionDetector(
           enabled: on,
           mouseCursor: on ? SystemMouseCursors.click : MouseCursor.defer,
           onShowFocusHighlight: (v) => setState(() => _ring = v),
           onFocusChange: (v) => v || _alone ? null : _stop(),
-          child: RawGestureDetector(
+          child: ExcludeSemantics(child: RawGestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             gestures: !on
@@ -299,7 +299,7 @@ class _MangaHoldButtonState extends State<MangaHoldButton> with FxControl {
               },
               child: _face(context, on),
             )),
-          ),
+          )),
         ),
       ),
     );

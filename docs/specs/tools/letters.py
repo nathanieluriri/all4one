@@ -20,7 +20,7 @@ MOODS = {
     'fast':   (.20, 2, .00, .42, 9, 1.0),
     'zap':    (.16, 6, .05, .18, 11, 1.05),
     'spark':  (.16, 4, .03, .20, 9, 1.05),
-    'splash': (.16, 7, .06, .10, 9, 1.0),
+    'splash': (.16, 4, .04, .10, 9, 1.0),
     'rumble': (.20, 8, .07, .12, 7, 1.05),
     'word':   (.10, 1.5, .01, .22, 9, 1.15),
 }
@@ -120,7 +120,7 @@ def paint(text, mood, font, seed, japanese=False):
     m = W.crop(W.getbbox()); m = m.filter(ImageFilter.MaxFilter(FAT)) if japanese and FAT > 1 else m; m = ImageChops.subtract(m, holes(m, 9)); pad = EM; big_ = blank(m.width + pad * 2, m.height + pad * 2); big_.paste(m, (pad, pad)); m = big_
     m = warp(m, lambda X, Y, w, h: (X + (Y - h / 2) * slant, Y))
     if mood == 'zap': m = warp(m, lambda X, Y, w, h: (X + EM * .05 * (2 * np.abs(((Y / (EM * .52)) % 1) * 2 - 1) - 1), Y))
-    if mood in ('soft', 'splash') and not japanese: open_ = holes(m, 13); m = ImageChops.subtract(m.filter(ImageFilter.GaussianBlur(EM * .045)).point(lambda v: 255 if v > 112 else 0), open_)
+    if mood == 'soft' and not japanese: open_ = holes(m, 13); m = ImageChops.subtract(m.filter(ImageFilter.GaussianBlur(EM * .045)).point(lambda v: 255 if v > 112 else 0), open_)
     if mood == 'rumble':
         rs = np.random.RandomState(seed); n1 = Image.fromarray((rs.rand(max(2, m.height // 26), max(2, m.width // 26)) * 255).astype(np.uint8)).resize(m.size, Image.BICUBIC); q = np.array(n1).astype(np.float32) / 255 - .5
         m = warp(m, lambda X, Y, w, h: (X + q * EM * .055, Y + q * EM * .035))
@@ -141,12 +141,22 @@ def paint(text, mood, font, seed, japanese=False):
             py = int(rnd.uniform(T + (B - T) * .12, B - (B - T) * .08)); row = np.where(a[py])[0]
             if len(row): wedge(d, row[0] + EM * .10, py, row[0] - EM * rnd.uniform(.22, .62), py + EM * .02, EM * rnd.uniform(.022, .05), .6)
     if mood == 'splash':
-        for _ in range(7):
-            k = rnd.randrange(len(xs)); px = xs[k]; col = np.where(a[:, px])[0]
-            if not len(col): continue
-            py = col[-1]; ln = EM * rnd.uniform(.10, .26); r = EM * rnd.uniform(.028, .05); wedge(d, px, py - 10, px, py + ln, r * 2.6, r * .9); d.ellipse([px - r, py + ln - r, px + r, py + ln + r * 1.3], fill=255)
-        for _ in range(5):
-            px = rnd.choice([rnd.uniform(L - EM * .15, L + EM * .3), rnd.uniform(R - EM * .3, R + EM * .15)]); py = T - EM * rnd.uniform(.0, .2); r = EM * rnd.uniform(.02, .05); d.ellipse([px - r, py - r * 1.3, px + r, py + r], fill=255)
+        # Paint runs only from the feet of the letters, and beside them nothing touches them, so every letter keeps its shape.
+        parts, count = ndimage.label(a); feet = []
+        for i in range(1, count + 1):
+            own = parts == i; cols = np.where(own.any(0))[0]; low = own.shape[0] - 1 - own[::-1].argmax(0); high = np.where(own.any(1))[0]
+            if high[-1] - high[0] < EM * .5 or not japanese and cols[-1] > R - EM * .12: continue
+            foot = cols[low[cols] > high[-1] - EM * .09]; runs = np.split(foot, np.where(np.diff(foot) > 1)[0] + 1); run = max(runs, key=len); px = int(run.mean()); feet.append((px, low[px], len(run)))
+        # Under a round letter a run would be a cedilla.
+        rnd.shuffle(feet); feet = [f for f in feet if f[2] < EM * .3] or feet; long, ends = 1, []
+        for px, py, room in feet[:max(2, (len(feet) + 2) // 2)]:
+            ln = EM * rnd.uniform(.17, .22) * long; r = EM * .042; long = .62 if long == 1 else 1
+            if a[py + 6:int(py + ln + r * 3), px - int(r * 2.5):px + int(r * 2.5)].any(): continue
+            wedge(d, px, py - EM * .05, px, py + ln * .5, min(room * .8, r * 4.4), r * 1.15); wedge(d, px, py + ln * .4, px, py + ln, r * 1.15, r * 1.5); d.ellipse([px - r, py + ln - r, px + r, py + ln + r * 1.4], fill=255); ends.append((px, py + ln))
+        falls = [(px - EM * .02, py + EM * .25, .062) for px, py in ends[:1]] + [(R - EM * .22, B + EM * .03, .072), (R - EM * .02, B - EM * .14, .055)]
+        for px, py, r in falls:
+            q = EM * r
+            d.ellipse([px - q, py - q * 1.15, px + q, py + q * 1.15], fill=255)
     if mood == 'spark':
         cx, cy, r = R + EM * .10, T + EM * .02, EM * .26; pts = []
         for k in range(8):

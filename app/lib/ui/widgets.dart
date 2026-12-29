@@ -340,6 +340,24 @@ class SectionRule extends StatelessWidget {
   );
 }
 
+/// One line. In large letters it gives back what it needs to be read whole, but never less than its usual size.
+class _Title extends StatelessWidget {
+  const _Title(this.text, this.style);
+  final String text;
+  final TextStyle style;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, room) {
+        var scale = MediaQuery.textScalerOf(context);
+        final large = scale.scale(style.fontSize!) / style.fontSize!;
+        if (large > 1) {
+          final p = TextPainter(textDirection: TextDirection.ltr, textScaler: scale, maxLines: 1, text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)))..layout();
+          if (p.width > room.maxWidth) scale = TextScaler.linear(max(1, large * room.maxWidth / p.width * .99));
+          p.dispose();
+        }
+        return Text(text, maxLines: 1, textScaler: scale, overflow: TextOverflow.ellipsis, style: style);
+      });
+}
+
 class TopBar extends StatelessWidget {
   const TopBar(this.title, {super.key, this.root = false, this.sub, this.actions = const [], this.onBack, this.close = false, this.bar, this.logo});
   final String title;
@@ -373,12 +391,7 @@ class TopBar extends StatelessWidget {
                     Semantics(
                       header: true,
                       label: logo == null ? null : title,
-                      child: logo ?? Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: (root ? T.headline : T.titleL).copyWith(color: c.text),
-                      ),
+                      child: logo ?? _Title(title, (root ? T.headline : T.titleL).copyWith(color: c.text)),
                     ),
                     if (sub != null)
                       Text(

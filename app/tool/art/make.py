@@ -26,8 +26,8 @@ CARTOON = {
     'tab-0': (.5, 1), 'tab-1': (.5, 1), 'thermo-0': (.5, .5), 'thermo-1': (.5, .5), 'drop': (.5, .5), 'star-0': (.5, 1), 'star-1': (.5, 1),
     'toaster-0': (.5, 1), 'toaster-1': (.5, 1), 'toast': (.5, .5), 'balloon': (.5, .5),
     'palm': (.42, .9), 'glove': (.42, .9), 'fist': (.47, .9), 'knuckle': (.42, .9), 'shoe': (.269, .122)}
-DYED = 'bop-0 bop-1 bop-2 track-0 track-1 thermo-0 thermo-1 toaster-0 toaster-1 tab-1 box-0 box-1 radio-0 star-0 spark'.split()   # these take the colour of the role
-OWN = {'box-0', 'box-1', 'radio-0', 'bop-2', 'toaster-0', 'toaster-1'}   # amber so near to their cream that a tint is not good enough
+DYED = 'bop-0 bop-1 bop-2 track-0 track-1 thermo-0 thermo-1 toaster-0 toaster-1 tab-0 box-0 box-1 radio-0 star-0 spark'.split()   # these take the colour of the role
+OWN = {'box-0', 'box-1', 'radio-0', 'tab-0', 'bop-2', 'toaster-0', 'toaster-1'}   # amber so near to their cream that a tint is not good enough
 CARTOON_SLOTS = {   # places to write that were empty in the original: box in parts of the picture, turn, letter height in parts of its height
     'tab-0': [dict(key='label', box=[.06, .42, .88, .52], size=.29)], 'tab-1': [dict(key='label', box=[.08, .30, .84, .56], size=.34)],
     'toast': [dict(key='message', box=[.14, .20, .72, .60], size=.28, turn=-.05, lines=2)], 'balloon': [dict(key='hint', box=[.13, .16, .74, .52], size=.25, turn=-.04, lines=3)]}

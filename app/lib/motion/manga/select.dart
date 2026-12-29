@@ -9,7 +9,7 @@ import 'dialog.dart' show slabs;
 final Control mangaSelect = Control(
   Style.manga,
   'select',
-  words: ['patapata', 'pachin'],
+  words: ['shupa', 'patapata', 'pachin'],
   leave: .26,
   skins: [Skin<MenuData>(MangaSelect.new)],
   film: Film(
@@ -106,13 +106,15 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
   }
 
   void _cut(Rect r) {
-    if (strike() == 0) return;
+    if (strike('open') == 0) return;
     Haptic.beat();
     final up = _above(r), side = up ? -1.0 : 1.0, edge = up ? r.bottom + 8 : r.top - 8, at = Offset(r.center.dx, edge), f = up ? Mirrored(front, edge) : front;
     f.seamSlash(at - Offset(0, up ? -14 : 14), w: r.width + 20, life: .11);
     front
       ..shards(Offset(r.left + 8, edge + 14 * side), n: 4, speed: 145, size: 5.2, dir: pi + .7 * side, arc: 1.3, life: .34)
       ..shards(Offset(r.right - 4, edge - 4 * side), n: 4, speed: 155, size: 5.2, dir: -.5 * side, arc: 1.3, life: .34);
+    // Beside what was pressed, on the side that the menu leaves free.
+    front.sfx('shupa', Offset(r.left + r.width * .3, edge - (d.from.height + 46) * side), or: Offset(r.right - 20, edge + 70 * side), size: 100, rot: -.14, life: .17);
     shout(at, true);
   }
 
@@ -130,8 +132,9 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
     }
     front
       ..puff(Offset(r.left - 16, near - 6 * side), size: 10, n: 4, v: Offset(-22, -14 * side), life: .42)
-      ..puff(Offset(r.right + 14, near - 6 * side), size: 8.5, n: 3, v: Offset(22, -14 * side), life: .42)
-      ..sfx('patapata', Offset(r.center.dx, far + 32 * side), or: Offset(r.center.dx, near - (d.from.height + 50) * side), size: 104, rot: rnd(.02, .08), life: .55, look: WordLook.hollow);
+      ..puff(Offset(r.right + 14, near - 6 * side), size: 8.5, n: 3, v: Offset(22, -14 * side), life: .42);
+    // The first word has its moment before.
+    after(.08, () => _shut ? null : front.sfx('patapata', Offset(r.center.dx, far + 32 * side), or: Offset(r.center.dx, near - (d.from.height + 50) * side), size: 104, rot: rnd(.02, .08), life: .55, look: WordLook.hollow));
     after(_lines.length * gap + .06, () {
       if (_shut) return;
       Haptic.tick();
@@ -162,7 +165,7 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
   void _pick(MenuItem m, Rect line) {
     setState(() => _picked = m);
     d.onPick(m);
-    if (strike() == 0) return;
+    if (strike('pick') == 0) return;
     Haptic.beat();
     front
       ..ticks(line.centerRight + const Offset(8, 0), dir: 0, n: 3, r: 4, len: 15, fan: .48, life: .42)

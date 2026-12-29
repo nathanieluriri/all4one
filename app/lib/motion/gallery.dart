@@ -79,8 +79,9 @@ class _GalleryState extends State<Gallery> {
                         child: Wrap(spacing: 8, runSpacing: 8, children: [for (final s in there) A4Chip(s.title, on: s == _family, onTap: () => setState(() => _family = s))]),
                       ),
                     Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Text(_family.line, style: T.bodyM.copyWith(color: context.c.text2))),
+                    Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text(t('motion.tryAs'), style: T.bodyS.copyWith(color: context.c.text3))),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                       child: Wrap(spacing: 8, runSpacing: 8, children: [
                         A4Chip(t(_amber ? 'motion.listening' : 'motion.reading'), on: true, listen: _amber, onTap: () => setState(() => _amber = !_amber)),
                         A4Chip(t(dark ? 'settings.theme.dark' : 'settings.theme.light'), onTap: () => setState(() => _dark = !dark)),

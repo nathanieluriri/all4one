@@ -217,16 +217,17 @@ class _CockpitAgentState extends State<CockpitAgent> with FxControl, Painted, Cl
 
   bool get _flash => lively && (d.work == Work.failed || d.work == Work.done) && _since > .168 && _since < 1.3 && twelfth(_t) % 4 < 2;
 
-  void _screen(Canvas c, Rect glass, double text, {double round = .12}) {
+  void _screen(Canvas c, Rect glass, double? text, {double round = .12}) {
     Screen.draw(c, glass, wide: glass.width, color: _light, flash: _flash, round: round, draw: (s) {
-      final box = Rect.fromLTRB(text, 0, glass.width, glass.height);
-      s.c
-        ..save()
-        ..clipRect(box)
-        ..translate(box.left, 0);
-      final small = Screen.part(s, box.size);
-      _meter(small);
-      s.c.restore();
+      if (text != null) {
+        final box = Rect.fromLTRB(text, 0, glass.width, glass.height);
+        s.c
+          ..save()
+          ..clipRect(box)
+          ..translate(box.left, 0);
+        _meter(Screen.part(s, box.size));
+        s.c.restore();
+      }
       if (d.part case final part?) {
         final n = (glass.width - 12) ~/ 6;
         for (var i = 0; i < n; i++) {
@@ -245,7 +246,7 @@ class _CockpitAgentState extends State<CockpitAgent> with FxControl, Painted, Cl
 
   static double _x(double v, double w, double unit) => v <= .43 ? v * 1500 * unit : w - (1 - v) * 1500 * unit;
 
-  void _stand(Canvas c, Size size, FxColors p, double glass) {
+  void _stand(Canvas c, Size size, FxColors p, double glass, bool tight) {
     final art = this.art;
     if (art == null) return;
     final at = _place(size, glass), all = Offset.zero & size, base = at.base, unit = at.unit;
@@ -263,7 +264,7 @@ class _CockpitAgentState extends State<CockpitAgent> with FxControl, Painted, Cl
       Rect spot(Rect r) => grown(art, 'agent-base', r, base, unit, _cut);
       final art0 = art.drawing('agent-base');
       _lamps(c, [for (final o in art0.points('lamps')) spot(Rect.fromCenter(center: o, width: 0, height: 0)).center], art0.number('lamp') * 1500 * unit / 2);
-      _screen(c, at.glass, at.glass.width - 46);
+      _screen(c, at.glass, tight ? null : at.glass.width - 46);
       _go(c, spot(art0.spot('button')));
     });
     c.restore();
@@ -346,22 +347,32 @@ class _CockpitAgentState extends State<CockpitAgent> with FxControl, Painted, Cl
   Widget build(BuildContext context) {
     final p = colors, part = d.part, scale = MediaQuery.textScalerOf(context);
     return LayoutBuilder(builder: (context, room) {
-      final whole = room.maxHeight.isFinite && room.maxHeight >= 200 && room.maxWidth >= 240, tone = ListenableBuilder(listenable: _draw, builder: (context, _) => Text(d.label, maxLines: 3, overflow: TextOverflow.ellipsis, style: T.labelL.copyWith(color: _flash ? steelInk : _light, fontWeight: FontWeight.w800, height: 1.2)));
+      final whole = room.maxHeight.isFinite && room.maxHeight >= 200 && room.maxWidth >= 240, tone = (TextScaler size, int lines) => Struck(() => hit, _draw, p, child: ListenableBuilder(listenable: _draw, builder: (context, _) => Text(d.label, maxLines: lines, textScaler: size, overflow: TextOverflow.ellipsis, style: T.labelL.copyWith(color: _flash ? steelInk : _light, fontWeight: FontWeight.w800, height: 1.2))));
       Widget face;
       if (whole) {
         final line = scale.scale(14) * 1.2, most = min(room.maxHeight, 360.0), w = min(min(room.maxWidth, 380.0), most * 1.16);
         // As many lines as the words need on this glass.
-        final wide = _x(.7298, w, w / 1500 * .8) - _x(.3138, w, w / 1500 * .8) - 60, text = TextPainter(textDirection: TextDirection.ltr, textScaler: scale, text: TextSpan(text: d.label, style: T.labelL.copyWith(fontWeight: FontWeight.w800, height: 1.2)))..layout(maxWidth: wide);
-        final glass = max(line * 2, min(line * 3, text.height)) + 14, size = Size(w, min(most, w * .86 + max(0, glass - 48)));
+        final free = _x(.7298, w, w / 1500 * .8) - _x(.3138, w, w / 1500 * .8);
+        TextPainter set(TextScaler s, double wide) => TextPainter(textDirection: TextDirection.ltr, textScaler: s, text: TextSpan(text: d.label, style: T.labelL.copyWith(fontWeight: FontWeight.w800, height: 1.2)))..layout(maxWidth: wide);
+        var text = set(scale, free - 60), fits = scale;
+        // Words come before the meter, and a word that is wider than the glass gets smaller letters.
+        final tight = text.height > line * 3 + 1 || text.minIntrinsicWidth > free - 60;
+        if (tight) {
+          final wide = free - 22;
+          if (text.minIntrinsicWidth > wide) fits = TextScaler.linear(scale.scale(14) / 14 * wide / text.minIntrinsicWidth * .99);
+          text.dispose();
+          text = set(fits, wide);
+        }
+        final glass = max(line * 2, min(line * 4, text.height)) + 14, size = Size(w, min(most, w * .86 + max(0, glass - 48)));
         text.dispose();
         final at = _place(size, glass);
         face = Center(
           heightFactor: 1,
           child: CustomPaint(
-            painter: FxPainter((c, s) => _stand(c, s, p, glass), _draw),
+            painter: FxPainter((c, s) => _stand(c, s, p, glass, tight), _draw),
             child: SizedBox.fromSize(
               size: size,
-              child: Stack(children: [Positioned.fromRect(rect: Rect.fromLTRB(at.glass.left + 11, at.glass.top, at.glass.right - 47, at.glass.bottom - (part == null ? 0 : 6)), child: Align(alignment: Alignment.centerLeft, child: tone))]),
+              child: Stack(children: [Positioned.fromRect(rect: Rect.fromLTRB(at.glass.left + 11, at.glass.top, at.glass.right - (tight ? 11 : 47), at.glass.bottom - (part == null ? 0 : 6)), child: Align(alignment: Alignment.centerLeft, child: tone(fits, 4)))]),
             ),
           ),
         );
@@ -370,7 +381,7 @@ class _CockpitAgentState extends State<CockpitAgent> with FxControl, Painted, Cl
           painter: FxPainter((c, s) => _row(c, s, p), _draw),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 104, minWidth: double.infinity),
-            child: Padding(padding: EdgeInsets.fromLTRB(112, 20, d.onTap == null ? 22 : 70, 48), child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: tone)),
+            child: Padding(padding: EdgeInsets.fromLTRB(112, 20, d.onTap == null ? 22 : 70, 48), child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: tone(scale, 3))),
           ),
         );
       }

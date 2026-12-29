@@ -107,7 +107,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
     if (now == _in) return;
     _in = now;
     if (!now) return;
-    final power = strike(), s = box, u = _calm;
+    final power = strike('open'), s = box, u = _calm;
     if (power == 0 || s == null) return;
     Haptic.beat();
     _squash.x = 1 - .28 * u;
@@ -116,7 +116,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
     wake();
     // A card as large as the page is full of text. The lines stay behind it then and point at the field.
     final small = s.height < 300 && s.width < stage.size.width * .86, at = small ? s.center(Offset.zero) : Offset(s.width / 2, 24);
-    (small ? front : rear).focusLines(at, rx: small ? s.width * .56 : min(s.width * .54, stage.size.width * .44), ry: small ? s.height * .6 : 70, outer: max(s.width, 270) * 1.48, n: 56, life: .38);
+    (small ? front : rear).focusLines(at, rx: small ? s.width * .56 : min(s.width * .54, stage.size.width * .44), ry: small ? s.height * .6 : 70, outer: max(max(s.width, 270) * 1.48, stage.size.longestSide * 1.1), n: 56, life: .38);
     shout(at);
     for (final side in const [-1.0, 1.0]) {
       final low = small ? s.height * .86 : 48.0;
@@ -146,7 +146,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
   /// A blade goes round the row that is picked now.
   void _cut() {
     Haptic.tick();
-    final power = strike(), s = box, row = _row(_at), u = _calm;
+    final power = strike('step'), s = box, row = _row(_at), u = _calm;
     if (power == 0 || s == null || row == null) return;
     _tilt.x = 2.6 * u * u;
     _squash.x = 1 - .1 * u;
@@ -166,7 +166,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
       _at = i;
       _hit = i;
     });
-    final go = ++_go, power = strike(), s = box, u = _calm;
+    final go = ++_go, power = strike('go'), s = box, u = _calm;
     after(lively ? .5 : 0, () => go == _go ? setState(() => _hit = -1) : null);
     if (power == 0 || s == null || row == null) return;
     _squash.x = 1 - .22 * u;

@@ -63,11 +63,12 @@ class _MangaTooltipState extends State<MangaTooltip> with FxControl {
     if (strike() == 0) return;
     after(.09, () {
       if (d.leaving.value) return;
-      final b = _box, up = _over ? -1.0 : 1.0, root = Offset(d.from.center.dx.clamp(b.left + 14, b.right - 14), _over ? d.from.top - 1 : d.from.bottom + 1), f = front.sized(.8);
+      final b = _box, up = _over ? -1.0 : 1.0, root = Offset(d.from.center.dx.clamp(b.left + 14, b.right - 14), _over ? d.from.top - 1 : d.from.bottom + 1), f = front.sized(.8), dust = front.sized(1.05);
       Haptic.tick();
+      dust
+        ..puff(Offset(b.left - 14, b.center.dy - 6), size: 8, n: 4, v: const Offset(-16, -10), life: .8)
+        ..puff(Offset(b.right + 16, b.center.dy + 6), size: 8, n: 4, v: const Offset(16, -6), life: .8);
       f
-        ..puff(Offset(b.left - 14, b.center.dy - 6), size: 8, n: 4, v: const Offset(-16, -10), life: .7)
-        ..puff(Offset(b.right + 16, b.center.dy + 6), size: 8, n: 4, v: const Offset(16, -6), life: .7)
         ..puff(Offset(b.left - 10, b.bottom - 2), size: 5, n: 3, v: const Offset(-12, 4), life: .5)
         ..ticks(Offset(b.right + 2, b.top - 5), dir: -.95, r: 5, len: 15, fan: .36, life: .48)
         ..ring(root, rx: 22, ry: 5, life: .45, w: 3);

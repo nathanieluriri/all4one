@@ -144,7 +144,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
   // ---------------------------------------------------------------- what flies off it
 
   void _whip(bool up) {
-    if (strike() == 0) return;
+    if (strike('whip') == 0) return;
     final way = up ? 1.0 : -1.0, a = _ang.to;
     front
       ..ticks(_mid + _out(a, 78 * _k), dir: _rad(a), n: 3, r: 4, len: 16, fan: .5, life: .3)
@@ -153,7 +153,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
   }
 
   void _turbo() {
-    if (strike() == 0) return;
+    if (strike('turbo') == 0) return;
     _squash.x = .9;
     final k = _k, a = _ang.to, tip = _mid + _out(a, 78 * k);
     shout(_mid);
@@ -167,7 +167,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
   }
 
   void _explode() {
-    if (strike() == 0) return;
+    if (strike('end') == 0) return;
     Haptic.beat();
     final k = _k, c = _mid;
     _squash.x = .74;
@@ -224,7 +224,6 @@ class _MangaDialState extends State<MangaDial> with FxControl {
       decreasedValue: can.down ? d.tell(d.next(-1, _v)) : null,
       onIncrease: can.up ? () => _nudge(1) : null,
       onDecrease: can.down ? () => _nudge(-1) : null,
-      excludeSemantics: true,
       child: FocusableActionDetector(
         enabled: on,
         mouseCursor: MouseCursor.defer,
@@ -238,7 +237,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
           SingleActivator(LogicalKeyboardKey.pageDown): _By(-5),
         },
         actions: {_By: CallbackAction<_By>(onInvoke: (i) => _nudge(i.by))},
-        child: LayoutBuilder(builder: (context, room) {
+        child: ExcludeSemantics(child: LayoutBuilder(builder: (context, room) {
           final w = min(210.0, min(room.maxWidth, room.maxHeight / 168 * 176)), k = w / 176;
           return SizedBox(
             width: w,
@@ -289,7 +288,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
               ),
             ),
           );
-        }),
+        })),
       ),
     );
   }
