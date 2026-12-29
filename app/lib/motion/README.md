@@ -79,6 +79,9 @@ class _MangaCopyState extends State<MangaCopy> with FxControl {
 - **Text is the app's** (`T.`), real `Text`, never drawn into a path. Only `sfx` shouts. A word never is the only sign that something happened, and stays off what must be read then.
 - **Meaning stays**: a label for screen readers (`Touch.label`, `toggled`, `selected`, or `Semantics`), the keyboard, a focus ring, 44 px to hit.
 - **Never twice the same**: some chance in angles, sizes and counts. Quick repeats shrink and the fourth is big; `strike()` does that for all you throw after it.
+- **One word at a time**: a new one takes the place of the one that still stands, and `strike()` sends the blades and bursts of the last reaction away. Several controls that follow each other, like notes, share one `Said` (see `manga/toast.dart`). Give what belongs to one word some time before the next. What is pressed all day asks `freshWord()` first.
+- **Unseen is unheard**: `strike()` is 0 and nothing is thrown while the control is scrolled away, cut off or put away (`seen`).
+- **Calm keeps the way**: `loud: true` leaves a piece out, so nothing that carries a movement may say it. Things still leave by shrinking.
 - **Cheap**: under 4 ms a frame. Build paths once, not in every frame, no blur, no `saveLayer`, no `Opacity`. Things shrink away; they do not fade.
 - No new package. No picture files either, except the painted art of the cartoon and cockpit families, which lives in `assets/motion/` (all of it under 6 MB). Comments only for reasons.
 
@@ -109,6 +112,7 @@ class _MangaCopyState extends State<MangaCopy> with FxControl {
 | `ignitionFlare` `beamJet` `itanoContrail` | flare, beam, a missile's trail along your own curve |
 | `zipTail` `dialogZipDismiss` `slashWrap` `seamSlash` `zSlash` | zips and cuts, for things that open and go |
 | `scrollUnfurl` `scrollRollShut` | paper that rolls out and up |
+| `cut(life, (canvas, k, t) {...})` | a blade or burst of your own: loud, and gone when the next reaction has begun |
 | `add(life, (canvas, k, t) {...}, loud:)` | your own: `k` from 0 to 1, `t` in seconds, canvas in your coordinates; `loud: true` leaves it out when calm |
 
 To draw: `cel` (a shape in two tones with a line), `cloud`, `blob`, `spark`, `star`, `drop`, `solid` with `cubeMesh`, `stumpMesh`, `pyramidMesh`, `ribbon`, `needle`, `wisp`, `drawBolt`, `poly`, `polar`, `flat` (fill), `pen` (line), `mangaCard` (the ink box of cards, menus and fields), `mangaInk` (its line). Numbers: `rnd` `lerp` `clamp01` `span` `inn` `out` `back` `fall` (the last part of a life) and `onTwos` (holds each drawing for two frames, as solids do).
@@ -283,16 +287,17 @@ Text being read stays quiet: `QuietPage(hidden: menusAreOpen, child: ...)`. Ther
 tool/motion_sheet.sh manga.copy -o /tmp/copy.png              # the moments of its film side by side
 tool/motion_sheet.sh manga.copy -t dark,light,black -r read,listen,danger -w en,yo,ja -s calm,normal,wild
 tool/motion_sheet.sh manga.copy -a 0,.05,.1,.15,.2 -d 3       # closer, in time and in size
+tool/motion_sheet.sh manga.copy -p ".05 .5 .5; .2 .5 .5"          # pressed twice, quickly; -x 1.6 large text; -l 1900 wraps the sheet
 tool/motion_sheet.sh fx.burst                                 # a piece alone; "fx" shows them all
 ```
 
 It takes seconds, needs no window and prints what painting costs. Compare with `docs/specs/reference` and `docs/specs/art/sheets`. In the running app: More, Animations, a family, a control. In a demo build `A4_GO=gallery:manga:copy:0.35` stops it at that moment, and `A4_SET=theme=light,motionStrength=wild` changes settings first.
 
-A film has `acts` (`tap`, `drag`, `run`, or `(seconds, (finger) {...})`), `shots`, `size` (the picture), `width` (of the control), `start` and `pose` (how it stands in the settings). Its `Toy` keeps `value`, `on`, `index`, `count`, `text`, `leaving` and `role`.
+A film has `acts` (`tap`, `drag`, `run`, or `(seconds, (finger) {...})`), `shots`, `size` (the picture), `width` (of the control), `start` and `pose` (how it stands in the settings), `air` (room over it there, for what stands out of its box) and `most` (how high it may get there). Its `Toy` keeps `value`, `on`, `index`, `count`, `text`, `leaving` and `role`.
 
 ## Test it
 
-`test/motion_test.dart` checks for every control that its words exist and that it fits its places. For yours add: the value changes in the same frame as the tap, ten quick taps give ten answers, less motion shows the end at once, `stage.running` is false after it has played, and it says its label. `frame`, `words` and `rest` at the top of that file are the way to pump it. In tests `stage.reset(7)` gives the same picture each time.
+`test/motion_test.dart` checks for every control that its words exist and that it fits its places, `test/motion_manga_all_test.dart` for every family that nothing is left on the page after its film. For yours add: the value changes in the same frame as the tap, ten quick taps give ten answers, less motion shows the end at once, `stage.running` is false after it has played, and it says its label. `frame`, `words` and `rest` at the top of that file are the way to pump it. In tests `stage.reset(7)` gives the same picture each time.
 
 ```sh
 flutter analyze && flutter test test/motion_test.dart test/motion_routes_test.dart

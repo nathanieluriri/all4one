@@ -431,6 +431,50 @@ void main() {
     await end(t);
   });
 
+  testWidgets('the ring of a tab in the library is not cut off', (t) async {
+    phone(t, wide: 320);
+    await t.pumpWidget(frame(SizedBox(width: 300, child: MangaTabs(ChoiceData(const [Option('All'), Option('Comics')], 0, (_) {})))));
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await run(t, .5);
+    final tab = t.getRect(find.byWidgetPredicate((w) => w is Touch && w.label == 'All')), d = await picture(t);
+    bool ring(double y) => at(d, 320, tab.center.dx, y).toARGB32() == A4Colors.night.accent.toARGB32();
+    expect([for (var y = tab.top; y < tab.top + 6; y++) if (ring(y)) y], isNotEmpty);
+    expect([for (var y = tab.bottom - 6; y < tab.bottom; y++) if (ring(y)) y], isNotEmpty);
+    await end(t);
+  });
+
+  testWidgets('water that is pulled down has the colour of its page', (t) async {
+    await words(t);
+    phone(t, wide: 330, high: 380);
+    final amber = GlobalKey<FilmPageState>();
+    await t.pumpWidget(FilmPage(controls['manga.pull-refresh']!, key: amber, colors: A4Colors.night, role: FxRole.listen, look: const MotionLook()));
+    await t.pump();
+    while (amber.currentState!.film.t < .4) {
+      amber.currentState!.film.step(1 / 60);
+      await t.pump(const Duration(microseconds: 16667));
+    }
+    final d = await picture(t), seen = {for (var i = 0; i < d.lengthInBytes; i += 4) d.getUint32(i)};
+    final read = FxRole.read.box(A4Colors.night), listen = FxRole.listen.box(A4Colors.night);
+    int code(Color c) => (c.toARGB32() << 8 & 0xFFFFFFFF) | 0xFF;
+    expect(seen, contains(code(listen)));
+    expect(seen, isNot(contains(code(read))));
+    await end(t);
+  });
+
+  testWidgets('the word of a note is gone again soon', (t) async {
+    await words(t);
+    phone(t);
+    await t.pumpWidget(frame(const SizedBox.expand()));
+    showNote('Saved');
+    var said = 0;
+    for (var i = 0; i < 90; i++) {
+      await run(t, 1 / 60);
+      said += stage.words;
+    }
+    expect(said, inInclusiveRange(6, 33));
+    await end(t);
+  });
+
   test('the numbers of the dial step out of the way of the needle', () {
     for (var needle = -124.0; needle <= 124; needle += .5) {
       for (final n in const [-124.0, -74.4, 24.8, 124.0]) {

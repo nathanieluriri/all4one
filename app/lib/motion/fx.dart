@@ -265,6 +265,11 @@ class Fx {
     if (!loud || _loud) layer.add(life, draw);
   }
 
+  /// A blade or a burst of your own: loud, and gone as soon as the next reaction has one.
+  void cut(double life, Draw draw) {
+    if (_loud) layer.cut(life, draw);
+  }
+
   /// A little cloud that boils, drifts by [v] and shrinks away.
   void puff(Offset at, {int n = 5, double size = 13, Offset v = const Offset(0, -18), double life = .8, double spread = 1}) {
     size *= scale;
@@ -283,12 +288,11 @@ class Fx {
 
   /// A star that jumps out and is eaten up from inside.
   void burst(Offset at, {double r = 44, int spikes = 13, double life = .34}) {
-    if (!_loud) return;
     r *= scale;
     final tips = [for (var i = 0; i < spikes * 2; i++) i.isOdd ? rnd(.34, .5) : rnd(.75, 1.15)], turn = rnd(tau);
     final pins = [for (var i = 0; i < 8; i++) (a: i / 8 * tau + rnd(.5), l: rnd(1.25, 1.75), w: rnd(.03, .055))];
     Path star(double r, double by, double inner) => poly([for (final (i, m) in tips.indexed) at + polar(turn + by + i / tips.length * tau, r * m * (i.isOdd ? inner : 1))]);
-    layer.cut(life, (c, k, t) {
+    cut(life, (c, k, t) {
       final R = r * out(clamp01(k / .3)), hollow = 1 + (1 - fall(k, .35)) * 1.3, from = R * .6 * min(1.9, hollow);
       final needles = Path(), big = star(R * 1.16, .19, hollow);
       for (final n in pins) {
@@ -404,11 +408,10 @@ class Fx {
 
   /// A curved cut with a white core, [flip] -1 bends it the other way.
   void slash(Offset at, {double len = 110, double ang = -.5, double life = .42, double thick = 15, Color? color, int flip = 1}) {
-    if (!_loud) return;
     len *= scale;
     thick *= scale;
     final r = len * .9, up = ang - pi / 2 * flip, mid = at - polar(up, r * .86), from = up - .66 * flip, sweep = 1.32 * flip;
-    layer.cut(life, (c, k, t) {
+    cut(life, (c, k, t) {
       final head = out(clamp01(k / .42)), tail = inn(clamp01((k - .22) / .78));
       if (head - tail < .01) return;
       Path moon(double thick) {

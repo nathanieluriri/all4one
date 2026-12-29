@@ -742,8 +742,7 @@ extension FxBig on Fx {
   /// stay out of [clear], where there is something to read.
   void slashWrap(Offset at, Size box, {double life = .36, Fx? behind, Rect? clear}) {
     final sc = scale, rx = box.width * .62, ry = box.height * .38, w = box.width, h = box.height;
-    if (!stage.strength.loud) return;
-    (behind ?? this).layer.cut(life, (c, k, t) {
+    (behind ?? this).cut(life, (c, k, t) {
       final head = out(clamp01(k / .34)), tail = inn(clamp01((k - .22) / .78));
       if (head - tail < .04) return;
       const n = 22;
@@ -757,7 +756,7 @@ extension FxBig on Fx {
         ..drawPath(path, flat(p.accent))
         ..drawPath(path, pen(p.ink, 2.6));
     });
-    layer.cut(life, (c, k, t) {
+    cut(life, (c, k, t) {
       final head = out(clamp01(k / .32)), tail = inn(clamp01((k - .22) / .78));
       if (head - tail < .04) return;
       const n = 26;
@@ -799,10 +798,9 @@ extension FxBig on Fx {
 
   /// A star with heavy ink. [twice] lays a second one in the accent colour on it.
   void inkBurst(Offset at, {double r = 138, int spikes = 16, double life = .38, bool twice = false}) {
-    if (!stage.strength.loud) return;
     r *= scale;
     final n = spikes * 2, turn = rnd(.2), tips = [for (var i = 0; i < n; i++) (a: turn + i / n * tau + (i.isOdd ? 0 : rnd(-.04, .04)), m: i.isOdd ? rnd(.42, .54) : rnd(.84, 1.18))], inner = [for (var i = 0; i < n; i++) (a: turn + i / n * tau + .14, m: i.isOdd ? rnd(.3, .4) : rnd(.62, .84))];
-    layer.cut(life, (c, k, t) {
+    cut(life, (c, k, t) {
       final s = r * back(clamp01(t / .07)) * fall(k, .52);
       if (s < r * .08) return;
       Offset to(({double a, double m}) q, double flat) => at + Offset(cos(q.a) * s * q.m, sin(q.a) * s * q.m * flat);
