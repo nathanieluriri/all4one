@@ -88,14 +88,17 @@ class Deck {
 
   /// Paints a word where the painting had one: `write('loading-sheet', 'loading', Signs.of('loading'))`. In the paint of
   /// the plate, unless [color] says otherwise. The line that was under it comes with it.
-  void write(String part, String slot, String text, {Rect? on, Color? color, double least = 4}) {
+  void write(String part, String slot, String text, {Rect? on, Color? color, double least = 4, double? most}) {
     final to = on ?? at(part), s = art.slots(part)[slot]!, dye = color ?? (s.color ?? stencil);
-    final wide = art.write(c, part, slot, text, to, color: dye, style: sign, upper: true, least: least);
+    final wide = art.write(c, part, slot, text, to, color: dye, style: sign, upper: true, least: least, most: most);
     if (wide == null || s.line == null) return;
     // Dots under a letter need the room that the line had.
     final l = _in(to, s.line!).translate(0, text.contains(_dotted) ? to.height * s.line!.height * .8 : 0), w = min(l.width, max(wide, l.height * 5));
     c.drawRect(Rect.fromLTWH(switch (s.align) { TextAlign.right => l.right - w, TextAlign.center => l.center.dx - w / 2, _ => l.left }, l.top, w, l.height), flat(dye));
   }
+
+  /// How high the capitals of a word become in its slot, for words that shall look alike.
+  double tall(String part, String slot, String text, {Rect? on}) => art.tall(part, slot, text, on ?? at(part), style: sign, upper: true);
 
   /// All that is written on a sheet: its name, its number, and three slanted bars where the stamp was. Without [stamp]
   /// where a part lies on it.
@@ -351,6 +354,26 @@ bool impactFrames(Canvas c, Rect all, double since, FxColors p, void Function() 
   draw();
   c.restore();
   return true;
+}
+
+/// Real text that lies over a panel: it turns light and dark round with it. [since] and [p] as for [impactFrames].
+class Struck extends StatelessWidget {
+  const Struck(this.since, this.moves, this.p, {super.key, required this.child});
+  final double Function() since;
+  final Listenable moves;
+  final FxColors p;
+  final Widget child;
+  static final _none = _tones(const Color(0xFFFFFFFF), const Color(0xFF000000));
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: moves,
+        builder: (context, child) {
+          final s = since(), on = s >= 0 && s < .168 && stage.strength.loud;
+          return ImageFiltered(enabled: on, imageFilter: !on ? _none : (s < .084 ? _tones(p.fill, p.ink) : _tones(p.ink, p.fill)), child: child);
+        },
+        child: child,
+      );
 }
 
 ui.ImageFilter _tones(Color light, Color dark) {

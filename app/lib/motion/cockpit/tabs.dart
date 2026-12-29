@@ -206,7 +206,7 @@ class _CockpitTabsState extends State<CockpitTabs> with FxControl, Painted, Clim
       child: ListenableBuilder(
         listenable: frame,
         builder: (context, child) => Transform.translate(offset: Offset(0, _down == i ? 2.6 : (i == d.index ? 1.4 : 0)), child: Visibility.maintain(visible: i != d.index || _since >= .17 || !lively, child: child!)),
-        child: child,
+        child: Struck(() => hit, frame, colors, child: child),
       ),
     );
   }

@@ -252,7 +252,6 @@ class _MangaStepperState extends State<MangaStepper> with FxControl {
       onIncrease: _can(1) ? () => key(1) : null,
       onDecrease: _can(-1) ? () => key(-1) : null,
       onTap: on ? d.onAsk : null,
-      excludeSemantics: true,
       child: FocusableActionDetector(
         enabled: on,
         onShowFocusHighlight: (v) => setState(() => _ring = v),
@@ -268,7 +267,7 @@ class _MangaStepperState extends State<MangaStepper> with FxControl {
           _By: CallbackAction<_By>(onInvoke: (i) => key(i.by)),
           if (d.onAsk != null) ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => d.onAsk!()),
         },
-        child: ListenableBuilder(
+        child: ExcludeSemantics(child: ListenableBuilder(
           listenable: frame,
           builder: (context, child) => Transform(
             transform: Matrix4.rotationZ(_tilt.x * pi / 180)..scaleByDouble(1 + (1 - _squash.x) * .24, _squash.x, 1, 1),
@@ -276,7 +275,7 @@ class _MangaStepperState extends State<MangaStepper> with FxControl {
             child: child,
           ),
           child: face,
-        ),
+        )),
       ),
     );
   }

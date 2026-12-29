@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/rendering.dart';
-import 'package:material_ui/material_ui.dart' show InputDecoration, TextField;
+import 'package:material_ui/material_ui.dart' show InputDecoration, TextField, TextSelectionTheme, TextSelectionThemeData;
 
 import '../../data/lang.dart';
 import '../kit.dart';
@@ -137,6 +137,15 @@ class _CartoonInputState extends State<CartoonInput> with FxControl, Painted {
     });
   }
 
+  /// Where the label ends.
+  double get _named {
+    if (d.label == null) return 0;
+    final p = TextPainter(textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1, text: TextSpan(text: d.label, style: T.labelM))..layout();
+    final end = 17 + p.width + 7;
+    p.dispose();
+    return end;
+  }
+
   Offset? get _goal {
     final s = box;
     if (s == null) return null;
@@ -153,7 +162,8 @@ class _CartoonInputState extends State<CartoonInput> with FxControl, Painted {
     if (d.lines > 1 && r.top > 24 + (d.label == null ? 0 : 24)) return Offset(s.width - _corner + 2, min(r.bottom, s.height - 9));
     // At the end of the line he stands beside the last letter. Where there are words under him he keeps to the edge above
     // them. He goes back to his corner when nothing more is written.
-    return Offset((r.left + 2).clamp(10, s.width - _corner + 6), _crowd ? r.top + 2 : min(r.bottom + 2, s.height - 7));
+    // The label over the line has to be read too, so he waits beside it until the text has come that far.
+    return Offset(max(r.left + 2, _named).clamp(10, s.width - _corner + 6), _crowd ? r.top + 2 : min(r.bottom + 2, s.height - 7));
   }
 
   @override
@@ -211,7 +221,9 @@ class _CartoonInputState extends State<CartoonInput> with FxControl, Painted {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final field = TextField(
+    final field = TextSelectionTheme(
+      data: TextSelectionThemeData(selectionColor: role.main(c).withValues(alpha: .34), selectionHandleColor: role.main(c), cursorColor: role.main(c)),
+      child: TextField(
       key: _field,
       controller: d.controller,
       focusNode: _focus,
@@ -229,7 +241,7 @@ class _CartoonInputState extends State<CartoonInput> with FxControl, Painted {
       cursorRadius: const Radius.circular(2),
       style: T.bodyL.copyWith(color: c.text, fontWeight: FontWeight.w500),
       decoration: InputDecoration.collapsed(hintText: d.hint, hintStyle: T.bodyL.copyWith(color: c.text3)),
-    );
+    ));
     return NotificationListener<ScrollNotification>(
       onNotification: (_) {
         _ask();
@@ -245,7 +257,7 @@ class _CartoonInputState extends State<CartoonInput> with FxControl, Painted {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 54),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(17, 13, _corner, 14),
+            padding: const EdgeInsets.fromLTRB(17, 13, _corner + 7, 14),
             child: d.label == null
                 ? Center(heightFactor: 1, child: field)
                 : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

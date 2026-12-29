@@ -224,7 +224,6 @@ class _MangaDialState extends State<MangaDial> with FxControl {
       decreasedValue: can.down ? d.tell(d.next(-1, _v)) : null,
       onIncrease: can.up ? () => _nudge(1) : null,
       onDecrease: can.down ? () => _nudge(-1) : null,
-      excludeSemantics: true,
       child: FocusableActionDetector(
         enabled: on,
         mouseCursor: MouseCursor.defer,
@@ -238,7 +237,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
           SingleActivator(LogicalKeyboardKey.pageDown): _By(-5),
         },
         actions: {_By: CallbackAction<_By>(onInvoke: (i) => _nudge(i.by))},
-        child: LayoutBuilder(builder: (context, room) {
+        child: ExcludeSemantics(child: LayoutBuilder(builder: (context, room) {
           final w = min(210.0, min(room.maxWidth, room.maxHeight / 168 * 176)), k = w / 176;
           return SizedBox(
             width: w,
@@ -289,7 +288,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
               ),
             ),
           );
-        }),
+        })),
       ),
     );
   }

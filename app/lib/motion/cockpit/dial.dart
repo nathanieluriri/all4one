@@ -325,7 +325,6 @@ class _CockpitDialState extends State<CockpitDial> with FxControl, Painted {
       decreasedValue: can.down ? d.tell(d.next(-1, _v)) : null,
       onIncrease: can.up ? () => _nudge(1) : null,
       onDecrease: can.down ? () => _nudge(-1) : null,
-      excludeSemantics: true,
       child: FocusableActionDetector(
         enabled: on,
         mouseCursor: MouseCursor.defer,
@@ -341,7 +340,7 @@ class _CockpitDialState extends State<CockpitDial> with FxControl, Painted {
           SingleActivator(LogicalKeyboardKey.end): _By(9999),
         },
         actions: {_By: CallbackAction<_By>(onInvoke: (i) => _nudge(i.by))},
-        child: LayoutBuilder(builder: (context, room) {
+        child: ExcludeSemantics(child: LayoutBuilder(builder: (context, room) {
           final size = panelBox(_aspect, room), pod = Rect.fromLTWH(size.width * .068, size.height * .17, size.width * .335, size.height * .545);
           return SizedBox.fromSize(
             size: size,
@@ -365,7 +364,7 @@ class _CockpitDialState extends State<CockpitDial> with FxControl, Painted {
               if (_ring) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: PanelRing(c.accent)))),
             ]),
           );
-        }),
+        })),
       ),
     );
   }

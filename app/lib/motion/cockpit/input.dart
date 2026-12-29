@@ -296,13 +296,13 @@ class _CockpitInputState extends State<CockpitInput> with FxControl, Painted, Cl
           child: glassy(SizedBox(
             width: w,
             height: place.all.height,
-            child: Stack(children: [Positioned.fromRect(rect: place.glass, child: _anywhere(Padding(padding: EdgeInsets.fromLTRB(line * .75, 0, 6, 0), child: Center(child: inner))))]),
+            child: Stack(children: [Positioned.fromRect(rect: place.glass, child: _anywhere(Padding(padding: EdgeInsets.fromLTRB(line * .75, 0, 6, 0), child: Center(child: Struck(() => hit, frame, p, child: inner)))))]),
           )),
         );
       }
-      final count = _Place.counts(w, d.lines);
+      final count = _Place.counts(w, d.lines), high = frameTop * 2 + 14.5 + (label ? small : 2.5) + line, less = label && room.maxHeight.isFinite ? (high - room.maxHeight).clamp(0.0, 11.0) : 0.0;
       return glassy(_anywhere(Padding(
-        padding: EdgeInsets.fromLTRB(frameTop + (d.lines == 1 ? 16 : 10), frameTop + (label ? 5 : 8), count ? 62 : frameTop + 10, frameTop + 2.5 + (label ? 6 : 8)),
+        padding: EdgeInsets.fromLTRB(frameTop + (d.lines == 1 ? 16 : 10), frameTop + (label ? 5 - less * 5 / 11 : 8), count ? 62 : frameTop + 10, frameTop + 2.5 + (label ? 6 - less * 6 / 11 : 8)),
         child: ConstrainedBox(constraints: BoxConstraints(minHeight: max(30, (label ? small : 0) + line)), child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: inner)),
       )));
     });

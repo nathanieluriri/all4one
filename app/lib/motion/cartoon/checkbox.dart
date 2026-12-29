@@ -204,7 +204,7 @@ class _CartoonCheckboxState extends State<CartoonCheckbox> with FxControl, Paint
         onExit: (_) => _hover(null),
         child: Touch(
           onTap: () => change(!d.on), onDown: (at) => _hold(true, at), onCancel: () => _hold(false), onUp: (_) => _hold(false), //
-          label: d.label, toggled: d.on, button: false, radius: _stand.small ? 12 : 22,
+          label: d.label, checked: d.on, button: false, radius: _stand.small ? 12 : 22,
           child: _stand.small ? Padding(padding: const EdgeInsets.all(8), child: drawn) : drawn,
         ),
       );

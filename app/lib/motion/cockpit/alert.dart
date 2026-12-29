@@ -237,7 +237,7 @@ class _CockpitAlertState extends State<CockpitAlert> with FxControl, Painted, Cl
           child: Stack(children: [
             Padding(
               padding: EdgeInsets.fromLTRB(w * .09, panel.bottom + 1, w * .09, w * _foot + 2),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              child: Struck(() => hit, frame, p, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(d.body, style: T.bodyM.copyWith(color: stencil, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 8),
                 if (d.action case final action?)
@@ -267,7 +267,7 @@ class _CockpitAlertState extends State<CockpitAlert> with FxControl, Painted, Cl
                   )
                 else
                   SizedBox(height: row),
-              ]),
+              ])),
             ),
             Positioned(
               left: panel.left + panel.width * .22,

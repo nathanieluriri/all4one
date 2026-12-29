@@ -231,8 +231,14 @@ def hose(lab, name, role='read'):
         new = curve(light)(L); cold = polar(new, curve({'read': ((0, 0), (.02, .06), (.05, .165), (.1, .19)), 'listen': ((0, 0), (.02, .06), (.05, .15), (.1, .165)), 'danger': ((0, 0), (.02, .06), (.05, .165), (.1, .19))}[role])(C), curve({'read': 291, 'listen': ((0, 52), (.7, 72), (1, 82)), 'danger': 23}[role])(new))
     elif name == 'track-1': cold = polar(L * .86, curve(((0, 0), (.015, .022), (.03, .040), (.06, .06)))(C), np.full_like(L, {'read': 292., 'listen': 60., 'danger': 15.}[role]))
     elif name == 'pen': cold = polar(L * (.98 if role == 'read' else 1.25), curve(((0, 0), (.01, .045), (.022, .095), (.06, .13)))(C) * (1 if role == 'read' else .95), np.full_like(L, {'read': 291., 'listen': 60., 'danger': 20.}[role]))
-    elif name == 'tab-1':   # a thin grey wash: the whole tab is dyed, or it would turn blotchy
-        w = smooth(L, .3, .5); new = curve({'read': ((0, 0), (.7, .70), (1, 1)), 'listen': ((0, 0), (.7, .80), (1, 1)), 'danger': ((0, 0), (.7, .72), (1, 1))}[role])(L); cold = polar(new, .045 + 1.3 * C, curve(hue)(new))
+    elif name == 'tab-1':   # a thin grey wash: the whole tab is dyed, or it would turn blotchy. It is shut, so it is cream in every role
+        w = smooth(L, .3, .5); new = curve(((0, 0), (.7, .875), (1, 1)))(L); cold = polar(new, .045 + .5 * C, np.full_like(L, 78.))
+    elif name == 'tab-0':   # the open one wears the role; eyes, tongue and ink keep theirs
+        own_paint = np.zeros(L.shape, np.uint8); k = L.shape[1] / 250
+        for x, y, rx, ry in ((111, 34, 15, 18), (146, 33, 11, 15), (139, 50, 7, 6)): cv2.ellipse(own_paint, (round(x * k), round(y * k)), (round(rx * k), round(ry * k)), 0, 0, 360, 1, -1)
+        w = smooth(L, .3, .5) * (1 - cv2.GaussianBlur(own_paint.astype(np.float64), (0, 0), .8)) * (1 - own(-25, 48, 12) * smooth(C, .07, .1))
+        paint = {'read': ((0, 0), (.89, .715), (1, .86)), 'listen': ((0, 0), (.89, .80), (1, .92)), 'danger': ((0, 0), (.89, .70), (1, .86))}[role]
+        new = curve(paint)(L); cold = polar(new, np.clip(C * 1.5, 0, {'read': .125, 'listen': .15, 'danger': .14}[role]), {'read': 293., 'listen': 73., 'danger': 22.}[role] * np.ones_like(L))
     else: new = curve(lift)(L); cold = polar(new, np.minimum(curve(((0, 0), (.012, .036), (.025, .074), (.045, .098), (.09, .13)))(C) * more, .165), curve(hue)(new))
     return out * (1 - w)[..., None] + cold * w[..., None]
 

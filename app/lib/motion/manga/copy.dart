@@ -89,9 +89,10 @@ class _MangaCopyState extends State<MangaCopy> with FxControl {
     _pop.x = 1 + .13 * by;
     _press.x = 1.2;
     _tick.x = 0;
-    if (_framed && stage.strength.loud) {
+    if (stage.strength.loud) {
       setState(() => _negative = true);
-      after(.1, () => setState(() => _negative = false));
+      // Without a frame the label would stand on the flash itself, so the dark pill stays as long as that does.
+      after(_framed ? .1 : .24, () => setState(() => _negative = false));
     }
     shout(mid);
     rear.sized(u).impactFlash(mid, r: 122, life: .24);
@@ -195,7 +196,7 @@ class _MangaCopyState extends State<MangaCopy> with FxControl {
       padding: EdgeInsets.fromLTRB(_framed ? 18 : 6, 5, _framed ? 8 : 6, 5),
       decoration: _framed
           ? mangaCard(c, p, radius: 25, line: 2.4, shadow: const Offset(3.5, 4.5), fill: neg ? light : null, edge: line, flat: !loud || neg)
-          : null,
+          : (neg ? BoxDecoration(color: light, borderRadius: BorderRadius.circular(25)) : null),
       child: Row(mainAxisSize: d.expand ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: _framed ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center, children: [
         Flexible(child: words),
         SizedBox(width: _framed ? 14 : 5),

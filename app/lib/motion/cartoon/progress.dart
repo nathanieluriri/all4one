@@ -143,7 +143,7 @@ class _CartoonProgressState extends State<CartoonProgress> with FxControl, Paint
     } else {
       _body(t, long, theme, shake, y, strain, spot);
     }
-    if (strain && !still && _p > .04) t.burst('drop', hx, hy - (roomy ? 26 : 22), f % 16 / 16, 1 + (_p * 3).ceil(), r0: 22, r1: roomy ? 62 : 32, size: roomy ? 15 : 13, a0: -2.7, a1: -.45, seed: (f / 16).floorToDouble(), spin: .2, drop: 22);
+    if (strain && !still && _p > .04) t.burst('drop', hx, hy - (roomy ? 0 : 22), f % 16 / 16, 1 + (_p * 3).ceil(), r0: 22, r1: roomy ? 38 : 32, size: roomy ? 15 : 13, a0: roomy ? -3.1 : -2.7, a1: roomy ? -.2 : -.45, seed: (f / 16).floorToDouble(), spin: .2, drop: 22);
     if (done && !still) t.burst('puff', hx, hy - (roomy ? 40 : 30), k / 12, 2, r0: 8, r1: roomy ? 44 : 30, size: roomy ? 28 : 24, a0: -2.2, a1: -.9, seed: _seed, spin: .2);
   }
 

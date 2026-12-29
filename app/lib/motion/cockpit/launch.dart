@@ -209,7 +209,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
   }
 
   void _takeOff() {
-    final w = box!.width, h = w / _aspect, art = this.art!, high = w * .97 / art.drawing('launch-splash').aspect, mid = Offset(w * .5, h * .44), lean = rnd(-.04, .04);
+    final w = box!.width, h = w / _aspect, art = this.art!, high = w * .97 / art.drawing('launch-splash').aspect, mid = Offset(w * .5, min(h * .44, h + 8 - high * .5)), lean = rnd(-.04, .04);
     // From below on the left, at his place with a jolt, a slow drift, and off to the right.
     front.add(_flight, loud: true, (c, k, t) {
       final a = out(span(k, 0, .11)), b = span(k, .11, .17), slow = span(k, .17, .8), go = inn(span(k, .8, 1));
@@ -233,7 +233,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
       Haptic.beat();
       // A tall word stands higher, so that the line under the panel stays free.
       final word = Words.of('hasshin'), tall = word == null ? 0.0 : word.fit(w * .8 * front.scale, stage.size.center(Offset.zero), 0).$1 * word.size.height / word.size.width;
-      slam(front, 'hasshin', Offset(w * .52, min(h * .8, h * .98 - tall / 2)), or: Offset(w * .52, -h * .1), size: w * .8, rot: -.07, life: 1.5, big: 1.6);
+      slam(front, 'hasshin', Offset(w * .52, min(h * .74, h * .94 - tall / 2)), or: Offset(w * .52, -h * .1), size: w * .8, rot: -.07, life: 1.5, big: 1.6);
     });
   }
 
@@ -420,7 +420,6 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
       // Nobody can hold it with a screen reader's double tap, so that starts it, slower, and a second one stops it.
       onTap: on ? () => _quick ? _fire() : (_held ? _stop() : _start(alone: true)) : null,
       onLongPress: on ? _fire : null,
-      excludeSemantics: true,
       child: LayoutBuilder(builder: (context, room) {
         // With little height the panel gives way first, then the words.
         final line = MediaQuery.textScalerOf(context).scale(24), full = panelBox(_aspect, room.copyWith(maxHeight: double.infinity)), low = room.maxHeight < full.height + 12 + line, size = low ? panelBox(_aspect, room.copyWith(maxHeight: max(40, room.maxHeight - 12 - line))) : full;
@@ -449,6 +448,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
   Widget _hand(bool on) => Focus(
         canRequestFocus: false,
         skipTraversal: true,
+        includeSemantics: false,
         onKeyEvent: _key,
         child: FocusableActionDetector(
           enabled: on,

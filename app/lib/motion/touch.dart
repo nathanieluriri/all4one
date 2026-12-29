@@ -10,7 +10,7 @@ import 'stage.dart';
 /// Makes [child] a button without giving it a look: finger, mouse, keyboard, focus ring and screen reader. The action
 /// runs first and at once; [onDown], [onUp] and [onCancel] are for the drawing. The box that takes the finger never changes.
 class Touch extends StatefulWidget {
-  const Touch({super.key, required this.child, this.onTap, this.onDown, this.onUp, this.onCancel, this.onLongPress, this.label, this.tip, this.selected, this.toggled, this.radius = 0, this.ring, this.gap = 4, this.button = true});
+  const Touch({super.key, required this.child, this.onTap, this.onDown, this.onUp, this.onCancel, this.onLongPress, this.label, this.tip, this.selected, this.toggled, this.checked, this.radius = 0, this.ring, this.gap = 4, this.button = true});
   final Widget child;
 
   /// What it does. Null switches it off.
@@ -24,7 +24,7 @@ class Touch extends StatefulWidget {
   /// Said instead of everything in [child].
   final String? label;
   final String? tip;
-  final bool? selected, toggled;
+  final bool? selected, toggled, checked;
   final double radius;
   final Color? ring;
 
@@ -72,7 +72,7 @@ class _TouchState extends State<Touch> {
       ),
     );
     if (widget.tip != null) w = Tooltip(message: widget.tip!, waitDuration: const Duration(milliseconds: 500), excludeFromSemantics: true, child: w);
-    return Semantics(button: widget.button, label: widget.label ?? widget.tip, selected: widget.selected, toggled: widget.toggled, enabled: on || widget.onLongPress != null, container: true, child: w);
+    return Semantics(button: widget.button, label: widget.label ?? widget.tip, selected: widget.selected, toggled: widget.toggled, checked: widget.checked, enabled: on || widget.onLongPress != null, container: true, child: w);
   }
 }
 

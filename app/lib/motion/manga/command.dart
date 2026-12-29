@@ -116,7 +116,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
     wake();
     // A card as large as the page is full of text. The lines stay behind it then and point at the field.
     final small = s.height < 300 && s.width < stage.size.width * .86, at = small ? s.center(Offset.zero) : Offset(s.width / 2, 24);
-    (small ? front : rear).focusLines(at, rx: small ? s.width * .56 : min(s.width * .54, stage.size.width * .44), ry: small ? s.height * .6 : 70, outer: max(s.width, 270) * 1.48, n: 56, life: .38);
+    (small ? front : rear).focusLines(at, rx: small ? s.width * .56 : min(s.width * .54, stage.size.width * .44), ry: small ? s.height * .6 : 70, outer: max(max(s.width, 270) * 1.48, stage.size.longestSide * 1.1), n: 56, life: .38);
     shout(at);
     for (final side in const [-1.0, 1.0]) {
       final low = small ? s.height * .86 : 48.0;
