@@ -171,7 +171,7 @@ class _ToolBtn extends StatelessWidget {
           A4Icon(t.icon, size: 22, color: t.color ?? c.icon),
           const SizedBox(height: 4),
           ExcludeSemantics(
-            child: FittedBox(fit: BoxFit.scaleDown, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Text(t.label, maxLines: 1, style: T.labelS.copyWith(color: t.color ?? c.text2, letterSpacing: 0, fontWeight: FontWeight.w500)))),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: FittedBox(fit: BoxFit.scaleDown, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Text(t.label, maxLines: 1, style: T.labelS.copyWith(color: t.color ?? c.text2, letterSpacing: 0, fontWeight: FontWeight.w500))))),
           ),
         ]),
       ),

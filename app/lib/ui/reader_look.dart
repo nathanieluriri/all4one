@@ -72,7 +72,7 @@ class LookControls extends StatelessWidget {
           children: [
             SizedBox(
               width: 92,
-              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(name, style: T.bodyM.copyWith(color: c.text2))),
+              child: Padding(padding: const EdgeInsets.only(right: 6), child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(name, style: T.bodyM.copyWith(color: c.text2)))),
             ),
             Expanded(
               child: A4Slider(value: v.clamp(min, max), min: min, max: max, steps: steps, label: name, say: say, onChanged: set),

@@ -1085,7 +1085,7 @@ class _LookSheetState extends State<_LookSheet> {
               onTap: () => setState(() => _tab = i),
               child: Column(children: [
                 const SizedBox(height: 6),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(name, style: T.titleS.copyWith(color: _tab == i ? c.accent : c.text2))),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: FittedBox(fit: BoxFit.scaleDown, child: Text(name, style: T.titleS.copyWith(color: _tab == i ? c.accent : c.text2)))),
                 const SizedBox(height: 11),
                 Container(height: 3, width: 105, decoration: BoxDecoration(color: _tab == i ? c.accent : null, borderRadius: const BorderRadius.vertical(top: Radius.circular(3)))),
               ]),
