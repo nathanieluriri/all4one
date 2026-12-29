@@ -2,7 +2,9 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
@@ -31,6 +33,10 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
   std::unique_ptr<Native> native_;
+
+  // Tells, before the first frame, how the window is shown with it.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> window_;
+  int show_ = SW_SHOWNORMAL;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

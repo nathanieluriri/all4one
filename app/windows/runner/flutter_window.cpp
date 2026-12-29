@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include <flutter/standard_method_codec.h>
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -26,10 +27,19 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   native_ = std::make_unique<Native>(GetHandle(), flutter_controller_->engine()->messenger());
+  window_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "all4one/window",
+      &flutter::StandardMethodCodec::GetInstance());
+  window_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "first") return result->NotImplemented();
+    const auto& args = std::get<flutter::EncodableMap>(*call.arguments());
+    if (std::get<bool>(args.at(flutter::EncodableValue("max")))) show_ = SW_SHOWMAXIMIZED;
+    result->Success();
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    ::ShowWindow(GetHandle(), show_);
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -42,6 +52,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   native_ = nullptr;
+  window_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
