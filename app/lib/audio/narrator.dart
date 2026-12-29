@@ -19,7 +19,7 @@ import 'voices.dart';
 /// Reads an ebook or a PDF out loud, sentence by sentence. [speech] makes the
 /// speech; this plays it, and never goes on into a sentence that isn't ready.
 class Narrator extends Sound {
-  Narrator(this.lib, this.settings, this.packs, this.cache, {Future<NaturalSpeaker> Function(String dir)? speak, Deck Function()? deck, Speech? speech, VoiceChoice? choice})
+  Narrator(this.lib, this.settings, this.packs, this.cache, {Future<NaturalSpeaker> Function(String dir)? speak, Deck Function()? deck, Speech? speech, VoiceChoice? choice, this.breath = const Duration(milliseconds: 350)})
       : _newDeck = deck ?? MpvDeck.new,
         speech = speech ?? Speech(lib, settings, packs, cache, speak: speak),
         choice = choice ?? VoiceChoice(settings, packs) {
@@ -34,6 +34,9 @@ class Narrator extends Sound {
   final Speech speech;
   final VoiceChoice choice;
   final Deck Function() _newDeck;
+
+  /// The pause around a heading.
+  final Duration breath;
   Kept<NaturalSpeaker> get speaker => speech.speaker;
 
   @override
@@ -115,6 +118,7 @@ class Narrator extends Sound {
   void setSleep(Sleep? s) {
     sleep = s;
     _sleepAt = s == null || s.chapter ? null : DateTime.now().add(Duration(minutes: s.minutes));
+    _queue();
     notifyListeners();
   }
 
@@ -230,7 +234,8 @@ class Narrator extends Sound {
     if (_deck case final d?) return d;
     final d = _deck = _newDeck();
     d.position.listen((ms) {
-      if (!playing || waiting) return;
+      // The end of the sentence before may still be told.
+      if (!playing || waiting || _base == 0 && ms > sentenceMs + 800) return;
       _base = ms;
       _clock
         ..reset()
@@ -251,6 +256,7 @@ class Narrator extends Sound {
 
   /// Plays the sentence at [_at], or waits until enough of it is ready.
   Future<void> _say(int round, [bool start = true, Why why = Why.jump]) async {
+    _settled = false;
     playing = speech.playing = start;
     problem = null;
     speech.aim(section, _at);
@@ -298,11 +304,34 @@ class Narrator extends Sound {
     if (round != _round) return;
     if (playing) _clock.start();
     lib.moveTo(item!, place: d.placeAt(section, x.from), progress: min(.99, d.readAt(section, x.from)), unit: d.unitAt(section, x.from), quiet: true);
+    _settled = true;
     notifyListeners();
+    _queue();
+  }
+
+  /// The player is in the sentence at [_at].
+  bool _settled = false;
+
+  /// Lets the player go on into the next sentence without a gap, where none is
+  /// wanted and nothing stops there.
+  void _queue() {
+    if (_deck == null || !_settled || waiting || !playing) return;
+    unawaited(_deck!.queue(_follows()?.path));
+  }
+
+  Clip? _follows() {
+    final x = sentence;
+    if (speech.following case (final next, final clip)? when x != null && !x.heading && !next.sentence.heading) {
+      if (sleep?.chapter ?? false) return doc!.chapterAt(next.section, next.sentence.from) == chapter ? clip : null;
+      final left = Duration(milliseconds: (_length - sentenceMs) ~/ speed);
+      return _sleepAt != null && !DateTime.now().add(left).isBefore(_sleepAt!) ? null : clip;
+    }
+    return null;
   }
 
   /// Shows what went wrong with the voice while nothing waited for it.
   void _made() {
+    _queue();
     if (item != null && !playing && !waiting && speech.problem != problem && speech.problem != null) {
       problem = speech.problem;
       notifyListeners();
@@ -333,7 +362,7 @@ class Narrator extends Sound {
         setSleep(null);
         return pause();
       }
-      if (gap) await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (gap) await Future<void>.delayed(breath);
       if (round != _round) return;
       _at++;
       return _say(round, true, Why.dry);

@@ -271,7 +271,7 @@ class Speech extends ChangeNotifier {
 
   /// Milliseconds of speech for a letter, better known with every sentence made.
   double _perLetter = 68;
-  int _restMs() => _script == null || _place == null ? 0 : max(_second, ((_script!.total - _script!.global(_place!)) * _perLetter).round());
+  int _restMs() => _script == null || _place == null ? 1 << 40 : max(_second, ((_script!.total - _script!.global(_place!)) * _perLetter).round());
 
   void _weigh() {
     final s = _script;
@@ -279,6 +279,9 @@ class Speech extends ChangeNotifier {
     final n = (_next == null ? s.total : s.global(_next!)) - s.global(_line.first.$1);
     if (n > 600) _perLetter = (_sum / n).clamp(20, 400);
   }
+
+  /// The sentence after the one at the playhead, when it is made.
+  (Piece, Clip)? get following => _line.length > 1 ? _line[1] : null;
 
   // Opening and moving
 
@@ -645,7 +648,7 @@ class Speech extends ChangeNotifier {
         await _make(e.script, x, e.voice, e.lang, extra: e);
         continue;
       }
-      _turn(s == null ? Stage.off : Stage.ahead);
+      _turn(_open ? Stage.ahead : Stage.off);
       if (_poked) continue;
       // Now that nobody waits, there is time to find the best speed.
       _later = Timer(const Duration(minutes: 1), () {
@@ -741,7 +744,7 @@ class Speech extends ChangeNotifier {
     final r = _rates[e];
     if (r == null || r.seen < _minute) return;
     r.seen = 0;
-    final v = r.rate!, had = (settings.raw('voiceSpeed.${_keyOf(e)}') as num?)?.toDouble();
+    final v = r.rate ?? 1, had = (settings.raw('voiceSpeed.${_keyOf(e)}') as num?)?.toDouble();
     if (had == null || (v / had - 1).abs() > .1) settings.note('voiceSpeed.${_keyOf(e)}', double.parse(v.toStringAsFixed(2)));
   }
 
@@ -972,7 +975,8 @@ class _Rate {
 
   /// Milliseconds of speech since it was last written down.
   int seen = 0;
-  double? get rate => _took == 0 ? null : _ms / _took;
+  /// The first sentence says little, since the model is still waking up.
+  double? get rate => _took == 0 || _ms < 6000 ? null : _ms / _took;
   void add(int ms, int took) {
     seen += ms;
     final keep = exp(-took / 20000);
