@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerScrollEvent;
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -70,6 +70,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     return !n.playing && n.sentence == _spoken && (_voice.walker?.resting ?? true);
   });
   late final _voice = PageVoice(app.narrator);
+  bool _mouse = false;
   bool _aloud = false, _away = false, _starting = false, _opening = false, _smallTold = false;
   Sentence? _spoken;
   String? _told;
@@ -139,8 +140,14 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     _idle = Timer(const Duration(minutes: 5), _sitting.rest);
   }
 
+  late String _view = '${app.settings.pdfLayout}|${app.settings.pdfPaper}';
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // Another layout or paper starts the viewer again.
+    final view = '${app.settings.pdfLayout}|${app.settings.pdfPaper}';
+    if (view != _view) _ready = false;
+    _view = view;
+    setState(() {});
   }
 
   void _marked() {
@@ -163,6 +170,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
 
   void _go(int p, {Rect? show}) {
     p = p.clamp(0, _pages - 1);
+    if (_aloud) setState(() => _away = true);
     if (_reflow) {
       _reflowed.currentState?.jump(p);
       setState(() => _p = p);
@@ -284,6 +292,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     if (n.item?.id != item.id) return _setAloud(false);
     if (n.problem ?? n.notice case final said? when said != _told) {
       _told = said;
+      n.notice = null;
       showNote(said);
     }
   }
@@ -315,7 +324,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
         return;
       }
       _following = 0;
-      _voice.walk(dt, box, still: still, fresh: false);
+      _voice.walk(dt, box, still: still, fresh: false, left: 0, right: MediaQuery.sizeOf(context).width);
       final at = r!.scroll.position, y = box.center.dy - at.pixels, room = at.viewportDimension;
       if (_away && next && y > room * .1 && y < room * .62) setState(() => _away = false);
       if (!_away && !at.isScrollingNotifier.value && (y < room * .16 || y > room * .60)) {
@@ -327,7 +336,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     final zoom = _c.currentZoom, start = _c.documentToLocal(Offset.zero);
     final here = _onScreen(word.$1, word.$2);
     if (here == null) return;
-    _voice.walk(dt, here.shift(-start), still: still, fresh: (zoom - _zoom).abs() > .0001);
+    _voice.walk(dt, here.shift(-start), still: still, fresh: (zoom - _zoom).abs() > .0001, left: -start.dx, right: _c.viewSize.width - start.dx);
     _zoom = zoom;
     if (_away && next && (Offset.zero & _c.viewSize).deflate(90).contains(here.center)) setState(() => _away = false);
     if (!_away) _follow(here, zoom, still);
@@ -376,8 +385,8 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     if (d is! PdfScript) return;
     final spot = await d.spotAt(page, at);
     if (spot == null || !mounted) return;
-    _away = false;
     await app.narrator.jump(spot.$1, spot.$2);
+    if (mounted) setState(() => _away = false);
   }
 
   // Boxes are kept as parts of the page, counted from its top left corner.
@@ -450,7 +459,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   void _keep(int color, {String note = ''}) {
     final all = _lines();
     for (final page in {for (final (p, _) in all) p}) {
-      final here = _ranges.where((r) => r.pageNumber - 1 == page).map((r) => r.text).join(' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+      final here = _ranges.where((r) => r.pageNumber - 1 == page).map((r) => r.text).join(' ').replaceAll('\u0002', '').replaceAll(RegExp(r'\s+'), ' ').trim();
       double cut(double v) => double.parse(v.toStringAsFixed(4));
       lib.putSaved(Saved(
         id: newId(),
@@ -473,6 +482,10 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   }
 
   bool _tapped(PdfViewerGeneralTapHandlerDetails d) {
+    if (d.type == PdfViewerGeneralTapType.doubleTap && _mouse) {
+      unawaited(_c.textSelectionDelegate.selectWord(d.documentPosition));
+      return true;
+    }
     if (d.type != PdfViewerGeneralTapType.tap) return false;
     if (_sel != null || _open != null) {
       _unselect();
@@ -554,6 +567,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
 
   /// A screen further in the long page, a page further otherwise.
   void _step(int dir) {
+    if (_aloud) setState(() => _away = true);
     if (_reflow) {
       _reflowed.currentState?.page(dir);
     } else if (app.settings.pdfLayout == 'scroll' && _ready) {
@@ -630,6 +644,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                     },
                   )
                 : Listener(
+                    onPointerDown: (e) => _mouse = e.kind == PointerDeviceKind.mouse,
                     onPointerSignal: (e) => e is PointerScrollEvent ? _dragged() : null,
                     child: PdfViewer(
                     _file,

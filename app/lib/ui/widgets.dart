@@ -979,7 +979,15 @@ void showNote(String text, {String? action, VoidCallback? onAction}) {
   _noteEnd = Timer(Duration(seconds: action == null ? 4 : 7), () => _note.value = null);
 }
 
+/// How far short notes stay above the bottom. The page on top decides.
 final noteLift = ValueNotifier<double>(16);
+double _shellLift = 16;
+final _lifts = <_NoteLiftState>[];
+void _relift() => noteLift.value = _lifts.lastOrNull?.widget.by ?? _shellLift;
+void liftNotes(double by) {
+  _shellLift = by;
+  _relift();
+}
 
 /// Keeps short notes above what a page has at its bottom.
 class NoteLift extends StatefulWidget {
@@ -990,28 +998,25 @@ class NoteLift extends StatefulWidget {
 }
 
 class _NoteLiftState extends State<NoteLift> {
-  final _before = noteLift.value;
-  void _set() {
-    final to = widget.by;
-    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? noteLift.value = to : null);
-  }
+  void _later() => WidgetsBinding.instance.addPostFrameCallback((_) => _relift());
 
   @override
   void initState() {
     super.initState();
-    _set();
+    _lifts.add(this);
+    _later();
   }
 
   @override
   void didUpdateWidget(NoteLift old) {
     super.didUpdateWidget(old);
-    if (old.by != widget.by) _set();
+    if (old.by != widget.by) _later();
   }
 
   @override
   void dispose() {
-    final back = _before;
-    WidgetsBinding.instance.addPostFrameCallback((_) => noteLift.value = back);
+    _lifts.remove(this);
+    _later();
     super.dispose();
   }
 

@@ -79,7 +79,7 @@ class BuddyPicker extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             decoration: BoxDecoration(color: on ? c.listenBox : c.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: on ? c.listen : c.surface2, width: 2)),
-            child: LayoutBuilder(builder: (context, box) => BuddyPicture(b, size: box.maxWidth)),
+            child: LayoutBuilder(builder: (context, box) => BuddyPicture(b, size: box.maxWidth, even: true)),
           ),
         ),
         const SizedBox(height: 6),

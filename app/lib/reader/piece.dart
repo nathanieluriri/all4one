@@ -72,6 +72,13 @@ class Piece extends StatefulWidget {
 
 class PieceState extends State<Piece> {
   RenderBox? get _box => mounted ? context.findRenderObject() as RenderBox? : null;
+
+  /// How far the edges of the screen are from the left of the text.
+  (double left, double right) get side {
+    final x = _box?.localToGlobal(Offset.zero).dx ?? 0;
+    return (x, MediaQuery.sizeOf(context).width - x);
+  }
+
   bool get onStage {
     var on = true;
     context.visitAncestorElements((e) {

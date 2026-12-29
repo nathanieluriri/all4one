@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../buddy/buddy.dart';
@@ -30,7 +32,8 @@ class Guide extends ChangeNotifier implements Companion {
     final w = _walker!..size = standing(em) * scale;
     // It follows right behind the word, on words that were said, so the one being
     // said can be read.
-    final target = Offset(boxes.first.left - w.size * .42 + (still ? 0 : boxes.first.width * done * .5), base - em * .62);
+    final x = boxes.first.left - w.size * .42 + (still ? 0 : boxes.first.width * done * .5), side = piece.side;
+    final target = Offset(max(w.half - side.$1 + 4, min(side.$2 - w.half - 4, x)), base - em * .74);
     if (fresh || still) w.place(target);
     w.step(dt, target, awake: awake);
     notifyListeners();
@@ -42,6 +45,6 @@ class Guide extends ChangeNotifier implements Companion {
   }
 
   /// How big a buddy is next to letters of size [em].
-  static double standing(double em) => (em * 2.05).clamp(34.0, 64.0);
+  static double standing(double em) => (em * 1.85).clamp(30.0, 60.0);
   static double sizeOf(String name) => switch (name) { 'small' => .82, 'large' => 1.3, _ => 1.0 };
 }

@@ -52,7 +52,9 @@ class Live {
   Species? get _buddy => settings.buddyOn ? speciesOf(settings.buddy) : null;
 
   final _making = <String, Future<String>>{};
-  Future<String> _file(String name, Future<ui.Image> Function() make) => _making[name] ??= _make(name, make).whenComplete(() => _making.remove(name));
+  Future<String> _file(String name, Future<ui.Image> Function() make) => _making[name] ??= _make(name, make).whenComplete(() {
+        _making.remove(name);
+      });
 
   Future<String> _make(String name, Future<ui.Image> Function() make) async {
     final file = File(p.join(dir, '$name.png'));

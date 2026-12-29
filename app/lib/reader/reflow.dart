@@ -38,6 +38,9 @@ class ReflowBlock {
 
   /// Size of the letters compared with the rest of the file.
   final double size;
+
+  /// Whether it ends in the middle of a word.
+  bool broken = false;
   bool get heading => looks == Looks.heading;
 }
 
@@ -202,7 +205,9 @@ List<ReflowBlock> reflow(List<ReflowLine> all, double pageHeight, {double? body}
     if (b.text.endsWith(_broken)) {
       b.text = b.text.substring(0, b.text.length - 1);
       b.at.removeLast();
+      b.broken = true;
     }
+    if (b.looks == Looks.code) b.text = b.text.replaceAll(RegExp('[“”„]'), '"').replaceAll(RegExp('[‘’]'), "'").replaceAll(_broken, '-');
     // Whole paragraphs in larger print are still paragraphs.
     if (b.heading && b.text.length > (b.size > 1.6 ? 220 : 110)) b.looks = Looks.text;
   }

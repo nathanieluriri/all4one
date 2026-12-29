@@ -32,6 +32,7 @@ class PageVoice extends ChangeNotifier {
   Sentence? _of;
   Object? _words;
   int _job = 0;
+  bool _stale = false;
 
   /// Changes when other words light up. This object itself also tells of every
   /// step of the buddy.
@@ -39,7 +40,8 @@ class PageVoice extends ChangeNotifier {
 
   Walker? walker;
 
-  (int, Rect)? get word => _word < 0 || _word >= _boxes.length ? sentence.firstOrNull : _boxes[_word];
+  /// Null while the words of a new sentence are being looked up.
+  (int, Rect)? get word => _stale ? null : _word < 0 || _word >= _boxes.length ? sentence.firstOrNull : _boxes[_word];
 
   /// How much of the word has been said.
   double get done {
@@ -60,6 +62,7 @@ class PageVoice extends ChangeNotifier {
     _word = -1;
     _of = null;
     _words = null;
+    _stale = false;
     walker = null;
     lit.value++;
     notifyListeners();
@@ -73,12 +76,15 @@ class PageVoice extends ChangeNotifier {
       final fresh = x != _of, words = _words = n.words, s = n.section, job = ++_job;
       _of = x;
       _word = -1;
+      _stale = fresh;
+      if (fresh) _boxes = const [];
       () async {
         final all = await d.boxes(s, x.start, x.end), letters = await d.letters(s, x.start, x.end);
         final boxes = [for (final w in words) (await d.boxes(s, x.from + w.from, x.from + w.to)).firstOrNull];
         final each = [for (final w in words) await d.letters(s, x.from + w.from, x.from + w.to)];
         final wide = all.isEmpty ? column : await d.column(all.first.$1, all.first.$2);
         if (job != _job) return;
+        _stale = false;
         column = wide;
         sentence = all;
         sentenceLetters = letters;
@@ -94,14 +100,15 @@ class PageVoice extends ChangeNotifier {
     while (i + 1 < n.words.length && n.words[i + 1].start <= now) {
       i++;
     }
-    if (i == _word || _boxes.isEmpty) return;
+    if (i == _word || _boxes.length != n.words.length) return;
     _word = i;
     wordLetters = i < 0 ? const [] : _letters[i];
     lit.value++;
   }
 
   /// Takes the buddy to [box], counted from the start of all the pages.
-  void walk(double dt, Rect? box, {required bool still, required bool fresh}) {
+  /// It stays between [left] and [right].
+  void walk(double dt, Rect? box, {required bool still, required bool fresh, required double left, required double right}) {
     final s = app.settings;
     if (box == null || !s.buddyOn || !buddyOpen(s.buddy)) {
       if (walker?.shown ?? false) {
@@ -112,8 +119,9 @@ class PageVoice extends ChangeNotifier {
     }
     final kind = speciesOf(s.buddy);
     if (walker?.species != kind) walker = Walker(kind, listens: true);
-    final w = walker!..size = (box.height * 2.3).clamp(30.0, 64.0) * Guide.sizeOf(s.buddySize);
-    final target = Offset(max(w.size * .5, box.left - w.size * .42 + (still ? 0 : box.width * done * .5)), box.top + box.height * .10);
+    final w = walker!..size = (box.height * 2.2).clamp(28.0, 60.0) * Guide.sizeOf(s.buddySize);
+    final x = box.left - w.size * .42 + (still ? 0 : box.width * done * .5);
+    final target = Offset(max(left + w.half + 4, min(right - w.half - 4, x)), box.top + box.height * .02);
     if (fresh || still) w.place(target);
     w.step(dt, target, awake: narrator.playing);
     notifyListeners();
@@ -165,7 +173,7 @@ class VoiceMarks extends CustomPainter {
     for (final x in voice.sentence) {
       band(x, dark ? const Color(0x2EFFC15C) : const Color(0xFFFFF0D2), 3);
     }
-    if (voice._word >= 0) band(voice.word, dark ? const Color(0x70FFC15C) : const Color(0xFFFFC766), 2.5);
+    if (voice._word >= 0 && voice.word != null) band(voice.word, dark ? const Color(0x70FFC15C) : const Color(0xFFFFC766), 2.5);
   }
 
   @override

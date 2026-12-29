@@ -211,8 +211,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
           final size = MediaQuery.sizeOf(context);
           final wide = size.width >= 900;
           return Fall(
-            _along ? _back(0) : c.canvas,
-            _along ? _back(1) : c.canvas,
+            _back(0),
+            _back(1),
             child: SafeArea(child: wide ? _wide(context, i) : (_along ? _alongView(context, i) : _cover(context, i, size))),
           );
         },
@@ -250,7 +250,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               constraints: BoxConstraints(minHeight: box.maxHeight),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const SizedBox(height: 12),
-                if (cover > 60) ...[Center(child: Cover(t, width: cover, radius: 10.5)), const SizedBox(height: 24)],
+                if (cover > 60) ...[Center(child: _Raised(Cover(t, width: cover, radius: 10.5))), const SizedBox(height: 24)],
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 28),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -270,7 +270,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ]),
                 ),
                 SizedBox(height: linked ? 0 : 20),
-                Scrubber(p),
+                Scrubber(p, back: _back(.66)),
                 const SizedBox(height: 10),
                 _left(c),
                 const SizedBox(height: 18),
@@ -442,7 +442,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               builder: (context, box) => SingleChildScrollView(
                 child: Column(children: [
                   const SizedBox(height: 8),
-                  Cover(t, width: ((box.maxHeight - 420) / 1.5).clamp(110, 230), radius: 10.5),
+                  _Raised(Cover(t, width: ((box.maxHeight - 420) / 1.5).clamp(110, 230), radius: 10.5)),
                   const SizedBox(height: 20),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -456,7 +456,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ]),
                     ),
                   ),
-                  Scrubber(p, buddy: !_along, back: _along ? _back(.62) : null),
+                  Scrubber(p, buddy: !_along, back: _back(.62)),
                   const SizedBox(height: 10),
                   _left(c),
                   const SizedBox(height: 14),
@@ -484,6 +484,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ),
     ]);
   }
+}
+
+class _Raised extends StatelessWidget {
+  const _Raised(this.child);
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(10.5), boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, context.c.dark ? .45 : .20), blurRadius: 28, offset: const Offset(0, 10))]),
+        child: child,
+      );
 }
 
 class _NeedsText extends StatelessWidget {
@@ -544,7 +554,7 @@ class Scrubber extends StatefulWidget {
 class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin {
   late final _beat = Beat(this, _tick);
   Walker? _walker;
-  double _x = 0, _w = 1;
+  double _x = 0, _w = 1, _last = 0;
   double? _drag;
   final _paint = ValueNotifier(0), _steps = ValueNotifier(0);
 
@@ -580,7 +590,8 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
     w.size = 80 * Guide.sizeOf(s.buddySize);
     final target = Offset(max(w.size * .66, _x - w.size * .86), 0);
     if (fresh || MediaQuery.disableAnimationsOf(context) && s.buddyReduceMotion) w.place(target);
-    w.step(dt, target, awake: widget.p.playing);
+    // Out of the way when the thumb comes at it.
+    w.step(dt, target, awake: widget.p.playing, pull: w.at.dx > target.dx + 6 ? 26 : 11);
     _steps.value++;
     return w.resting && (w.at.dx - target.dx).abs() < 1;
   }
@@ -595,7 +606,6 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
       if (end) p.seekInChapter((v * p.chapterLengthMs).round());
     }
 
-    double last = 0;
     int spot() => ((_drag ?? p.part) * p.chapterLengthMs).round().clamp(0, p.chapterLengthMs);
     final rail = LayoutBuilder(builder: (context, box) {
       _w = box.maxWidth - 56;
@@ -617,9 +627,10 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
       onDecrease: p.back,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (d) => at(last = d.localPosition.dx),
-        onHorizontalDragUpdate: (d) => at(last = d.localPosition.dx),
-        onHorizontalDragEnd: (_) => at(last, end: true),
+        onHorizontalDragStart: (d) => at(_last = d.localPosition.dx),
+        onHorizontalDragUpdate: (d) => at(_last = d.localPosition.dx),
+        onHorizontalDragEnd: (_) => at(_last, end: true),
+        onHorizontalDragCancel: () => setState(() => _drag = null),
         onTapUp: (d) {
           final b = _walker;
           if (b != null && d.localPosition.dy < _railAt - 14 && b.bounds.shift(const Offset(28, _railAt)).inflate(4).contains(d.localPosition)) {

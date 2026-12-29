@@ -126,7 +126,7 @@ class _ShellState extends State<Shell> {
       builder: (context, _) {
         final top = _depth.value == 0 && !shellBusy.value;
         final sound = app.sound.value;
-        WidgetsBinding.instance.addPostFrameCallback((_) => noteLift.value = wide ? (sound == null ? 16 : 88) : (top ? 76 + (sound == null ? 12 : 88) : 16));
+        WidgetsBinding.instance.addPostFrameCallback((_) => liftNotes(wide ? (sound == null ? 16 : 88) : (top ? 76 + (sound == null ? 12 : 88) : 16)));
         if (wide) {
           return Row(
             children: [

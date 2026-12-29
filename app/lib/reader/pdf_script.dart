@@ -109,8 +109,10 @@ class PdfScript extends Document {
       }
       final more = await _carried(p + 1);
       if (more > 0 && out.isNotEmpty) {
-        final next = (await blocks(p + 1)).first, last = out.last, whole = RegExp(r'\p{L}[-\u00AD]$', unicode: true).hasMatch(last.text);
-        if (whole) {
+        final next = (await blocks(p + 1)).first, last = out.last;
+        if ((await blocks(p)).last.broken) {
+          // The word goes on without a break.
+        } else if (RegExp(r'\p{L}[-\u00AD]$', unicode: true).hasMatch(last.text)) {
           last.text = last.text.substring(0, last.text.length - 1);
           spots.last.removeLast();
         } else {

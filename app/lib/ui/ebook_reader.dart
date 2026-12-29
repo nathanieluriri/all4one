@@ -356,6 +356,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     if (n.item?.id != item.id) return _setAloud(false);
     if (n.problem ?? n.notice case final said? when said != _told) {
       _told = said;
+      n.notice = null;
       showNote(said);
     }
   }

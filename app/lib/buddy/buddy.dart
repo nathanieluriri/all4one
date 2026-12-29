@@ -149,15 +149,15 @@ class Walker extends ChangeNotifier {
   double size = 48;
   bool shown = false;
 
-  String _kind = 'idle', _was = 'idle';
-  double _phase = 0, _wasPhase = 0, _mix = 1, _since = 0, _clock = 0;
+  String _kind = 'idle';
+  double _phase = 0, _since = 0, _clock = 0;
   double _v = 0, _still = 9, _steps = 0, _squash = 0, _lift = 0;
   double _face = 1, _turn = 1;
   Offset _from = Offset.zero, _to = Offset.zero;
   double _hop = 1, _hopLength = .4, _hopHigh = 0;
   double _held = 0;
 
-  bool get resting => _hop >= 1 && _turn >= 1 && _mix >= 1 && _squash.abs() < .01 && _still > .3;
+  bool get resting => _hop >= 1 && _turn >= 1 && _squash.abs() < .01 && _still > .3;
   bool get hopping => _hop < 1;
 
   /// Where a jump started, where it ends and how far it got.
@@ -199,8 +199,8 @@ class Walker extends ChangeNotifier {
   }
 
   /// [target] is where the feet should be. [dt] is in seconds. [awake] is false
-  /// while the book is paused.
-  void step(double dt, Offset target, {bool awake = true}) {
+  /// while the book is paused. With more [pull] it hurries.
+  void step(double dt, Offset target, {bool awake = true, double pull = 11}) {
     if (dt <= 0) return;
     if (!shown) return place(target);
     _clock += dt;
@@ -220,9 +220,10 @@ class Walker extends ChangeNotifier {
     } else {
       final far = target - at;
       if (far.dy.abs() > 3 || far.dx.abs() > size * 9) {
-        _leap(target, (.26 + far.distance / 1600).clamp(.3, .55), size * (species.flies ? .12 : .42));
+        // Down to the next line it goes the short way.
+        _leap(target, (.26 + far.distance / 1600).clamp(.28, .42), size * (species.flies ? .08 : far.dy > 3 ? .18 : .42));
       } else {
-        const w = 11.0;
+        final w = pull;
         final d = at.dx - target.dx, k = (_v + w * d) * dt, e = exp(-w * dt);
         final x = target.dx + (d + k) * e;
         _v = (_v - w * k) * e;
@@ -249,13 +250,10 @@ class Walker extends ChangeNotifier {
     }
     _held = awake ? 0 : _held + dt;
     _turn = min(1, _turn + dt / .22);
-    _mix = min(1, _mix + dt / .11);
     final (kind, phase) = _now(awake);
     if (kind != _kind) {
-      _was = _kind;
-      _wasPhase = _phase;
-      // Two poses can only melt together while the feet stay where they are.
-      _mix = kind == 'air' || _kind == 'air' ? 1 : 0;
+      // A little squash covers the change from one pose to the next.
+      if (!species.flies && _squash < .35) _squash = .35;
       _kind = kind;
       _since = _clock;
     }
@@ -271,6 +269,14 @@ class Walker extends ChangeNotifier {
     if (_still < .16) return ('walk', _steps);
     if (!awake && _held > 40) return ('sleep', 0);
     return (listens && awake ? 'listen' : 'idle', 0);
+  }
+
+  /// How far it reaches to either side of its feet.
+  double get half {
+    final sheet = buddyShelf.of(species);
+    if (sheet == null) return size * .7;
+    final a = sheet.box('walk'), b = sheet.box('listen');
+    return size * max(max(-a.left, a.right), max(-b.left, b.right));
   }
 
   /// The space it takes up on the page.
@@ -301,8 +307,8 @@ class Walker extends ChangeNotifier {
     // A jump comes a little closer to the reader.
     final near = 1 + (_hop < 1 && !species.flies ? sin(_hop * pi) * .09 : 0);
     c.scale(size * near * _face * (1 + _squash * .10), size * near * (1 - _squash * .15));
-    sheet.draw(c, _kind, _phase, blend: _kind != 'air');
-    if (_mix < 1) sheet.draw(c, _was, _wasPhase, alpha: 1 - _mix);
+    // Wings beat too fast to melt one picture into the next.
+    sheet.draw(c, _kind, _phase, blend: _kind != 'air' && !species.flies);
     c.restore();
   }
 }
@@ -347,7 +353,14 @@ class Beat {
   void _tick() {
     final dt = min(.05, _watch.elapsedMicroseconds / 1e6);
     _watch.reset();
-    if (dt <= 0 || !onTick(dt) || !_on) return;
+    var calm = false;
+    try {
+      calm = dt > 0 && onTick(dt);
+    } on Object catch (e, s) {
+      // One bad frame must not stop the ones after it.
+      debugPrint('beat: $e\n$s');
+    }
+    if (!calm || !_on) return;
     _ticker.stop();
     _wait = Timer(const Duration(milliseconds: 26), wake);
   }
@@ -360,16 +373,19 @@ class Beat {
 
 /// A buddy standing by itself. It is a still picture unless [live].
 class BuddyPicture extends StatelessWidget {
-  const BuddyPicture(this.species, {super.key, this.size = 68, this.live = false, this.listens = false});
+  const BuddyPicture(this.species, {super.key, this.size = 68, this.live = false, this.listens = false, this.even = false});
   final Species species;
   final double size;
   final bool live, listens;
+
+  /// Makes long, flat buddies look as big as the others beside them.
+  final bool even;
 
   @override
   Widget build(BuildContext context) {
     final still = Image.asset('assets/buddies/${species.name}_big.webp',
         width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium, cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1, 640), excludeFromSemantics: true, gaplessPlayback: true);
-    if (!live) return Padding(padding: EdgeInsets.all(size * .06), child: still);
+    if (!live) return Transform.scale(scale: even && species == Species.pip ? 1.2 : 1, child: Padding(padding: EdgeInsets.all(size * .06), child: still));
     return SizedBox.square(dimension: size, child: LiveBuddy(species, listens: listens, still: Padding(padding: EdgeInsets.all(size * .06), child: still)));
   }
 }

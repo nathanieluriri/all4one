@@ -156,6 +156,10 @@ class Narrator extends Sound {
     for (final (i, x) in _list.indexed) {
       if (x.from <= o || i == 0) _at = i;
     }
+    // Never in the middle of a sentence that is spoken in parts.
+    while (_at > 0 && _list[_at - 1].start == _list[_at].start) {
+      _at--;
+    }
     if (_list.isEmpty) return _section(1, round);
     await _say(round);
   }

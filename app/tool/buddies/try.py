@@ -30,7 +30,7 @@ for p in poses:
     body = Image.open('/tmp/try_%s.png' % name).convert('RGBA')
     kit.shoot('/tmp/try_%s.png' % name, shadow=True)
     print(p, 'build %.1f render %.1f' % (t1 - t0, time.time() - t1), flush=True)
-    shots.append(join(body, Image.open('/tmp/try_%s.png' % name).convert('RGBA'), pic['ground'], W, H, high=kind == 'air', off=pic.get('shade', (0, .20))))
+    shots.append(join(body, Image.open('/tmp/try_%s.png' % name).convert('RGBA'), pic['ground'], W, H, off=pic.get('shade', (0, .20))))
 sheet = Image.new('RGBA', (W * len(shots), H * 2))
 for y, c in enumerate(((11, 10, 15, 255), (250, 247, 240, 255))):
     for i, s in enumerate(shots):

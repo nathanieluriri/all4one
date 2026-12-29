@@ -30,28 +30,43 @@ class LyricsView extends StatefulWidget {
   State<LyricsView> createState() => _LyricsViewState();
 }
 
+/// The part of a word that stands on one row, and how much of the word comes
+/// before and up to its end.
+typedef _Part = ({Rect box, int row, double from, double to});
+
 class _Line {
-  _Line(this.phrase, this.dim, this.lit, this.boxes, this.rows) : row = [for (final b in boxes) max(0, rows.lastIndexWhere((y) => b.center.dy >= y))];
+  _Line(this.phrase, this.dim, this.lit, this.past, List<List<Rect>> boxes, this.rows)
+      : words = [
+          for (final l in boxes)
+            () {
+              final all = l.fold(0.0, (a, b) => a + b.width);
+              var at = 0.0;
+              return <_Part>[
+                for (final b in l) (box: b, row: max(0, rows.lastIndexWhere((y) => b.center.dy >= y)), from: at / max(1, all), to: (at += b.width) / max(1, all)),
+              ];
+            }(),
+        ];
   final Phrase phrase;
   final TextPainter dim, lit;
 
-  /// Where each word is, and on which row.
-  final List<Rect> boxes;
-  final List<int> row;
+  /// For lines that are over, a little darker than those to come.
+  final TextPainter Function() past;
+  late final TextPainter gone = past();
+
+  final List<List<_Part>> words;
 
   /// The top of each row.
   final List<double> rows;
 
   /// From 0, waiting or over, to 1, being said.
   double light = 0;
-
-  /// The row the buddy walks on. The rows above it have made room.
-  double turn = 0;
   double get height => dim.height;
-
-  /// How far row [r] stands above its usual place when the room is [room] high.
-  double rise(int r, double room) => -room * Curves.easeInOutCubic.transform((turn - r).clamp(0, 1));
   double end(int r) => r + 1 < rows.length ? rows[r + 1] : height;
+
+  _Part? part(int word, double done) {
+    final l = words[word];
+    return l.where((p) => done <= p.to).firstOrNull ?? l.lastOrNull;
+  }
 }
 
 class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateMixin {
@@ -76,6 +91,9 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   double get _rest => _height * .30;
   double get _space => _size * .80;
   double get _room => _buddy ? _size * 1.72 * Guide.sizeOf(app.settings.buddySize) : _size * .2;
+
+  /// The room between the rows of the line being said, for the buddy to walk in.
+  double get _gap => _buddy ? _size * 1.22 * Guide.sizeOf(app.settings.buddySize) : 0;
   bool get _buddy => app.settings.buddyOn && buddyOpen(app.settings.buddy);
 
   @override
@@ -128,7 +146,8 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   _Line _line(int i) => _lines[i] ??= () {
         final p = _all[i], style = T.lyrics.copyWith(fontSize: _size, height: 1.24, fontWeight: FontWeight.w700, letterSpacing: -.2);
         TextPainter make(Color color) => TextPainter(text: TextSpan(text: p.text, style: style.copyWith(color: color)), textDirection: TextDirection.ltr)..layout(maxWidth: _width);
-        final dim = make(_colors!.text.withValues(alpha: _colors!.dark ? .36 : .34)), lit = make(_colors!.text);
+        final dim = make(_colors!.text.withValues(alpha: _colors!.dark ? .44 : .54)), lit = make(_colors!.text);
+        var most = _width;
         // No word is left alone on the last row.
         if (dim.width > _width * .5) {
           var a = dim.width / 2, b = min(dim.width, _width);
@@ -138,21 +157,37 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
             dim.layout(maxWidth: mid);
             dim.height > tall + 1 ? a = mid : b = mid;
           }
-          dim.layout(maxWidth: b + 1);
-          lit.layout(maxWidth: b + 1);
+          most = b + 1;
+          dim.layout(maxWidth: most);
+          lit.layout(maxWidth: most);
         }
         final rows = <double>[];
         for (final m in dim.computeLineMetrics()) {
           rows.add(rows.isEmpty ? 0 : m.baseline - m.ascent);
         }
-        return _Line(p, dim, lit, [
-          for (final (a, b) in p.spots)
-            dim.getBoxesForSelection(TextSelection(baseOffset: a, extentOffset: b)).map((x) => x.toRect()).fold<Rect?>(null, (a, b) => a == null || (b.top - a.top).abs() > 4 ? b : a.expandToInclude(b)) ?? Rect.zero,
+        TextPainter past() => make(_colors!.text.withValues(alpha: _colors!.dark ? .30 : .38))..layout(maxWidth: most);
+        return _Line(p, dim, lit, past, [
+          for (final (a, b) in p.spots) _rowsOf(dim.getBoxesForSelection(TextSelection(baseOffset: a, extentOffset: b)).map((x) => x.toRect())),
         ], rows);
       }();
 
+  static List<Rect> _rowsOf(Iterable<Rect> boxes) {
+    final out = <Rect>[];
+    for (final b in boxes) {
+      if (out.isNotEmpty && (out.last.top - b.top).abs() < 4) {
+        out.last = out.last.expandToInclude(b);
+      } else {
+        out.add(b);
+      }
+    }
+    return out;
+  }
+
+  /// How high a line stands, with the room between its rows.
+  double _tall(int i) => _line(i).height + (_line(i).rows.length - 1) * _gap * _ease(_line(i).light);
+
   /// How far the top of line [i] is from the next one's.
-  double _pitch(int i) => _line(i).height + _space + (i + 1 < _all.length ? _room * _ease(_line(i + 1).light) : 0);
+  double _pitch(int i) => _tall(i) + _space + (i + 1 < _all.length ? _room * _ease(_line(i + 1).light) : 0);
   double _ease(double t) => Curves.easeInOutCubic.transform(t);
 
   void _settle() {
@@ -171,13 +206,25 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     _off += by;
     _settle();
     if (_anchor == 0 && _off > _rest * .8) _off = _rest * .8;
-    if (_anchor == _all.length - 1 && _off < -_line(_anchor).height) _off = -_line(_anchor).height;
+    if (_anchor == _all.length - 1 && _off < -_tall(_anchor)) _off = -_tall(_anchor);
     _words.value++;
   }
 
   /// The word being said, and how much of it.
   int _said = -1;
   double _part = 0;
+
+  /// Whether it is time to go to word [i]. The buddy needs a moment to get there,
+  /// so it leaves as soon as the word before is over.
+  bool _soon(int i, int ms) {
+    final w = widget.lyrics.words;
+    return w[i].start <= ms + 140 || i > 0 && w[i].start <= ms + 420 && w[i - 1].end <= ms + 40;
+  }
+
+  int _due(int ms) {
+    final i = widget.lyrics.phraseAt(ms + 140);
+    return i + 1 < _all.length && _soon(_all[i + 1].first, ms) ? i + 1 : i;
+  }
 
   bool _tick(double dt) {
     if (_all.isEmpty || _height == 0 || !mounted) return true;
@@ -187,7 +234,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     // The player's reports can be a blink behind. Words never go dark again.
     if (running && !jumped && ms < _ms && _ms - ms < 400) ms = _ms;
     // The line lights up a moment before its first word, as the eye needs time.
-    final now = widget.lyrics.phraseAt(ms + 140);
+    final now = _due(ms);
     final said = widget.lyrics.wordAt(ms + 60), w = widget.lyrics.words[said];
     final part = ((ms + 60 - w.start) / (w.end - w.start).clamp(140, 900)).clamp(0.0, 1.0);
     var moved = said != _said || part == 1 && _part != 1 || part < _part || jumped;
@@ -213,7 +260,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
       _now = now;
       if (jumped) {
         for (final e in _lines.entries) {
-          e.value.light = e.value.turn = 0;
+          e.value.light = 0;
         }
         _line(now).light = 1;
       }
@@ -224,18 +271,14 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
       if (l.light == to) continue;
       final before = l.light;
       l.light = still ? to : to > before ? min(to, before + dt / .34) : max(to, before - dt / .42);
-      if (l.light == 0) l.turn = 0;
       moved = true;
     }
     final line = _line(_now);
     var step = 0;
-    while (step + 1 < line.boxes.length && widget.lyrics.words[line.phrase.first + step + 1].start <= ms + 170) {
+    while (step + 1 < line.words.length) {
+      final next = line.phrase.first + step + 1, turns = line.words[step + 1].firstOrNull?.row != line.words[step].lastOrNull?.row;
+      if (turns ? !_soon(next, ms) : widget.lyrics.words[next].start > ms + 170) break;
       step++;
-    }
-    final row = _buddy ? line.row[step].toDouble() : 0.0;
-    if (line.turn != row) {
-      line.turn = still || jumped || line.light < .2 ? row : row > line.turn ? min(row, line.turn + dt / .30) : max(row, line.turn - dt / .30);
-      moved = true;
     }
     if (_free) {
       if (_fling.abs() > 8) {
@@ -272,13 +315,15 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     final kind = speciesOf(s.buddy);
     if (_walker?.species != kind) _walker = Walker(kind, listens: true);
     final walk = _walker!..size = _size * 2.1 * Guide.sizeOf(s.buddySize);
-    final w = widget.lyrics.words[l.phrase.first + i], box = l.boxes[i];
-    final done = ((ahead - w.start) / max(1, w.end - w.start)).clamp(0.0, 1.0);
+    final w = widget.lyrics.words[l.phrase.first + i];
+    final done = ((ahead - w.start) / max(1, w.end - w.start)).clamp(0.0, 1.0), at = l.part(i, done);
+    if (at == null) return;
+    final along = ((done - at.from) / max(.01, at.to - at.from)).clamp(0.0, 1.0);
     final still = s.buddyReduceMotion && MediaQuery.disableAnimationsOf(context);
     final edge = walk.size * .55;
-    final x = still ? edge : (box.left + box.width * done).clamp(edge, max(edge, _width - edge * .4)).toDouble();
+    final x = still ? edge : (at.box.left + at.box.width * along).clamp(edge, max(edge, _width - edge * .4)).toDouble();
     // Counted in lines and rows, so it rides along when the text moves.
-    final target = Offset(x, _now * 1000.0 + l.row[i] * 10);
+    final target = Offset(x, _now * 1000.0 + at.row * 10);
     if (jumped || still) {
       walk.place(target);
     } else {
@@ -330,7 +375,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
       }
     }
     final l = _line(i);
-    return y + _size * .06 + (r < l.rows.length ? l.rows[r] + l.rise(r, _room * _ease(l.light)) : 0);
+    return y + _size * .06 + (r < l.rows.length ? l.rows[r] + r * _gap * _ease(l.light) : 0);
   }
 
   Color _backAt(double y) {
@@ -393,7 +438,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
               label: widget.lyrics.whole,
               readOnly: true,
               child: Stack(fit: StackFit.expand, children: [
-                RepaintBoundary(child: CustomPaint(painter: _WordsPainter(this, left, c))),
+                RepaintBoundary(child: CustomPaint(painter: _WordsPainter(this, left, c, widget.back(0), widget.back(1)))),
                 RepaintBoundary(child: CustomPaint(painter: _BuddyPainter(this, left))),
               ]),
             ),
@@ -411,19 +456,22 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
 }
 
 class _WordsPainter extends CustomPainter {
-  _WordsPainter(this.s, this.left, this.c) : super(repaint: s._words);
+  _WordsPainter(this.s, this.left, this.c, this.top, this.end) : super(repaint: s._words);
   final _LyricsViewState s;
   final double left;
   final A4Colors c;
 
+  /// The colours of the page, which the text fades into.
+  final Color top, end;
+
   /// Runs [paint] for each row where it stands now.
   static void rows(_LyricsViewState s, _Line l, Canvas canvas, void Function(int row) paint) {
-    final room = s._room * s._ease(l.light);
-    if (l.turn == 0 || l.light == 0) return paint(-1);
+    final gap = s._gap * s._ease(l.light);
+    if (gap == 0 || l.rows.length == 1) return paint(-1);
     for (var r = 0; r < l.rows.length; r++) {
       canvas
         ..save()
-        ..translate(0, l.rise(r, room))
+        ..translate(0, r * gap)
         ..clipRect(Rect.fromLTRB(-s._size, l.rows[r], s._width + s._size, l.end(r)));
       paint(r);
       canvas.restore();
@@ -435,9 +483,10 @@ class _WordsPainter extends CustomPainter {
     canvas
       ..save()
       ..translate(left, y);
-    rows(s, l, canvas, (_) => l.dim.paint(canvas, Offset.zero));
+    final base = i < s._now ? l.gone : l.dim;
+    rows(s, l, canvas, (_) => base.paint(canvas, Offset.zero));
     if (light > 0) {
-      if (light < .99) canvas.saveLayer(Rect.fromLTRB(-s._size, -s._room, s._width + s._size, l.height), Paint()..color = Color.fromRGBO(0, 0, 0, light));
+      if (light < .99) canvas.saveLayer(Rect.fromLTRB(-s._size, 0, s._width + s._size, s._tall(i)), Paint()..color = Color.fromRGBO(0, 0, 0, light));
       rows(s, l, canvas, (r) {
         if (i != s._now) return l.lit.paint(canvas, Offset.zero);
         // Only what has been said is lit. The word being said fills up on top.
@@ -451,16 +500,18 @@ class _WordsPainter extends CustomPainter {
           canvas.restore();
         }
 
-        for (final (k, b) in l.boxes.indexed) {
+        for (final (k, parts) in l.words.indexed) {
           final w = l.phrase.first + k;
           if (w > s._said || w == s._said && s._part < 1) break;
-          if (r >= 0 && l.row[k] != r) continue;
-          final wide = Rect.fromLTRB(b.left - s._size * .14, b.top, b.right + s._size * .14, b.bottom);
-          if (run != null && (run.top - wide.top).abs() < 4) {
-            run = run.expandToInclude(wide);
-          } else {
-            show();
-            run = wide;
+          for (final p in parts) {
+            if (r >= 0 && p.row != r) continue;
+            final b = p.box, wide = Rect.fromLTRB(b.left - s._size * .14, b.top, b.right + s._size * .14, b.bottom);
+            if (run != null && (run.top - wide.top).abs() < 4) {
+              run = run.expandToInclude(wide);
+            } else {
+              show();
+              run = wide;
+            }
           }
         }
         show();
@@ -482,17 +533,17 @@ class _WordsPainter extends CustomPainter {
     y = s._start;
     for (var i = s._anchor - 1; i >= 0; i--) {
       y -= s._pitch(i);
-      if (y + s._line(i).height < 0) break;
+      if (y + s._tall(i) < 0) break;
       _paint(canvas, i, y);
     }
-    final top = Rect.fromLTWH(0, 0, size.width, size.height * .12), low = Rect.fromLTRB(0, size.height * .74, size.width, size.height);
+    final above = Rect.fromLTWH(0, 0, size.width, size.height * .12), low = Rect.fromLTRB(0, size.height * .74, size.width, size.height);
     final high = s._backAt(0), deep = s._backAt(size.height);
-    paintFall(canvas, top, high, high.withValues(alpha: 0));
+    paintFall(canvas, above, high, high.withValues(alpha: 0));
     paintFall(canvas, low, deep.withValues(alpha: 0), deep);
   }
 
   @override
-  bool shouldRepaint(_WordsPainter old) => old.left != left || old.c != c || old.s.widget.back != s.widget.back;
+  bool shouldRepaint(_WordsPainter old) => old.left != left || old.c != c || old.top != top || old.end != end;
 }
 
 /// What moves all the time: the word that is being said and the buddy.
@@ -503,7 +554,7 @@ class _BuddyPainter extends CustomPainter {
 
   void _word(Canvas canvas) {
     final l = s._lines[s._now], k = l == null ? -1 : s._said - l.phrase.first, light = l == null ? 0.0 : s._ease(l.light);
-    if (l == null || k < 0 || k >= l.boxes.length || s._part >= 1 || s._part <= 0 || light <= 0 || (s._now - s._anchor).abs() > 20) return;
+    if (l == null || k < 0 || k >= l.words.length || s._part >= 1 || s._part <= 0 || light <= 0 || (s._now - s._anchor).abs() > 20) return;
     var y = s._start;
     for (var i = s._anchor; i < s._now; i++) {
       y += s._pitch(i);
@@ -511,20 +562,23 @@ class _BuddyPainter extends CustomPainter {
     for (var i = s._anchor - 1; i >= s._now; i--) {
       y -= s._pitch(i);
     }
-    final b = l.boxes[k].inflate(s._size * .1), soft = s._size * .5, edge = b.left - soft + (b.width + soft) * s._part;
-    canvas
-      ..save()
-      ..translate(left, y + l.rise(l.row[k], s._room * light))
-      ..clipRect(b)
-      ..saveLayer(b, Paint());
-    l.lit.paint(canvas, Offset.zero);
-    final on = Color.fromRGBO(0, 0, 0, light);
-    canvas
-      ..drawRect(b, Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = LinearGradient(colors: [on, on.withValues(alpha: 0)]).createShader(Rect.fromLTWH(edge, b.top, soft, b.height)))
-      ..restore()
-      ..restore();
+    for (final p in l.words[k]) {
+      if (s._part <= p.from) break;
+      final b = p.box.inflate(s._size * .1), soft = s._size * .5, part = ((s._part - p.from) / max(.01, p.to - p.from)).clamp(0.0, 1.0);
+      final edge = b.left - soft + (b.width + soft) * part, on = Color.fromRGBO(0, 0, 0, light);
+      canvas
+        ..save()
+        ..translate(left, y + p.row * s._gap * light)
+        ..clipRect(b)
+        ..saveLayer(b, Paint());
+      l.lit.paint(canvas, Offset.zero);
+      canvas
+        ..drawRect(b, Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = LinearGradient(colors: [on, on.withValues(alpha: 0)]).createShader(Rect.fromLTWH(edge, b.top, soft, b.height)))
+        ..restore()
+        ..restore();
+    }
   }
 
   @override
