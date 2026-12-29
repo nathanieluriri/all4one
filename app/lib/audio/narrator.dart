@@ -129,8 +129,9 @@ class Narrator extends Sound {
 
   /// Starts at the sentence that holds [offset].
   Future<void> start(Item book, {int? s, int? o}) async {
-    if (item?.id != book.id) await _leave();
-    final round = ++_round;
+    final left = item?.id == book.id ? null : _leave(), round = ++_round;
+    await left;
+    if (round != _round) return;
     await speech.open(book);
     if (round != _round) return;
     final c = await _choose(book);

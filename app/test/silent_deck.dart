@@ -27,7 +27,7 @@ class SilentDeck implements Deck {
   bool get ended => over;
 
   String? _next;
-  bool _passed = false;
+  bool _passed = false, _still = false;
 
   @override
   Future<void> queue(String? path) async => _next = path;
@@ -48,6 +48,7 @@ class SilentDeck implements Deck {
 
   @override
   Future<void> play() async {
+    _still = false;
     _from = now();
     _timer = Timer(Duration(microseconds: _left * 1000 ~/ _speed ~/ scale), () {
       log.add((_from, now(), _path));
@@ -56,9 +57,10 @@ class SilentDeck implements Deck {
         _path = next;
         _passed = true;
         unawaited(readClip(next).then((c) {
+          if (_path != next || _still) return null;
           _left = c.ms;
           return play();
-        }));
+        }, onError: (_) {}));
       } else {
         over = true;
       }
@@ -68,6 +70,7 @@ class SilentDeck implements Deck {
 
   @override
   Future<void> pause() async {
+    _still = true;
     if (_timer?.isActive ?? false) _left = max(0, _left - ((now() - _from) * _speed).round());
     _timer?.cancel();
   }
@@ -80,7 +83,12 @@ class SilentDeck implements Deck {
   }
 
   @override
-  Future<void> stop() => pause();
+  Future<void> stop() {
+    _next = null;
+    _path = '';
+    return pause();
+  }
+
   @override
   Future<void> dispose() => pause();
 }

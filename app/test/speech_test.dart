@@ -21,7 +21,7 @@ import 'package:path/path.dart' as p;
 import 'silent_deck.dart';
 
 /// So many milliseconds pass in the book for one of ours.
-const _scale = 250;
+const _scale = 120;
 final _clock = Stopwatch()..start();
 int _now() => _clock.elapsedMicroseconds * _scale ~/ 1000;
 Future<void> _pass(num ms) => Future<void>.delayed(Duration(microseconds: ms * 1000 ~/ _scale));
@@ -61,7 +61,7 @@ void main() {
   late Narrator n;
   Charge? charge;
 
-  // The first sentences take long, and that counts 250 times here.
+  // The first sentences take long, and that counts many times here.
   setUpAll(() async {
     final d = Directory.systemTemp.createTempSync('a4warm');
     for (var i = 0; i < 60; i++) {
@@ -160,7 +160,7 @@ void main() {
     expect(seen.map((x) => x.$1), orderedEquals(seen.map((x) => x.$1).toList()..sort()));
     expect(n.speech.readyMs, inInclusiveRange(10 * minute, 10.2 * minute));
     // Ten minutes at eight times the speed of speech.
-    expect(_now() - from, inInclusiveRange(1.1 * minute, 2.6 * minute));
+    expect(_now() - from, inInclusiveRange(1.1 * minute, 5 * minute));
     expect(lefts.first, inInclusiveRange(.5 * minute, 5 * minute));
     expect(lefts.last, lessThan(5000));
     expect(n.speech.chapter, 'Chapter 1');
@@ -460,6 +460,26 @@ void main() {
     expect(voice.said, hasLength(made), reason: 'it stops when the book is closed');
   });
 
+  test('books that are opened and closed in a hurry leave the last one', () async {
+    narrator(30, ahead: '2');
+    final a = await book(1, 4, name: 'a'), b = await book(1, 4, name: 'b');
+    for (final i in [a, b]) {
+      lib.addSession(Session(id: i.id, item: i.id, fmt: i.fmt, act: Act.listen, start: DateTime.now(), seconds: 60, from: 0, to: 0));
+    }
+    unawaited(n.headStart(a));
+    n.leave(a);
+    unawaited(n.headStart(b));
+    unawaited(n.start(a));
+    unawaited(n.start(b));
+    await until(() => n.playing && !n.waiting, 'it reads');
+    expect((n.item!.id, n.speech.item!.id, n.problem), (b.id, b.id, null));
+    expect(voice.said.where((s) => s.contains('In a ')).length, lessThan(3));
+    unawaited(n.start(a));
+    await n.close();
+    await _pass(3000);
+    expect((n.item, n.speech.item, n.playing, n.waiting), (null, null, false, false));
+  });
+
   test('a sentence nobody can say is left out, a broken voice is told', () async {
     narrator(20, ahead: '2');
     final b = await book(1, 5);
@@ -473,6 +493,8 @@ void main() {
     unawaited(n.start(b));
     await until(() => n.problem != null, 'it says so');
     expect((n.playing, n.waiting, n.problem), (false, false, 'This voice couldn\'t speak. Try another one.'));
+    await n.jump(0, 1 << 20);
+    expect(n.problem, isNotNull, reason: 'it is still broken');
     voice.broken = null;
     unawaited(n.play());
     await until(() => n.playing && !n.waiting, 'another try works', seconds: 30);

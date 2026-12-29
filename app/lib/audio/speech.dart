@@ -290,10 +290,14 @@ class Speech extends ChangeNotifier {
     _halted = _left = false;
     if (_script?.item.id == book.id) return;
     await close(anyway: true);
-    final s = await Script.open(lib, book);
-    _script = s..hold();
+    final n = ++_opens, s = (await Script.open(lib, book))..hold();
+    // Another book was opened, or this one closed, while the file was read.
+    if (n != _opens) return s.drop();
+    _script = s;
     _perLetter = 68;
   }
+
+  int _opens = 0;
 
   /// Takes this voice from here on. What it made for the book before is found again.
   void use(Voice v, {String lang = 'en'}) {
@@ -433,6 +437,7 @@ class Speech extends ChangeNotifier {
   Future<Clip?> head() async {
     final round = _round;
     _halted = false;
+    if (_line.isEmpty) problem = null;
     _asked++;
     try {
       await known(Why.dry);
@@ -476,6 +481,7 @@ class Speech extends ChangeNotifier {
     _quiet();
     _why = why;
     _halted = false;
+    problem = null;
     final gate = _gate = Completer<bool>();
     _hold(gate.future);
     _wake();
@@ -579,6 +585,7 @@ class Speech extends ChangeNotifier {
     }
     _left = false;
     final s = _script;
+    _opens++;
     _round++;
     _script = null;
     _quiet();
@@ -710,17 +717,11 @@ class Speech extends ChangeNotifier {
         return _stuck('There is no space left on this device for more speech.');
       }
       if ('$e'.contains('stopped')) return;
-      if (++_failed >= 3) {
-        // It wasn't the sentence, so that one is made again another time.
-        for (final f in [?_mute, if (_mute != null) '$_mute.json']) {
-          if (File(f).existsSync()) File(f).deleteSync();
-        }
-        _known.remove(_mute);
-        return _stuck('This voice couldn\'t speak. Try another one.');
-      }
-      if (_failed == 1) return;
-      // One sentence that can't be said is no reason to stop a book.
-      keepClip(_mute = out, Float32List(12000), 24000, at: at);
+      // Once more, and then it is either the sentence or the voice.
+      if (_failed++ == 0) return;
+      if (!await _speaks(v)) return _stuck('This voice couldn\'t speak. Try another one.');
+      _failed = 0;
+      keepClip(out, Float32List(12000), 24000, at: at);
       clip = _known[out] = await readClip(out);
     }
     _note(v.engine);
@@ -736,8 +737,21 @@ class Speech extends ChangeNotifier {
 
   int _count = 0;
 
-  /// The sentence that was left out because it couldn't be said.
-  String? _mute;
+  /// Whether [v] can say something plain.
+  Future<bool> _speaks(Voice v) async {
+    final out = p.join(cache, v.made ? 'try.flac' : 'try.wav');
+    try {
+      await (v.made ? speaker.use((m) => m.make('Here we go.', v.sid, out)) : SystemVoices.make('Here we go.', v.id, out));
+      return true;
+    } on Object catch (e) {
+      debugPrint('speech: ${v.id}: $e');
+      return false;
+    } finally {
+      for (final f in [out, '$out.json']) {
+        if (File(f).existsSync()) File(f).deleteSync();
+      }
+    }
+  }
 
   /// Remembers a speed that turned out different, after a minute of speech.
   void _note(Engine e) {
@@ -865,9 +879,9 @@ class Speech extends ChangeNotifier {
     if (room == null) return;
     if (room > settings.speechRoom) settings.set('speechRoom', room);
     _extra?.over.complete();
-    final d = s.doc;
-    final (es, eo) = d.chapters.isEmpty ? (d.sections, 0) : d.endOf(_chapter);
-    final e = _extra = _Extra(s..hold(), v, lang, x.section, x.index, until: what == More.chapter ? d.global(es, eo) : 1 << 60, most: what == More.hours ? c.ms : null, total: max(1, c.ms));
+    final d = s.doc, last = _chapter + 1 >= d.chapters.length;
+    final (es, eo) = last ? (0, 0) : d.endOf(_chapter);
+    final e = _extra = _Extra(s..hold(), v, lang, x.section, x.index, until: what == More.chapter && !last ? d.global(es, eo) : 1 << 60, most: what == More.hours ? c.ms : null, total: max(1, c.ms));
     _halted = false;
     try {
       await Work.run('Getting more ready to listen', (progress) async {

@@ -32,7 +32,7 @@ class Pack {
   /// Kitten nano 0.8. The copy upstream is the same model, not made smaller, and
   /// has no word list: the app brings one.
   static const quick = Pack('kitten', 'Quick voices', '$_ours/quick.tar.bz2', 19305606, 'c44da086d67179c3e4fb3acc4a6cce3a9d0106a8fca093ed655ad83fdc0fa16b',
-      ['model.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'LICENSE'],
+      ['model.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'LICENSE', 'NOTICE.txt'],
       others: [
         Pack('kitten', 'Quick voices', '$_from/tts-models/kitten-nano-en-v0_8-fp32.tar.bz2', 63815222, '16092117bfe591ddcd58d078e1454603b8e1caea46f85653b2c2efae76bd883e', ['model.fp32.onnx', 'voices.bin', 'tokens.txt', 'LICENSE']),
       ]);
@@ -46,7 +46,7 @@ class Pack {
 
   /// The same, about twice as fast on a computer, for more memory.
   static const naturalComputer = Pack('kokoro', 'Natural voices', '$_ours/natural.tar.bz2', 112089886, 'c86b1b689429433838c250543c0b84d6bcb37761d4bd39824bf6892df9e5f8c9',
-      ['model.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE'],
+      ['model.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE', 'NOTICE.txt'],
       others: [_kokoroThere]);
   static final voices = Platform.isAndroid ? naturalPhone : naturalComputer;
 
