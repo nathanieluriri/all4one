@@ -7,10 +7,12 @@ import '../theme/tokens.dart';
 import 'about_screen.dart';
 import 'app.dart';
 import 'buddies.dart';
+import 'hold_card.dart';
 import 'motion_settings.dart';
 import 'nook.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
+import 'storage_settings.dart' show nearlyFull;
 import 'sync_screen.dart';
 import 'tabs_screen.dart';
 import 'widgets.dart';
@@ -45,6 +47,7 @@ class MoreScreen extends StatelessWidget {
                   icon: A4Icons.glasses,
                   sub: t('settings.incognitoSub'),
                   on: s.incognito,
+                  place: Place.focus,
                   onTap: () => s.set('incognito', !s.incognito),
                 ),
                 const Rule(),
@@ -81,7 +84,7 @@ class _Topic {
   const _Topic(this.name, this.icon, this.page);
   final String name;
   String get title => t(name == 'motion' ? 'motion.title' : name == 'about' ? 'about.title' : 'settings.$name.title');
-  String get sub => t('more.topic.$name${name == 'general' && Platform.isAndroid ? '.phone' : ''}');
+  String get sub => name == 'storage' && nearlyFull() ? t('more.topic.storage.full') : t('more.topic.$name${name == 'general' && Platform.isAndroid ? '.phone' : ''}');
   final IconPaths icon;
   final Widget page;
 }
@@ -116,12 +119,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       actions: [
         MoreBtn(
           () => [
-            MenuItem(t('more.reset'), A4Icons.rotateCcw, () async {
-              if (await confirm(context, title: t('more.resetAsk'), body: t('more.resetBody'), yes: t('common.putBack'))) {
-                app.settings.reset();
-                showNote(t('more.resetDone'));
-              }
-            }),
+            MenuItem(t('more.reset'), A4Icons.rotateCcw, () => holdTo(
+                  context,
+                  Place.bigReset,
+                  title: t('more.resetAsk'),
+                  body: t('more.resetBody'),
+                  label: t('more.resetHold'),
+                  yes: t('common.putBack'),
+                  done: t('more.resetDone'),
+                  danger: false,
+                  run: app.settings.reset,
+                )),
           ],
         ),
       ],
