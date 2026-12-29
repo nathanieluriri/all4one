@@ -30,6 +30,63 @@ double hash(double n) {
   return s - s.floor();
 }
 
+/// The eyes of a painted face, in the pixels of its picture: middle, radii and lean of both, what lies in front of them
+/// (nose and cheeks), how high they look in the painting, and the skin that a lid is made of.
+class _Face {
+  const _Face(this.white, this.skin, this.eyes, {this.over = const [], this.high = 0, this.amber});
+  final Color white, skin;
+  final Color? amber;
+  final List<(double, double, double, double, double)> eyes;
+  final List<(double, double, double, double)> over;
+  final double high;
+}
+
+const _faces = {
+  'bop-0': _Face(Color(0xFFFAE2BF), Color(0xFF9F80F8), [(198.7, 123.8, 32.5, 52.3, -.09), (270.3, 117.7, 26, 52.3, -.08)], over: [(253.7, 178.7, 29, 27.3)], high: .15),
+  'box-0': _Face(Color(0xFFF8E5C7), Color(0xFFF8DDAE), [(102.5, 71.8, 20.7, 28.9, .12), (156, 68.4, 16.3, 26.3, -.16)], over: [(137.5, 94, 8.8, 6.8)], high: -.8),
+  'radio-0': _Face(Color(0xFFF7E3C4), Color(0xFF9088C8), [(64.9, 63.8, 20.3, 30, .03), (104.2, 58.3, 17.3, 29.4, -.15)], over: [(96, 86.8, 10.7, 8.4), (60, 99.5, 14, 9.8)], high: -.55, amber: Color(0xFFDDA44A)),
+  'tab-0': _Face(Color(0xFFFAEEDA), Color(0xFFF7DBA2), [(111.6, 35, 13.2, 17.6, -.14), (146.5, 34, 11.6, 16.6, -.12)], over: [(138.5, 49, 8, 6.7), (104, 58, 14, 11), (156, 56, 9.5, 10)], high: -.2),
+  'toaster-0': _Face(Color(0xFFF8E4C9), Color(0xFFD2C4BC), [(154, 127.2, 26, 42.6, .19), (231.8, 127.8, 24.4, 41.4, .13)], over: [(195.3, 167.4, 19.3, 15.3), (142, 186, 25, 19.5), (245, 186, 25, 19.5)]),
+  'trombone': _Face(Color(0xFFF8DFBD), Color(0xFFFDBC43), [(105, 163, 24, 33, -.3), (153, 152, 17.5, 29, -.33)], over: [(106, 218, 32.5, 32.5), (153.5, 187.5, 13.6, 13.6)]),
+  'bulb-1': _Face(Color(0xFFF9E3BF), Color(0xFFFBE8AC), [(85.2, 87.7, 19.5, 31.3, -.04), (137.5, 86.4, 17.8, 31.6, -.13)], over: [(125, 114, 12.4, 9.5), (82, 124, 17, 10.8)]),
+};
+
+/// Where somebody looks: from -1 to 1 both ways, and [home] is how he was painted. It follows a finger or a mouse, comes
+/// back by itself, and now and then the lids come down.
+class Gaze {
+  static const home = Offset(1, 0);
+  final _x = Spring(1, 380, 27), _y = Spring(0, 380, 27), _lid = Spring(0, 1500, 60);
+  double _shut = 0;
+
+  Offset get at => Offset(_x.x, _y.x);
+  double get lid => clamp01(_lid.x);
+  bool get rests => _x.rests && _y.rests && _lid.rests && _shut <= 0;
+
+  /// From a face at [from] to a point at [to]. Something [far] away or further is looked at from the corner of the eye.
+  void watch(Offset from, Offset to, [double far = 90]) {
+    final d = (to - from) / far, l = max(1.0, d.distance);
+    _x.to = d.dx / l;
+    _y.to = d.dy / l;
+  }
+
+  void rest() {
+    _x.to = home.dx;
+    _y.to = home.dy;
+  }
+
+  void blink([double seconds = .09]) => _shut = seconds;
+  void step(double dt) {
+    _shut = max(0, _shut - dt);
+    _lid.to = _shut > 0 ? 1 : 0;
+    for (final s in [_x, _y, _lid]) {
+      s.step(dt);
+    }
+  }
+}
+
+/// How a drawing of [page] fits into the room there is, no wider than [most].
+Size toonSize(BoxConstraints room, Size page, {double most = 260}) => page * min(min(room.maxWidth, most) / page.width, room.maxHeight / page.height);
+
 /// How each glove is held, and whether it shows the inside of the hand.
 const _gloves = {'palm': (Offset(.42, .9), true), 'glove': (Offset(.42, .9), false), 'fist': (Offset(.47, .9), true), 'knuckle': (Offset(.42, .9), false)};
 
@@ -62,6 +119,49 @@ class Toon {
   void place(String name, double x, double y, double width, {double rot = 0, double sx = 1, double sy = 1, double? ax, double? ay, bool flip = false, FxRole? role}) {
     final a = art.drawing(name).anchor;
     art.place(c, name, Offset(x, y), width, turn: rot, sx: sx, sy: sy, anchor: Offset(ax ?? a.dx, ay ?? a.dy), flip: flip, role: role, edge: edge);
+  }
+
+  static final _masks = <String, Path>{};
+
+  /// Turns the eyes of a layer that was put down with [place] and the same numbers to where [gaze] looks.
+  void eyes(String name, double x, double y, double width, Gaze gaze, {double rot = 0, double sx = 1, double sy = 1, double? ax, double? ay}) {
+    final way = gaze.at, lid = gaze.lid;
+    if (under || (lid < .02 && (way - Gaze.home).distance < .02)) return;
+    final f = _faces[name]!, d = art.drawing(name), own = d.own.contains(art.role), tint = own ? null : d.tint[art.role], s = width / d.size.width;
+    Paint fill(Color color) => flat(color)..colorFilter = tint;
+    c
+      ..save()
+      ..translate(x, y)
+      ..rotate(rot)
+      ..scale(sx * s, sy * s)
+      ..translate(-d.size.width * (ax ?? d.anchor.dx), -d.size.height * (ay ?? d.anchor.dy));
+    if (f.over.isNotEmpty) {
+      c.clipPath(_masks[name] ??= f.over.fold(Path()..addRect(Offset.zero & d.size), (all, o) => Path.combine(PathOperation.difference, all, Path()..addOval(Rect.fromCenter(center: Offset(o.$1, o.$2), width: o.$3 * 2, height: o.$4 * 2)))));
+    }
+    for (final (ex, ey, rx, ry, lean) in f.eyes) {
+      final oval = Path()..addOval(Rect.fromCenter(center: Offset.zero, width: rx * 2, height: ry * 2)), px = rx * .6, py = ry * .74;
+      c
+        ..save()
+        ..translate(ex, ey)
+        ..rotate(lean)
+        ..clipPath(oval)
+        ..drawPath(oval, fill(f.white))
+        ..save()
+        ..translate(way.dx * rx * .5, (way.dy + (1 - way.dy.abs()) * f.high) * ry * .3)
+        ..drawOval(Rect.fromCenter(center: Offset.zero, width: px * 2, height: py * 2), flat(toonInk))
+        ..drawPath(poly([Offset(-px * 1.15, -py * .3), Offset(px * .08, py * .02), Offset(-px * 1.15, py * .4)]), fill(f.white))
+        ..restore();
+      if (lid > .02) {
+        final low = lerp(-ry * 1.1, ry * .8, lid), edge = Path()
+          ..moveTo(-rx * 1.1, low - ry * .26)
+          ..quadraticBezierTo(0, low + ry * .3, rx * 1.1, low - ry * .26);
+        c
+          ..drawPath(Path.from(edge)..lineTo(rx * 1.1, -ry * 1.2)..lineTo(-rx * 1.1, -ry * 1.2)..close(), fill(own ? f.amber ?? f.skin : f.skin))
+          ..drawPath(edge, pen(toonInk, rx * .2));
+      }
+      c.restore();
+    }
+    c.restore();
   }
 
   void line(Path path, double width) => c.drawPath(path, under ? pen(Art.cream, width + edge * 2) : pen(toonInk, width));

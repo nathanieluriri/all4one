@@ -298,11 +298,13 @@ class Art {
     final plate = _plate(name), image = plate?.image;
     if (plate == null || image == null || _left) return;
     // Twice the size it is shown at is plenty for one flat colour.
-    final scale = min(1.0, to.width * stage.dpr * 1.5 / image.width), w = image.width * scale, h = image.height * scale, grown = edge * w / to.width, key = (grown * 2).round() * 4096 + w.round();
+    // Things that fly change their size in every frame, so it is cut in steps.
+    double step(double v, double by) => pow(by, (log(v) / log(by)).round()).toDouble();
+    final scale = min(1.0, step(to.width * stage.dpr * 1.5 / image.width, 1.4)), w = image.width * scale, h = image.height * scale, grown = step(max(.01, edge * w / to.width), 1.15), key = (grown * 16).round() * 4096 + w.round();
     if (grown < .3) return;
     final pad = grown.ceil() + 2;
     final cut = plate.edges[key] ??= () {
-      if (plate.edges.length > 3) plate.edges.remove(plate.edges.keys.first)!.dispose();
+      if (plate.edges.length > 7) plate.edges.remove(plate.edges.keys.first)!.dispose();
       final record = ui.PictureRecorder(), canvas = Canvas(record), paint = Paint()
         ..filterQuality = FilterQuality.medium
         ..colorFilter = const ColorFilter.mode(Color(0xFFFFFFFF), BlendMode.srcIn);
