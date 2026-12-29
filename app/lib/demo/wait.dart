@@ -167,7 +167,7 @@ class _Deck implements Deck {
   @override
   Stream<void> get done => _done.stream;
   @override
-  Future<void> queue(String? path) async {}
+  Future<void> queue(String? path, {Duration breath = Duration.zero}) async {}
   @override
   Future<void> open(String path, {required double speed, required bool play}) async {
     ended = false;

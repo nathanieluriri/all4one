@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -52,6 +53,52 @@ void main() {
       await d.done.first.timeout(const Duration(seconds: 10));
       expect((await readClip(f)).ms, 500);
     }
+    await d.dispose();
+  });
+
+  for (final speed in [1.0, 3.0]) {
+    test('a file is over when all of it was heard, and a breath comes before the next, at $speed', () async {
+      final d = MpvDeck(), a = tone('a', 2400), b = tone('b', 1800, pitch: 330), watch = Stopwatch()..start();
+      // Where the ear is, from what the player last said.
+      var zero = 0.0, seen = <int>[];
+      d.position.listen((ms) {
+        seen.add(ms);
+        if (ms > 0) zero = watch.elapsedMilliseconds - ms / speed;
+      });
+      Future<double> over() async {
+        await d.done.first.timeout(const Duration(seconds: 10));
+        return watch.elapsedMilliseconds - zero;
+      }
+
+      await d.open(a, speed: speed, play: true);
+      // The last word counts, and the ones before are void, also when nobody waits for them.
+      unawaited(d.queue(a));
+      unawaited(d.queue(null));
+      unawaited(d.queue(b, breath: const Duration(milliseconds: 600)));
+      expect(await over(), inInclusiveRange(3000 / speed - 25, 3000 / speed + 500), reason: 'the breath belongs to the wait');
+      expect(d.ended, isFalse);
+      seen.clear();
+      await d.open(b, speed: speed, play: true);
+      await d.queue(null);
+      expect(await over(), inInclusiveRange(1800 / speed - 25, 1800 / speed + 500));
+      expect((d.ended, seen.first < 400), (true, true));
+      await d.dispose();
+    });
+  }
+
+  test('Pause in the breath stays there', () async {
+    final d = MpvDeck(), files = [tone('a', 600), tone('b', 600)];
+    var n = 0;
+    d.done.listen((_) => n++);
+    await d.open(files[0], speed: 1, play: true);
+    await d.queue(files[1], breath: const Duration(milliseconds: 1500));
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    await d.pause();
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    expect(n, 0);
+    await d.play();
+    await d.done.first.timeout(const Duration(seconds: 5));
+    expect(n, 1);
     await d.dispose();
   });
 }

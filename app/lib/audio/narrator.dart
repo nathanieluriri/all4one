@@ -19,7 +19,7 @@ import 'voices.dart';
 /// Reads an ebook or a PDF out loud, sentence by sentence. [speech] makes the
 /// speech; this plays it, and never goes on into a sentence that isn't ready.
 class Narrator extends Sound {
-  Narrator(this.lib, this.settings, this.packs, this.cache, {Future<NaturalSpeaker> Function(String dir)? speak, Deck Function()? deck, Speech? speech, VoiceChoice? choice, this.breath = const Duration(milliseconds: 350)})
+  Narrator(this.lib, this.settings, this.packs, this.cache, {Future<NaturalSpeaker> Function(String dir)? speak, Deck Function()? deck, Speech? speech, VoiceChoice? choice, this.breath = const Duration(milliseconds: 500), this.beat = const Duration(milliseconds: 550)})
       : _newDeck = deck ?? MpvDeck.new,
         speech = speech ?? Speech(lib, settings, packs, cache, speak: speak),
         choice = choice ?? VoiceChoice(settings, packs) {
@@ -37,6 +37,9 @@ class Narrator extends Sound {
 
   /// The pause around a heading.
   final Duration breath;
+
+  /// How long the first words wait for the finish of the loader, when its big word has landed.
+  final Duration beat;
   Kept<NaturalSpeaker> get speaker => speech.speaker;
 
   @override
@@ -63,6 +66,13 @@ class Narrator extends Sound {
   Deck? _deck;
   final _clock = Stopwatch();
   int _base = 0, _length = 0, _round = 0;
+
+  /// The round that is on its way to a sentence. Play and pause in the meantime only say what happens there.
+  int _way = -1;
+  bool get _moving => _way == _round;
+
+  /// The player has the sentence at [_at], and [_open] when it took it.
+  bool _settled = false, _open = false;
   Sitting? _sitting;
 
   Sentence? get sentence => _at < _list.length ? _list[_at] : null;
@@ -87,7 +97,7 @@ class Narrator extends Sound {
   int get chapterMs => (part * chapterLengthMs).round();
 
   /// Milliseconds into the sentence, smooth between the engine's reports.
-  int get sentenceMs => min(_length, _base + (_clock.isRunning ? (_clock.elapsedMicroseconds * speed / 1000).round() : 0));
+  int get sentenceMs => min(_length, max(0, _base + (_clock.isRunning ? (_clock.elapsedMicroseconds * speed / 1000).round() : 0)));
   int get sentenceLength => _length;
 
   Spoken? get word => wordIn(0);
@@ -113,13 +123,29 @@ class Narrator extends Sound {
       ? null
       : sleep!.chapter
           ? 'End of ch.'
-          : '${max(1, (_sleepAt!.difference(DateTime.now()).inSeconds / 60).ceil())} min';
+          : '${max(1, ((_sleepLeft ?? _sleepAt!.difference(clock())).inSeconds / 60).ceil())} min';
 
   void setSleep(Sleep? s) {
     sleep = s;
-    _sleepAt = s == null || s.chapter ? null : DateTime.now().add(Duration(minutes: s.minutes));
+    _sleepAt = null;
+    _sleepLeft = s == null || s.chapter ? null : Duration(minutes: s.minutes);
+    if (_settled && playing) _runSleep();
     _queue();
     notifyListeners();
+  }
+
+  /// What is left of the timer while nothing can be heard yet. Waiting for speech doesn't use it up.
+  Duration? _sleepLeft;
+  void _runSleep() {
+    if (_sleepLeft == null) return;
+    _sleepAt = clock().add(_sleepLeft!);
+    _sleepLeft = null;
+  }
+
+  void _holdSleep() {
+    if (_sleepAt == null) return;
+    _sleepLeft = _sleepAt!.difference(clock());
+    _sleepAt = null;
   }
 
   /// The voice for English books, if there is one that can speak right now.
@@ -140,7 +166,14 @@ class Narrator extends Sound {
   /// There while a book is on its way to be read. No page may get in between then.
   Object? _opening;
 
+  /// Somebody asked for silence before the book was open.
+  bool _hush = false;
+
+  /// The language of the book, whatever the voice speaks.
+  String _lang = 'en';
+
   Future<void> _start(Item book, int? s, int? o) async {
+    _hush = false;
     final left = item?.id == book.id ? null : _leave(), round = ++_round;
     await left;
     if (round != _round) return;
@@ -150,7 +183,7 @@ class Narrator extends Sound {
     if (round != _round) return;
     if (c.voice == null) return speech.close();
     voice = c.voice;
-    speech.use(c.voice!, lang: c.lang);
+    speech.use(c.voice!, lang: _lang = c.lang);
     if (item?.id != book.id) {
       item = book;
       speech.speed = speed = (book.extra['speed'] as num?)?.toDouble() ?? settings.speed;
@@ -162,7 +195,7 @@ class Narrator extends Sound {
       }
     }
     final (s0, o0) = doc!.spotOf(book.place);
-    await jump(s ?? s0, o ?? o0, why: Why.start);
+    await jump(s ?? s0, o ?? o0, start: !_hush, why: Why.start);
   }
 
   /// Gets a book ready that was read out before, as soon as it is opened.
@@ -199,47 +232,68 @@ class Narrator extends Sound {
     return at;
   }
 
+  /// Sets off for another sentence. What was on its way before is void.
+  int _go([bool? play]) {
+    _settled = _open = false;
+    if (play != null) playing = speech.playing = play;
+    return _way = ++_round;
+  }
+
   /// While paused, it can move there without a [start].
   Future<void> jump(int s, int o, {bool start = true, Why why = Why.jump}) async {
     final d = doc;
     if (d == null) return;
-    final round = ++_round;
+    final round = _go(start);
+    unawaited(_deck?.pause());
     _stopClock(0);
     words = const [];
     if (s != section || _list.isEmpty) {
-      section = s;
       final l = await speech.list(s);
       if (round != _round) return;
+      section = s;
       _list = l;
     }
     _at = _indexAt(_list, o);
-    if (_list.isEmpty) return _section(1, round, start, why);
-    await _say(round, start, why);
-  }
-
-  Future<void> _section(int dir, int round, [bool start = true, Why why = Why.dry]) async {
-    final d = doc!;
-    var s = section + dir;
-    while (s >= 0 && s < d.sections) {
-      final l = await speech.list(s);
+    if (_list.isEmpty) {
+      final to = await _beyond(1, round) ?? await _beyond(-1, round);
       if (round != _round) return;
-      if (l.isNotEmpty) {
-        section = s;
-        _list = l;
-        _at = dir > 0 ? 0 : l.length - 1;
-        return _say(round, start, why);
-      }
-      s += dir;
+      if (to == null) return _wordless();
+      _take(to);
     }
-    await _finish();
+    await _say(round, why);
   }
 
-  Future<void> _finish() async {
+  /// The next sentence in the sections after this one, or the last one in those before it.
+  Future<Piece?> _beyond(int dir, int round) async {
+    final d = doc!;
+    for (var s = section + dir; s >= 0 && s < d.sections; s += dir) {
+      final l = await speech.list(s);
+      if (round != _round) return null;
+      if (l.isNotEmpty) return Piece(s, dir > 0 ? 0 : l.length - 1, dir > 0 ? l.first : l.last, l);
+    }
+    return null;
+  }
+
+  void _take(Piece x) {
+    section = x.section;
+    _list = x.list ?? _list;
+    _at = x.index;
+  }
+
+  void _wordless() {
+    _stay();
+    problem = 'There are no words in this book that could be read out.';
+    notifyListeners();
+  }
+
+  void _finish() {
+    _way = -1;
     playing = speech.playing = false;
-    _stopClock(_length);
+    _stopClock(0);
+    _length = 0;
     _sitting?.rest();
     final i = item!;
-    lib.moveTo(i, place: i.place!, progress: 1, unit: max(0, i.units - 1));
+    lib.moveTo(i, place: i.place ?? doc!.placeAt(section, sentence?.from ?? 0), progress: 1, unit: max(0, i.units - 1));
     notifyListeners();
   }
 
@@ -248,14 +302,14 @@ class Narrator extends Sound {
     final d = _deck = _newDeck();
     d.position.listen((ms) {
       // The end of the sentence before may still be told.
-      if (!playing || waiting || _base == 0 && ms > sentenceMs + 800) return;
+      if (!playing || !_open || _base == 0 && ms > sentenceMs + 800) return;
       _base = ms;
       _clock
         ..reset()
         ..start();
     });
     d.done.listen((_) {
-      if (playing && !waiting) _next();
+      if (_open && !waiting) _next();
     });
     return d;
   }
@@ -268,32 +322,34 @@ class Narrator extends Sound {
   }
 
   /// Plays the sentence at [_at], or waits until enough of it is ready.
-  Future<void> _say(int round, [bool start = true, Why why = Why.jump]) async {
-    _settled = false;
-    playing = speech.playing = start;
+  Future<void> _say(int round, [Why why = Why.jump]) async {
     problem = null;
     speech.aim(section, _at);
     await speech.known(why);
     if (round != _round) return;
     // A wait for another place is over, also when this one has enough at once.
     if (speech.waiting) speech.leaveWait();
-    if (start && !speech.enough(why)) {
+    if (playing && !speech.enough(why)) {
       waiting = true;
       words = const [];
       _length = 0;
       _stopClock(0);
       _sitting?.rest();
+      _holdSleep();
       unawaited(_deck?.pause());
       notifyListeners();
-      final ok = await speech.wait(why);
+      final long = Stopwatch()..start(), ok = await speech.wait(why);
       if (round != _round || !waiting) return;
       if (!ok) return _stay();
+      if (why == Why.start && !speech.early && long.elapsed > beat * 1.5) await Future<void>.delayed(beat);
+      if (round != _round) return;
     }
     await _play(round);
   }
 
   /// There is nothing to play.
   void _stay() {
+    _way = -1;
     _stopClock(0);
     _length = 0;
     playing = waiting = speech.playing = false;
@@ -307,42 +363,46 @@ class Narrator extends Sound {
     final clip = await speech.head();
     if (round != _round) return;
     if (clip == null) return _stay();
-    final x = _list[_at], d = doc!;
+    final x = _list[_at], d = doc!, m = _engine(), loud = playing;
     _stopClock(0);
     _length = clip.ms;
     words = timeWords(x.text, clip.ms, clip.quiet, clip.weights);
     waiting = false;
+    _way = -1;
+    _settled = true;
     if (playing) _sitting?.go();
     _sitting?.tick();
-    final m = _engine();
+    if (playing) _runSleep();
     await m.open(clip.path, speed: speed, play: playing);
     if (round != _round) return;
+    if (playing != loud) unawaited(playing ? m.play() : m.pause());
     if (playing) _clock.start();
     lib.moveTo(item!, place: d.placeAt(section, x.from), progress: min(.99, d.readAt(section, x.from)), unit: d.unitAt(section, x.from), quiet: true);
-    _settled = true;
+    _open = true;
     notifyListeners();
     _queue();
   }
 
-  /// The player is in the sentence at [_at].
-  bool _settled = false;
-
-  /// Lets the player go on into the next sentence without a gap, where none is
-  /// wanted and nothing stops there.
+  /// Lets the player go on into the next sentence by itself, unless something stops there.
   void _queue() {
-    if (_deck == null || !_settled || waiting || !playing) return;
-    unawaited(_deck!.queue(_follows()?.path));
+    if (_deck == null || !_open || waiting || !playing) return;
+    final next = _follows();
+    unawaited(_deck!.queue(next?.$2.path, breath: next != null && _rests(next.$1.sentence) ? breath : Duration.zero));
   }
 
-  Clip? _follows() {
-    final x = sentence;
-    if (speech.following case (final next, final clip)? when x != null && !x.heading && !next.sentence.heading) {
-      if (sleep?.chapter ?? false) return doc!.chapterAt(next.section, next.sentence.from) == chapter ? clip : null;
-      final left = Duration(milliseconds: (_length - sentenceMs) ~/ speed);
-      return _sleepAt != null && !DateTime.now().add(left).isBefore(_sleepAt!) ? null : clip;
-    }
-    return null;
+  /// There is a pause on both sides of a heading.
+  bool _rests(Sentence next) => next.heading || (sentence?.heading ?? false);
+
+  (Piece, Clip)? _follows() {
+    final next = speech.following;
+    if (next == null || sentence == null) return null;
+    final left = Duration(milliseconds: (_length - sentenceMs) ~/ speed);
+    return _ends(next.$1, clock().add(left)) ? null : next;
   }
+
+  /// Whether the timer stops the reading before [next], which begins at [then].
+  bool _ends(Piece next, DateTime then) =>
+      (sleep?.chapter ?? false) && doc!.chapterAt(next.section, next.sentence.from) != chapter || _sleepAt != null && !then.isBefore(_sleepAt!);
 
   /// Shows what went wrong with the voice while nothing waited for it.
   void _made() {
@@ -366,43 +426,42 @@ class Narrator extends Sound {
   }
 
   Future<void> _next() async {
-    final round = ++_round, before = chapter;
-    if (_sleepAt != null && !DateTime.now().isBefore(_sleepAt!)) {
+    final round = _go(), l = _list, at = _at + 1;
+    final next = at < l.length ? Piece(section, at, l[at]) : await _beyond(1, round);
+    if (round != _round) return;
+    if (next == null) return _finish();
+    if (_ends(next, clock())) {
+      // It goes on with the next sentence, another day too.
+      playing = speech.playing = false;
+      _sitting?.rest();
       setSleep(null);
-      return pause();
-    }
-    if (_at + 1 < _list.length) {
-      final gap = _list[_at].heading || _list[_at + 1].heading;
-      if ((sleep?.chapter ?? false) && doc!.chapterAt(section, _list[_at + 1].from) != before) {
-        setSleep(null);
-        return pause();
-      }
-      if (gap) await Future<void>.delayed(breath);
+    } else if (_deck!.ended && _rests(next.sentence)) {
+      await Future<void>.delayed(breath);
       if (round != _round) return;
-      _at++;
-      return _say(round, true, Why.dry);
     }
-    if (sleep?.chapter ?? false) {
-      setSleep(null);
-      return pause();
-    }
-    await _section(1, round);
+    _take(next);
+    await _say(round, Why.dry);
   }
 
   @override
   Future<void> play() async {
+    _hush = false;
     if (item == null || playing) return;
-    if (_deck == null || _length == 0 || _deck!.ended) return _say(++_round, true, Why.start);
+    if (!_moving && _list.isEmpty) return jump(section, 0, why: Why.start);
+    if (!_moving && (_deck == null || _length == 0 || _deck!.ended)) return _say(_go(true), Why.start);
     playing = speech.playing = true;
-    if (waiting) return notifyListeners();
-    _sitting?.go();
-    _clock.start();
     notifyListeners();
+    if (_moving) return;
+    _sitting?.go();
+    _runSleep();
+    _clock.start();
     await _deck!.play();
+    _queue();
   }
 
   @override
   Future<void> pause() async {
+    _hush = true;
     playing = speech.playing = false;
     if (speech.waiting) {
       // It goes on getting ready, without starting by itself.
@@ -420,15 +479,23 @@ class Narrator extends Sound {
   }
 
   Future<void> _step(int by) async {
-    final round = ++_round;
+    final round = _go();
     int head(int i) => _list.indexWhere((x) => x.start == _list[i].start);
+    if (_list.isEmpty) return _wordless();
+    unawaited(_deck?.pause());
     var to = head(_at);
     if (by < 0) to = to == 0 ? -1 : head(to - 1);
     if (by > 0) to = _list.lastIndexWhere((x) => x.start == _list[_at].start) + 1;
-    if (to < 0) return _section(-1, round, playing);
-    if (to >= _list.length) return _section(1, round, playing);
-    _at = to;
-    await _say(round, playing);
+    if (to < 0 || to >= _list.length) {
+      final next = await _beyond(by, round);
+      if (round != _round) return;
+      if (next == null && by > 0) return _finish();
+      // Before the first sentence there is only the first one again.
+      _take(next ?? Piece(section, 0, _list.first));
+    } else {
+      _at = to;
+    }
+    await _say(round);
   }
 
   @override
@@ -462,7 +529,7 @@ class Narrator extends Sound {
     final (es, eo) = d.endOf(chapter);
     final a = d.global(c.a, c.b), b = d.global(es, eo);
     final (s, o) = d.at((a + (b - a) * ms / chapterLengthMs) / d.total);
-    await jump(s, o);
+    await jump(s, o, start: playing);
   }
 
   Future<void> setSpeed(double v) async {
@@ -472,6 +539,7 @@ class Narrator extends Sound {
     _base = sentenceMs;
     if (_clock.isRunning) _clock.reset();
     await _deck?.rate(speed);
+    _queue();
     notifyListeners();
   }
 
@@ -481,9 +549,11 @@ class Narrator extends Sound {
     if (v.engine == Engine.world) settings.set('worldVoice', v.id);
     if (item == null || v.engine.pack != null && !choice.ready(v.engine)) return;
     voice = v;
-    speech.use(v, lang: v.engine == Engine.natural || v.engine == Engine.quick ? 'en' : speech.lang);
-    if (playing) {
-      await _say(++_round);
+    speech.use(v, lang: _lang);
+    if (playing || _moving) {
+      final round = _go();
+      unawaited(_deck?.pause());
+      await _say(round);
     } else {
       _length = 0;
       notifyListeners();
@@ -492,6 +562,7 @@ class Narrator extends Sound {
 
   Future<void> _leave() async {
     _round++;
+    _settled = _open = false;
     playing = waiting = speech.playing = false;
     _sitting?.rest();
     _sitting = null;

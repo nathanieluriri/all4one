@@ -30,9 +30,15 @@ Future<void> _pass(num ms) => Future<void>.delayed(Duration(microseconds: ms * 1
 class _Voice implements NaturalSpeaker {
   _Voice(this.rate);
   double rate;
-  final said = <String>[];
+  final said = <String>[], langs = <String>{};
+
+  /// What each file says.
+  static final of = <String, String>{};
   String? broken;
   bool stopped = false;
+
+  /// The time it took for all of it, however busy this machine is.
+  double spent = 0;
 
   static int length(String text) => 400 + text.length * 60;
 
@@ -42,7 +48,10 @@ class _Voice implements NaturalSpeaker {
     final from = _now(), ms = length(text);
     keepClip(out, Float32List(ms * 8), 8000, at: at);
     said.add(text);
+    of[out] = text;
+    langs.add(lang);
     await _pass(max(0, ms / rate - (_now() - from)));
+    spent += ms / rate;
   }
 
   @override
@@ -85,14 +94,14 @@ void main() {
     charge = null;
   });
 
-  Narrator narrator(double rate, {String ahead = '10', String id = 'q_tobi'}) {
+  Narrator narrator(double rate, {String ahead = '10', String id = 'q_tobi', int Function()? now, Duration beat = const Duration(microseconds: 550000 ~/ _scale)}) {
     voice = _Voice(rate);
     deck = SilentDeck(_now, _scale);
     lib.settings
       ..set('voice', id)
       ..set('speechAhead', ahead);
-    final speech = Speech(lib, lib.settings, packs, p.join(dir.path, 'speech'), speak: (_) async => voice, battery: () async => charge, now: _now);
-    return n = Narrator(lib, lib.settings, packs, p.join(dir.path, 'speech'), speech: speech, deck: () => deck, breath: const Duration(microseconds: 350000 ~/ _scale));
+    final speech = Speech(lib, lib.settings, packs, p.join(dir.path, 'speech'), speak: (_) async => voice, battery: () async => charge, now: now ?? _now);
+    return n = Narrator(lib, lib.settings, packs, p.join(dir.path, 'speech'), speech: speech, deck: () => deck, breath: const Duration(microseconds: 350000 ~/ _scale), beat: beat);
   }
 
   tearDown(() async {
@@ -141,9 +150,19 @@ void main() {
 
   const minute = 60000;
 
+  /// What was ready at the moment the wait ended.
+  int Function() atEnd() {
+    var was = false, ready = -1;
+    n.speech.addListener(() {
+      if (was && !n.speech.waiting && ready < 0) ready = n.speech.readyMs;
+      was |= n.speech.waiting;
+    });
+    return () => ready;
+  }
+
   test('waits for ten minutes, says honestly how far it is, and starts by itself', () async {
-    narrator(8);
-    final b = await book(3, 12);
+    narrator(8, now: () => voice.spent.round());
+    final b = await book(3, 12), ready = atEnd();
     final seen = <(int, int)>[], lefts = <int>[];
     n.speech.addListener(() {
       if (!n.speech.waiting) return;
@@ -152,22 +171,23 @@ void main() {
     });
     unawaited(n.start(b));
     await until(() => n.speech.waiting, 'it waits');
-    final from = _now();
+    final from = voice.spent;
     expect((n.playing, n.waiting, deck.log.length), (true, true, 0));
     await until(() => !n.waiting, 'it starts');
     expect(n.playing, isTrue);
     expect(seen.map((x) => x.$2).toSet(), {10 * minute});
     expect(seen.map((x) => x.$1), orderedEquals(seen.map((x) => x.$1).toList()..sort()));
-    expect(n.speech.readyMs, inInclusiveRange(10 * minute, 10.2 * minute));
+    expect(ready(), inInclusiveRange(10 * minute, 10.2 * minute));
     // Ten minutes at eight times the speed of speech.
-    expect(_now() - from, inInclusiveRange(1.1 * minute, 5 * minute));
+    expect(voice.spent - from, inInclusiveRange(1.1 * minute, 5 * minute));
     expect(lefts.first, inInclusiveRange(.5 * minute, 5 * minute));
     expect(lefts.last, lessThan(5000));
     expect(n.speech.chapter, 'Chapter 1');
     expect(n.speech.nextChapter, 'Chapter 2');
     expect(n.speech.coming, hasLength(6));
     expect(n.speech.made.first.words, containsAll(['sentence', 'chapter']));
-    expect(n.speech.count, voice.said.length);
+    n.speech.halt();
+    await until(() => n.speech.count == voice.said.length, 'every sentence was told');
   });
 
   test('Start now is there from twenty seconds, not before', () async {
@@ -191,12 +211,12 @@ void main() {
   for (final (ahead, minutes) in const [('2', 2), ('5', 5), ('10', 10), ('20', 20), ('30', 30)]) {
     test('waits for $ahead minutes when that is chosen', () async {
       narrator(40, ahead: ahead);
-      final b = await book(2, 40);
+      final b = await book(2, 40), ready = atEnd();
       unawaited(n.start(b));
       await until(() => n.speech.waiting, 'it waits');
       expect(n.speech.goalMs, minutes * minute);
       await until(() => !n.waiting, 'it starts');
-      expect(n.speech.readyMs, inInclusiveRange(minutes * minute, (minutes + .3) * minute));
+      expect(ready(), inInclusiveRange(minutes * minute, (minutes + .3) * minute));
     });
   }
 
@@ -381,7 +401,7 @@ void main() {
     n.setSleep(const Sleep.chapterEnd());
     count();
     await until(() => !n.playing, 'it stops');
-    expect((n.chapter, n.sleep, waits, n.problem), (0, null, 0, null));
+    expect((n.chapter, n.sleep, waits, n.problem), (1, null, 0, null), reason: 'the next evening begins with the next chapter');
     final heard = deck.log.length;
     await n.play();
     await until(() => n.chapter == 1 && deck.log.length > heard + 2, 'the next chapter');
@@ -636,5 +656,208 @@ void main() {
     unawaited(n.forward());
     await until(() => n.playing && !n.waiting, 'reading');
     expect(n.speech.waiting, isFalse, reason: 'the panel would stay over a book that is read');
+  });
+
+  List<String> heard() => [for (final (_, _, path) in deck.log) _Voice.of[path]!];
+
+  test('Last sentence on the first one begins it again, and the book is not finished', () async {
+    narrator(20, ahead: '2');
+    final b = await book(2, 3);
+    unawaited(n.start(b));
+    await until(() => n.playing && !n.waiting, 'it starts');
+    final first = n.sentence;
+    await n.back();
+    await until(() => n.playing && !n.waiting, 'it goes on');
+    expect((n.sentence, n.section, b.progress < .5), (first, 0, true));
+    await until(() => deck.log.length > 2, 'it reads on');
+  });
+
+  test('Last sentence before anything was read goes to the start too', () async {
+    narrator(3, ahead: '2');
+    final b = await book(2, 3);
+    unawaited(n.start(b));
+    await until(() => n.speech.waiting, 'it waits');
+    expect(b.place, isNull);
+    await n.back().timeout(const Duration(milliseconds: 5), onTimeout: () {});
+    expect((b.progress, n.playing), (0, true));
+    await until(() => deck.log.isNotEmpty, 'it reads', seconds: 30);
+    expect(heard().first, 'Chapter 1');
+  });
+
+  test('a book without a word says so', () async {
+    narrator(20);
+    final f = File(p.join(dir.path, 'stars.md'))..writeAsStringSync('* * *\n\n* * *\n');
+    final b = (await Importer(lib).add([f.path])).added.single;
+    for (final go in [() => n.start(b), n.play, n.back, n.forward]) {
+      await go();
+      expect((n.playing, n.waiting, n.problem), (false, false, 'There are no words in this book that could be read out.'));
+      expect(b.progress, 0);
+    }
+  });
+
+  test('Pause holds in the breath around a heading, and Listen goes on from there', () async {
+    narrator(40, ahead: '2');
+    final b = await book(6, .1);
+    unawaited(n.start(b));
+    // Without anything in the queue the narrator takes the breath itself, with it the player does.
+    for (var k = 1; k < 5; k++) {
+      await until(() => deck.log.where((x) => _Voice.of[x.$3]!.startsWith('Chapter')).length == k, 'title $k');
+      await n.pause();
+      final said = deck.log.length;
+      await _pass(4000);
+      expect((n.playing, deck.log.length), (false, said));
+      await n.play();
+    }
+    await until(() => b.progress == 1, 'the end');
+    expect(heard().toSet(), hasLength(heard().length), reason: 'nothing is said twice');
+    expect(heard(), hasLength(voice.said.length), reason: 'and nothing is left out');
+  });
+
+  test('Pause right after Next chapter holds, and Listen begins that chapter', () async {
+    narrator(30, ahead: '2');
+    final b = await book(3, 20);
+    unawaited(n.start(b));
+    await until(() => n.playing && !n.waiting, 'it starts');
+    for (final ticks in [0, 1, 3, 9]) {
+      final before = deck.log.length, moved = n.nextChapter();
+      for (var i = 0; i < ticks; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      await n.pause();
+      await moved.timeout(const Duration(milliseconds: 100), onTimeout: () {});
+      await _pass(12000);
+      expect((n.playing, n.waiting, deck.log.length, n.chapter), (false, false, before, 1), reason: 'after $ticks ticks');
+      unawaited(n.play());
+      await until(() => deck.log.length > before, 'it reads');
+      expect(heard()[before], 'Chapter 2');
+      await n.jump(0, 0);
+      await until(() => n.playing && !n.waiting, 'back');
+    }
+  });
+
+  test('Pause while a book opens keeps it quiet', () async {
+    narrator(30, ahead: '2');
+    final b = await book(1, 5), started = n.start(b);
+    await n.pause();
+    await started;
+    await _pass(20000);
+    expect((n.playing, deck.log.length, n.item?.id), (false, 0, b.id));
+    unawaited(n.play());
+    await until(() => deck.log.isNotEmpty, 'it reads');
+  });
+
+  test('with End of chapter as the setting every evening has its own chapter', () async {
+    lib.settings.set('sleep', 'chapter');
+    for (var evening = 1; evening <= 3; evening++) {
+      narrator(30, ahead: '2');
+      final b = lib.everything.firstOrNull ?? await book(3, .5);
+      unawaited(n.start(b));
+      await until(() => deck.log.isNotEmpty && !n.playing, 'it sleeps');
+      expect(heard().first, 'Chapter $evening');
+      expect(heard().every((s) => s.contains('hapter $evening')), isTrue);
+      expect(heard().length, greaterThan(4));
+      if (evening < 3) await n.shutDown();
+    }
+    expect(lib.everything.single.progress, 1);
+  });
+
+  test('a timer in minutes begins with the first words', () async {
+    addTearDown(() => clock = DateTime.now);
+    narrator(4, ahead: '2');
+    final b = await book(1, 10);
+    unawaited(n.start(b));
+    await until(() => n.speech.waiting, 'it waits');
+    n.setSleep(const Sleep.minutes(1));
+    expect(n.sleepLabel, '1 min');
+    clock = () => DateTime.now().add(const Duration(minutes: 2));
+    await until(() => n.playing && !n.waiting, 'it starts');
+    await until(() => deck.log.length > 5, 'it reads on');
+    clock = () => DateTime.now().add(const Duration(minutes: 4));
+    await until(() => !n.playing, 'it sleeps');
+    expect(n.sleep, isNull);
+  });
+
+  test('a book keeps its language when the voice is changed and changed back', () async {
+    narrator(30, ahead: '2', id: 'w_lina');
+    Directory(packs.dir(Pack.world)).createSync(recursive: true);
+    for (final f in [...Pack.world.files, 'done']) {
+      File(p.join(packs.dir(Pack.world), f)).writeAsStringSync('x');
+    }
+    final b = await book(1, 3);
+    b.language = 'fr';
+    unawaited(n.start(b));
+    await until(() => n.playing && !n.waiting, 'it starts');
+    expect(voice.langs, {'fr'});
+    await n.setVoice(quickVoices[1]);
+    await until(() => n.playing && !n.waiting, 'Ada');
+    expect(voice.langs, {'fr', 'en'});
+    voice.langs.clear();
+    voice.said.clear();
+    Directory(p.join(dir.path, 'speech')).listSync(recursive: true).whereType<File>().forEach((f) => f.deleteSync());
+    n.speech.lost();
+    await n.setVoice(worldVoices.first);
+    await until(() => voice.said.length > 3, 'Lina again');
+    expect((n.speech.lang, voice.langs.last), ('fr', 'fr'));
+  });
+
+  test('clearing the made speech never ends the reading', () async {
+    narrator(8, ahead: '2');
+    final b = await book(1, 40);
+    unawaited(n.start(b));
+    await until(() => n.speech.waiting && n.speech.minutes >= 1, 'a minute');
+    await n.clearCache();
+    expect((n.playing, n.waiting, n.speech.waiting), (true, true, true));
+    expect(n.speech.readyMs, lessThan(minute));
+    await until(() => deck.log.length > 3, 'it starts by itself');
+    // Now while it waits for a single sentence, then while it plays.
+    for (final to in [9000, 21000, 33000]) {
+      unawaited(n.jump(0, to));
+      await until(() => n.waiting, 'it needs a moment');
+      await n.clearCache();
+      final had = deck.log.length;
+      await until(() => deck.log.length > had + 2, 'it goes on');
+      await n.clearCache();
+      final then = deck.log.length;
+      await until(() => deck.log.length > then + 3, 'still');
+      expect((n.playing, n.problem), (true, null));
+    }
+  });
+
+  test('moving in the chapter while paused stays quiet', () async {
+    narrator(30, ahead: '2');
+    final b = await book(2, 10);
+    unawaited(n.start(b));
+    await until(() => n.playing && !n.waiting, 'it starts');
+    await n.pause();
+    final had = deck.log.length;
+    await n.seekInChapter(n.chapterLengthMs ~/ 2);
+    await _pass(8000);
+    expect((n.playing, deck.log.length, n.chapter), (false, had, 0));
+    expect(n.part, closeTo(.5, .05));
+    await n.play();
+    await until(() => deck.log.length > had, 'it reads from there');
+  });
+
+  test('the first words wait for the big word of the loader, and for nothing after Start now', () async {
+    for (final hurry in [false, true]) {
+      narrator(1.5, ahead: '2', beat: const Duration(milliseconds: 250));
+      final b = await book(1, 20, name: '$hurry');
+      var ended = 0, was = false;
+      n.speech.addListener(() {
+        if (was && !n.speech.waiting && ended == 0) ended = _now();
+        was |= n.speech.waiting;
+      });
+      unawaited(n.start(b));
+      if (hurry) {
+        await until(() => n.speech.canStartNow, 'Start now');
+        await _pass(50000);
+        ended = _now();
+        n.startNow();
+      }
+      await until(() => deck.log.isNotEmpty, 'it reads');
+      final beat = (deck.log.first.$1 - ended) / _scale;
+      hurry ? expect(beat, lessThan(200)) : expect(beat, inInclusiveRange(245, 700));
+      if (!hurry) await n.shutDown();
+    }
   });
 }

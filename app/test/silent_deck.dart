@@ -30,14 +30,19 @@ class SilentDeck implements Deck {
   bool _passed = false, _still = false;
 
   @override
-  Future<void> queue(String? path) async => _next = path;
+  Future<void> queue(String? path, {Duration breath = Duration.zero}) async {
+    _next = path;
+    _breath = breath;
+  }
+
+  Duration _breath = Duration.zero;
 
   @override
   Future<void> open(String path, {required double speed, required bool play}) async {
     final here = _passed && path == _path;
     _passed = false;
-    if (here) return play ? null : pause();
-    _next = null;
+    if (here) return play ? _still ? this.play() : null : pause();
+    _next = _after = null;
     _timer?.cancel();
     _left = (await readClip(path)).ms;
     _speed = speed;
@@ -46,32 +51,48 @@ class SilentDeck implements Deck {
     if (play) await this.play();
   }
 
+  /// What follows the breath that is taken now.
+  void Function()? _after;
+
   @override
   Future<void> play() async {
     _still = false;
+    if (_after case final go?) {
+      _timer?.cancel();
+      _timer = Timer(_breath, go);
+      return;
+    }
     _from = now();
-    _timer = Timer(Duration(microseconds: _left * 1000 ~/ _speed ~/ scale), () {
+    _timer = Timer(Duration(microseconds: _left * 1000 ~/ _speed ~/ scale), () async {
       log.add((_from, now(), _path));
       if (_next case final next?) {
         _next = null;
         _path = next;
         _passed = true;
-        unawaited(readClip(next).then((c) {
-          if (_path != next || _still) return null;
-          _left = c.ms;
-          return play();
-        }, onError: (_) {}));
+        final clip = readClip(next);
+        void go() {
+          _after = null;
+          _done.add(null);
+          unawaited(clip.then((c) {
+            if (_path != next) return;
+            _left = c.ms;
+            if (!_still) play();
+          }, onError: (_) {}));
+        }
+
+        _after = go;
+        _timer = Timer(_breath, go);
       } else {
         over = true;
+        _done.add(null);
       }
-      _done.add(null);
     });
   }
 
   @override
   Future<void> pause() async {
     _still = true;
-    if (_timer?.isActive ?? false) _left = max(0, _left - ((now() - _from) * _speed).round());
+    if (_after == null && (_timer?.isActive ?? false)) _left = max(0, _left - ((now() - _from) * _speed).round());
     _timer?.cancel();
   }
 
@@ -84,7 +105,7 @@ class SilentDeck implements Deck {
 
   @override
   Future<void> stop() {
-    _next = null;
+    _next = _after = null;
     _path = '';
     return pause();
   }

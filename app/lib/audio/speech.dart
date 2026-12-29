@@ -63,9 +63,12 @@ class Made {
 
 /// One sentence of a book and where it is.
 class Piece {
-  const Piece(this.section, this.index, this.sentence);
+  const Piece(this.section, this.index, this.sentence, [this.list]);
   final int section, index;
   final Sentence sentence;
+
+  /// All of its section, for those who go there.
+  final List<Sentence>? list;
 }
 
 /// A book that is open to be spoken. It closes when the last one lets go of it.
@@ -280,7 +283,8 @@ class Speech extends ChangeNotifier {
   }
 
   /// The sentence after the one at the playhead, when it is made.
-  (Piece, Clip)? get following => _line.length > 1 ? _line[1] : null;
+  (Piece, Clip)? get following => _line.length > 1 && !_clearing ? _line[1] : null;
+  bool _clearing = false;
 
   // Opening and moving
 
@@ -304,6 +308,8 @@ class Speech extends ChangeNotifier {
       problem = null;
       stage = Stage.off;
     }
+    // These two only know English, whatever the book is written in.
+    if (v.engine == Engine.quick || v.engine == Engine.natural) lang = 'en';
     if (voice?.id == v.id && this.lang == lang) return;
     voice = v;
     this.lang = lang;
@@ -336,13 +342,21 @@ class Speech extends ChangeNotifier {
   (int, int)? _from;
 
   void _again([(int, int)? to]) {
+    _moves++;
+    _shut(false);
+    _over(to);
+  }
+
+  /// How often somebody went to another place, or took another voice.
+  int _moves = 0;
+
+  void _over([(int, int)? to]) {
     _round++;
     _from = to ?? (_place == null ? _from : (_place!.section, _place!.index));
     _line.clear();
     _sum = 0;
     _next = _place = null;
     _open = false;
-    _shut(false);
     notifyListeners();
     _wake();
   }
@@ -434,7 +448,7 @@ class Speech extends ChangeNotifier {
   /// The sentence the reader is at, once it is made. Null when the reader moved on
   /// or it can't be made.
   Future<Clip?> head() async {
-    final round = _round;
+    final round = _round, moves = _moves;
     _halted = false;
     if (_line.isEmpty) problem = null;
     _asked++;
@@ -447,6 +461,8 @@ class Speech extends ChangeNotifier {
     } finally {
       _asked--;
     }
+    // The files went, the reader didn't.
+    if (round != _round && moves == _moves && _script != null) return head();
     if (round != _round || _line.isEmpty) return null;
     final clip = _line.first.$2;
     if (await File(clip.path).exists()) return round == _round ? clip : null;
@@ -463,10 +479,10 @@ class Speech extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Files are gone, so everything is looked up again.
+  /// Files are gone, so everything is looked up again. Who waits goes on waiting.
   void lost() {
     _known.clear();
-    _again();
+    _over();
   }
 
   // Waiting for enough
@@ -478,6 +494,7 @@ class Speech extends ChangeNotifier {
   /// with false when the reader moved, paused or stopped it.
   Future<bool> wait(Why why) {
     _quiet();
+    early = false;
     _why = why;
     _halted = false;
     problem = null;
@@ -490,8 +507,13 @@ class Speech extends ChangeNotifier {
   }
 
   void startNow() {
-    if (canStartNow) _shut(true);
+    if (!canStartNow) return;
+    early = true;
+    _shut(true);
   }
+
+  /// The reader ended the last wait before everything was ready.
+  bool early = false;
 
   /// Goes on getting ready without playing, and tells the reader when it is.
   void tellMe() {
@@ -585,6 +607,7 @@ class Speech extends ChangeNotifier {
     _left = false;
     final s = _script;
     _opens++;
+    _moves++;
     _round++;
     _script = null;
     _quiet();
@@ -949,6 +972,9 @@ class Speech extends ChangeNotifier {
   /// makes what comes next again.
   Future<void> clear() async {
     final keep = _line.firstOrNull?.$2.path, d = Directory(cache);
+    // The player must not go on into a file that is gone.
+    _clearing = true;
+    notifyListeners();
     _known.clear();
     if (d.existsSync()) {
       await for (final f in d.list(recursive: true)) {
@@ -960,6 +986,7 @@ class Speech extends ChangeNotifier {
         }
       }
     }
+    _clearing = false;
     if (_script != null) lost();
   }
 
