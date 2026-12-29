@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
@@ -9,30 +10,67 @@ import 'book.dart';
 @Native<Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Int32>)>(symbol: 'a4_unpack')
 external int _unpack(Pointer<Utf8> path, Pointer<Utf8> dir, Pointer<Utf8> ends, Pointer<Int32> state);
 
+@Native<Int64 Function(Pointer<Utf8>)>(symbol: 'a4_free_space')
+external int _free(Pointer<Utf8> path);
+
+/// Bytes that still fit in the folder [dir], or null when nobody can tell.
+int? freeSpace(String dir) {
+  final a = dir.toNativeUtf8();
+  try {
+    final n = _free(a);
+    return n < 0 ? null : n;
+  } finally {
+    malloc.free(a);
+  }
+}
+
+class Cancelled implements Exception {
+  const Cancelled();
+}
+
 const imageEnds = '.jpg|.jpeg|.png|.gif|.webp|.bmp|comicinfo.xml';
 
-/// Takes the pictures out of a RAR, 7z or tar file. Returns their names; file
-/// number i in [dir] belongs to name i.
-Future<List<String>> unpackArchive(String path, String dir, {String ends = imageEnds}) async {
+/// Takes the pictures out of a RAR, 7z or tar file, or the files that end in one
+/// of [ends], in lower case. Returns their names; file number i in [dir] belongs
+/// to name i.
+Future<List<String>> unpackArchive(String path, String dir, {String ends = imageEnds, void Function(double part)? onPart, bool Function()? stop}) async {
   await Directory(dir).create(recursive: true);
-  final code = await Isolate.run(() {
-    final a = path.toNativeUtf8(), b = dir.toNativeUtf8(), c = ends.toNativeUtf8();
-    final state = calloc<Int32>(2);
-    try {
-      return _unpack(a, b, c, state);
-    } finally {
-      malloc
-        ..free(a)
-        ..free(b)
-        ..free(c);
-      calloc.free(state);
-    }
-  });
+  final state = calloc<Int32>(4), where = state.address;
+  final look = onPart == null && stop == null
+      ? null
+      : Timer.periodic(const Duration(milliseconds: 100), (_) {
+          if (stop?.call() ?? false) state[0] = 1;
+          onPart?.call(state[2] / 1000);
+        });
+  final int code, why;
+  try {
+    code = await _away(path, dir, ends, where);
+    why = state[3];
+  } finally {
+    look?.cancel();
+    calloc.free(state);
+  }
   if (code == 2) throw const FormatException('This archive has a password or a method that can\'t be read');
-  if (code == 3) throw FileSystemException('Couldn\'t write the pages', dir);
+  if (code == 3) throw FileSystemException('Couldn\'t write the files', dir, OSError('', why));
+  if (code == 4) throw const Cancelled();
   if (code != 0) throw const FormatException('This archive is damaged');
   final names = await File('$dir/names').readAsString();
   return names.split('\n').where((n) => n.isNotEmpty).toList();
+}
+
+// On its own, so that nothing of the caller goes along.
+Future<int> _away(String path, String dir, String ends, int state) => Isolate.run(() => _run(path, dir, ends, state));
+
+int _run(String path, String dir, String ends, int state) {
+  final a = path.toNativeUtf8(), b = dir.toNativeUtf8(), c = ends.toNativeUtf8();
+  try {
+    return _unpack(a, b, c, Pointer.fromAddress(state));
+  } finally {
+    malloc
+      ..free(a)
+      ..free(b)
+      ..free(c);
+  }
 }
 
 /// What a file really is, whatever its name says. Many .cbr files are zips.

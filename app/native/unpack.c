@@ -1,3 +1,6 @@
+#define _GNU_SOURCE
+
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +18,7 @@
 #include <windows.h>
 #define EXPORT __declspec(dllexport)
 #else
+#include <sys/statvfs.h>
 #define EXPORT __attribute__((visibility("default")))
 #endif
 
@@ -31,8 +35,23 @@ typedef struct {
   const char *ends;
   FILE *names;
   int32_t count;
+  int64_t size;
   volatile int32_t *state;
 } Out;
+
+static void at(Out *out, int64_t done, int64_t all) {
+  if (all > 0) out->state[2] = (int32_t)(done >= all ? 1000 : done * 1000 / all);
+}
+
+/* A full disk may only show when the last bytes are written. */
+static int shut(Out *out, FILE *f, int ok) {
+  if (!ok) out->state[3] = errno;
+  if (fclose(f) && ok) {
+    out->state[3] = errno;
+    ok = 0;
+  }
+  return ok;
+}
 
 static FILE *open_utf8(const char *path, const char *mode) {
 #if defined(_WIN32)
@@ -68,7 +87,10 @@ static FILE *next_file(Out *out, const char *name) {
   char path[4096];
   snprintf(path, sizeof(path), "%s/%d", out->dir, out->count);
   FILE *f = open_utf8(path, "wb");
-  if (!f) return NULL;
+  if (!f) {
+    out->state[3] = errno;
+    return NULL;
+  }
   fprintf(out->names, "%s\n", name);
   out->count++;
   out->state[1] = out->count;
@@ -100,23 +122,30 @@ static int unpack_archive(const char *path, Out *out) {
     if (archive_entry_is_encrypted(e) > 0) { result = A4_LOCKED; break; }
     const char *name = archive_entry_pathname_utf8(e);
     if (!name) name = archive_entry_pathname(e);
-    if (!name || archive_entry_filetype(e) != AE_IFREG || !wanted(out, name)) continue;
-    FILE *f = next_file(out, name);
-    if (!f) { result = A4_IO; break; }
     const void *data;
     size_t size;
-    la_int64_t at, end = 0;
-    while ((r = archive_read_data_block(a, &data, &size, &at)) == ARCHIVE_OK) {
+    la_int64_t from, end = 0;
+    if (!name || archive_entry_filetype(e) != AE_IFREG || !wanted(out, name)) {
+      // bzip2 can't jump over a file, so this only keeps the progress moving.
+      if (archive_filter_code(a, 0) != ARCHIVE_FILTER_BZIP2) continue;
+      while (!out->state[0] && archive_read_data_block(a, &data, &size, &from) == ARCHIVE_OK) at(out, archive_filter_bytes(a, -1), out->size);
+      continue;
+    }
+    FILE *f = next_file(out, name);
+    if (!f) { result = A4_IO; break; }
+    while ((r = archive_read_data_block(a, &data, &size, &from)) == ARCHIVE_OK) {
+      if (out->state[0]) { result = A4_CANCELLED; break; }
+      at(out, archive_filter_bytes(a, -1), out->size);
       static const char zero[4096] = {0};
-      while (end < at) {
-        size_t gap = (size_t)(at - end < 4096 ? at - end : 4096);
+      while (end < from) {
+        size_t gap = (size_t)(from - end < 4096 ? from - end : 4096);
         fwrite(zero, 1, gap, f);
         end += gap;
       }
       if (fwrite(data, 1, size, f) != size) { result = A4_IO; break; }
-      end = at + (la_int64_t)size;
+      end = from + (la_int64_t)size;
     }
-    fclose(f);
+    if (!shut(out, f, result != A4_IO)) result = A4_IO;
     if (result != A4_OK) break;
     if (r < ARCHIVE_WARN) { result = A4_DAMAGED; break; }
   }
@@ -153,6 +182,7 @@ static int unpack_7z(const char *path, Out *out) {
   size_t buffer_size = 0;
   for (UInt32 i = 0; res == SZ_OK && i < db.NumFiles; i++) {
     if (out->state[0]) { result = A4_CANCELLED; break; }
+    at(out, i, db.NumFiles);
     if (SzArEx_IsDir(&db, i)) continue;
     size_t len = SzArEx_GetFileNameUtf16(&db, i, NULL);
     UInt16 *raw = (UInt16 *)malloc(len * 2);
@@ -171,8 +201,7 @@ static int unpack_7z(const char *path, Out *out) {
       res = SzArEx_Extract(&db, &look.vt, i, &block, &buffer, &buffer_size, &offset, &size, &alloc, &temp);
       if (res == SZ_OK) {
         FILE *f = next_file(out, name);
-        if (!f || fwrite(buffer + offset, 1, size, f) != size) result = A4_IO;
-        if (f) fclose(f);
+        if (!f || !shut(out, f, fwrite(buffer + offset, 1, size, f) == size)) result = A4_IO;
       }
     }
     free(raw);
@@ -189,20 +218,43 @@ static int unpack_7z(const char *path, Out *out) {
 }
 
 /* Writes the wanted files of an archive to dir as 0, 1, 2 and lists their names in
-   dir/names. state[0] is set by the caller to cancel, state[1] counts files. */
+   dir/names. state[0] is set by the caller to cancel, state[1] counts files, state[2]
+   goes from 0 to 1000 and state[3] says why a file couldn't be written. */
 EXPORT int32_t a4_unpack(const char *path, const char *dir, const char *ends, int32_t *state) {
   unsigned char head[8] = {0};
   char list[4096];
-  Out out = {dir, ends, NULL, 0, state};
+  Out out = {dir, ends, NULL, 0, 0, state};
   FILE *f = open_utf8(path, "rb");
   if (!f) return A4_IO;
   size_t got = fread(head, 1, 8, f);
+#if defined(_WIN32)
+  if (!_fseeki64(f, 0, SEEK_END)) out.size = _ftelli64(f);
+#else
+  if (!fseeko(f, 0, SEEK_END)) out.size = ftello(f);
+#endif
   fclose(f);
   if (got < 8) return A4_DAMAGED;
   snprintf(list, sizeof(list), "%s/names", dir);
   out.names = open_utf8(list, "wb");
-  if (!out.names) return A4_IO;
+  if (!out.names) {
+    state[3] = errno;
+    return A4_IO;
+  }
   int r = memcmp(head, "7z\xBC\xAF\x27\x1C", 6) == 0 ? unpack_7z(path, &out) : unpack_archive(path, &out);
-  fclose(out.names);
+  if (!shut(&out, out.names, 1) && r == A4_OK) r = A4_IO;
   return r;
+}
+
+/* Bytes that can still be written where path is, or -1. */
+EXPORT int64_t a4_free_space(const char *path) {
+#if defined(_WIN32)
+  wchar_t wide[4096];
+  ULARGE_INTEGER room;
+  if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 4096) || !GetDiskFreeSpaceExW(wide, &room, NULL, NULL)) return -1;
+  return (int64_t)room.QuadPart;
+#else
+  struct statvfs s;
+  if (statvfs(path, &s)) return -1;
+  return (int64_t)s.f_bavail * (int64_t)s.f_frsize;
+#endif
 }
