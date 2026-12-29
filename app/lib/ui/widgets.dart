@@ -1096,7 +1096,13 @@ class NoteLayer extends StatelessWidget {
                     here: n != null,
                     builder: (context, leaving) => Center(
                       key: ValueKey(n),
-                      child: Semantics(liveRegion: true, child: skin.wear(NoteData(n!.text, action: n.action, onAction: n.onAction == null ? null : () => _answer(n), leaving: leaving, close: () => _note.value = null))),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: DefaultTextStyle(style: T.bodyM.copyWith(color: context.c.text), child: skin.wear(NoteData(n!.text, action: n.action, onAction: n.onAction == null ? null : () => _answer(n), leaving: leaving, close: () => _note.value = null))!),
+                        ),
+                      ),
                     ),
                   ),
           );
