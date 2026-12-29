@@ -21,6 +21,9 @@ class _Server {
   /// What each answer in turn sends in place of [data].
   final wrong = <List<int>>[];
   final asked = <String?>[];
+
+  /// What is at other addresses, and null where nothing is.
+  final places = <String, List<int>?>{};
   Duration slow = Duration.zero;
 
   Uri get url => Uri.parse('http://127.0.0.1:${_http.port}/x.tar.bz2');
@@ -28,7 +31,12 @@ class _Server {
   Future<void> _answer(HttpRequest r) async {
     final range = r.headers.value(HttpHeaders.rangeHeader), from = int.parse(range?.substring(6).replaceAll('-', '') ?? '0');
     asked.add(range);
-    final all = wrong.isEmpty ? data : wrong.removeAt(0), cut = cuts.isEmpty ? null : cuts.removeAt(0);
+    final at = r.uri.path.substring(1), here = places.containsKey(at) ? places[at] : data;
+    if (here == null || r.method == 'HEAD') {
+      r.response.statusCode = here == null ? 404 : 200;
+      return r.response.close();
+    }
+    final all = wrong.isEmpty ? here : wrong.removeAt(0), cut = cuts.isEmpty ? null : cuts.removeAt(0);
     if (from >= all.length) {
       r.response.statusCode = 416;
       return r.response.close();
@@ -312,8 +320,79 @@ void main() {
     expect(Directory(next.root).listSync(), isEmpty);
   });
 
+  group('with a second place', () {
+    late Pack k;
+    late List<int> big;
+    setUp(() {
+      big = tar(['model-1']);
+      final small = tar(['./model.onnx', './more'], from: 'model-1'), at = '${server.url}'.replaceAll('x.tar.bz2', '');
+      server.places.addAll({'small': small, 'big': big});
+      k = Pack('x', 'Words', '${at}small', small.length, '${sha256.convert(small)}', wanted, others: [
+        Pack('x', 'Words', '${at}big', big.length, '${sha256.convert(big)}', const ['model.onnx', 'big.onnx']),
+      ]);
+    });
+
+    test('the first is taken when it has the pack', () async {
+      final s = store(k);
+      await s.look(k);
+      expect(s.offer(k).bytes, k.bytes);
+      expect(await s.download(k), isTrue);
+      whole(s, k);
+    });
+
+    test('the second is taken when the first page is not there', () async {
+      server.places['small'] = null;
+      final s = store(k);
+      expect(await s.download(k), isTrue, reason: s.error(k));
+      expect(s.ready(k), isTrue);
+      expect(s.offer(k).bytes, big.length);
+      expect(File(p.join(s.dir(k), 'big.onnx')).lengthSync(), 90000);
+      expect(store(k).ready(k), isTrue, reason: 'after a restart as well');
+      expect(Directory(s.root).listSync(), hasLength(1));
+    });
+
+    test('its real size is known before the download', () async {
+      server.places['small'] = null;
+      final s = store(k);
+      var told = 0;
+      s.addListener(() => told++);
+      await s.look(k);
+      expect((s.offer(k).bytes, told), (big.length, 1));
+      await server.close();
+      await store(k).look(k);
+    });
+
+    test('and also when the first sends damaged files', () async {
+      server.places['small'] = List.filled(k.bytes, 7);
+      final s = store(k);
+      expect(await s.download(k), isTrue, reason: s.error(k));
+      expect(server.asked, hasLength(3));
+    });
+
+    test('a download from the second goes on where it was', () async {
+      server.places['small'] = null;
+      server.cuts.addAll([40000, 0, 0, 0, 0]);
+      final s = store(k);
+      expect(await s.download(k), isFalse);
+      expect(s.error(k), startsWith('The connection stopped'));
+      server.cuts.clear();
+      final next = store(k);
+      expect(await next.download(k), isTrue);
+      expect(server.asked.last, startsWith('bytes='));
+      expect(Directory(s.root).listSync(), hasLength(1));
+    });
+
+    test('it says so when nobody has it', () async {
+      server.places.addAll({'small': null, 'big': null});
+      final s = store(k);
+      expect(await s.download(k), isFalse);
+      expect(s.error(k), startsWith('The file isn\'t where'));
+      expect(Directory(s.root).listSync(), isEmpty);
+    });
+  });
+
   test('the real packs say what they need', () {
-    for (final k in Pack.all) {
+    for (final k in [for (final k in Pack.all) ...[k, ...k.others]]) {
       expect(k.sum, matches(RegExp(r'^[0-9a-f]{64}$')));
       expect(k.files, isNotEmpty);
     }

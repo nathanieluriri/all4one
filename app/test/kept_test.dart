@@ -181,7 +181,7 @@ void main() {
     test('books share one speaker, and it goes when memory is short and nobody listens', () async {
       MediaKit.ensureInitialized();
       install(Pack.voices);
-      final made = <_Speaker>[], set = lib.settings..set('naturalAnyway', true);
+      final made = <_Speaker>[], set = lib.settings;
       final books = (await Importer(lib).add([p.absolute('test/fixtures/tiny.epub'), p.absolute('test/fixtures/tiny.fb2')])).added;
       final n = Narrator(lib, set, packs, p.join(dir.path, 'speech'), speak: (_) async => (made..add(_Speaker())).last);
       for (final b in [...books, ...books]) {
@@ -208,10 +208,10 @@ void main() {
     test('clearing the cached narration goes on with the same sentence and makes the rest again', () async {
       MediaKit.ensureInitialized();
       install(Pack.voices);
-      final speaker = _Speaker(), set = lib.settings..set('naturalAnyway', true), cache = Directory(p.join(dir.path, 'speech'));
+      final speaker = _Speaker(), set = lib.settings, cache = Directory(p.join(dir.path, 'speech'));
       final book = (await Importer(lib).add([p.absolute('test/fixtures/tiny.epub')])).added.single;
       final n = Narrator(lib, set, packs, cache.path, speak: (_) async => speaker);
-      List<String> files() => [for (final f in cache.listSync(recursive: true)) if (f.path.endsWith('.wav')) f.path]..sort();
+      List<String> files() => [for (final f in cache.listSync(recursive: true)) if (f.path.endsWith('.flac')) f.path]..sort();
       Future<void> settled() async {
         for (var still = 0, n = 0; still < 40 || n == 0; still++) {
           await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -276,9 +276,9 @@ class _Speaker implements NaturalSpeaker {
   final said = <String>[];
   bool stopped = false;
   @override
-  Future<void> make(String text, int sid, String out) async {
+  Future<void> make(String text, int sid, String out, {String lang = 'en', (int, int)? at}) async {
     said.add(text);
-    writeWav(out, Float32List(24000 * 4), 24000);
+    keepClip(out, Float32List(24000 * 4), 24000, at: at);
   }
 
   @override

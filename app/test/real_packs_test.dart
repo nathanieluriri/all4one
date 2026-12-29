@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:all4one/audio/ears.dart';
@@ -76,6 +77,64 @@ void main() {
     expect(seen.last - seen.first, lessThan(120));
   }, timeout: const Timeout(Duration(minutes: 20)), skip: _skip);
 
+  test('Quick says the first sentences of Alice with less than 3 % of the words wrong', () async {
+    await need(Pack.quick);
+    await need(Pack.ears);
+    final text = File('../docs/specs/tools/alice.txt').readAsLinesSync(), v = await NaturalSpeaker.start(packs.dir(Pack.quick)), e = await Ears.start(packs.dir(Pack.ears));
+    var wrong = 0, all = 0, ms = 0, took = 0, bytes = 0;
+    for (final (i, t) in text.indexed) {
+      final flac = p.join(dir.path, 'alice$i.flac'), wav = p.join(dir.path, 'alice$i.wav'), watch = Stopwatch()..start();
+      await v.make(t, 0, flac);
+      took += watch.elapsedMilliseconds;
+      ms += (await readClip(flac)).ms;
+      bytes += File(flac).lengthSync();
+      await v.make(t, 0, wav);
+      writeWav(wav, _to16k(File(wav).readAsBytesSync()), 16000);
+      final said = _plain(t), heard = _plain((await e.hear(wav, (_) {})).map((w) => w.$1).join(' ')), off = _off(said, heard);
+      wrong += off;
+      all += said.length;
+      if (off > 0) debugPrint('$off off: ${heard.join(' ')}');
+    }
+    await v.stop();
+    await e.stop();
+    debugPrint('Quick: $wrong of $all words wrong, ${(ms / 1000).toStringAsFixed(1)} s of speech in ${(took / 1000).toStringAsFixed(1)} s, FLAC is ${(bytes / ms / 48 * 100).round()} % of WAV, $bytes bytes');
+    expect(wrong / all, lessThan(.03));
+  }, timeout: const Timeout(Duration(minutes: 10)), skip: _skip);
+
+  test('every made voice speaks, women higher than men', () async {
+    for (final e in [Engine.quick, Engine.world]) {
+      await need(e.pack!);
+      final s = await NaturalSpeaker.start(packs.dir(e.pack!)), pitch = <int, double>{};
+      for (final v in voicesOf(e)) {
+        final out = p.join(dir.path, '${v.id}.wav');
+        await s.make('So suddenly that Alice had not a moment to think about stopping herself before she found herself falling down a very deep well.', v.sid, out);
+        final wav = File(out).readAsBytesSync();
+        pitch[v.sid] = _pitch(Int16List.sublistView(wav, 44), ByteData.sublistView(wav).getUint32(24, Endian.little));
+        debugPrint('${v.name}: ${pitch[v.sid]!.round()} Hz, ${(await readClip(out)).ms} ms');
+      }
+      await s.stop();
+      bool man(int sid) => e == Engine.quick ? sid.isEven : sid > 4;
+      final men = [for (final x in pitch.entries) if (man(x.key)) x.value], women = [for (final x in pitch.entries) if (!man(x.key)) x.value];
+      expect(men.reduce(max), lessThan(women.reduce(min)));
+    }
+  }, timeout: const Timeout(Duration(minutes: 10)), skip: _skip);
+
+  test('Worldwide reads other languages, and odd signs do not stop it', () async {
+    await need(Pack.world);
+    final s = await NaturalSpeaker.start(packs.dir(Pack.world));
+    for (final (lang, t) in const [
+      ('fr', 'Longtemps, je me suis couché de bonne heure.'), ('de', 'Alles Glück ist gleich, jedes Unglück ist es auf seine Weise.'), ('ja', '吾輩は猫である。名前はまだ無い。'), ('ar', 'يولد جميع الناس أحرارا متساوين في الكرامة والحقوق.'), //
+      ('hi', 'सभी मनुष्य जन्म से स्वतंत्र हैं।'), ('en', 'It cost £5 (or 6 €) ☃ in 1984 … 🙂'), //
+    ]) {
+      final out = p.join(dir.path, 'world.flac');
+      await s.make(t, 0, out, lang: lang);
+      final c = await readClip(out);
+      debugPrint('$lang: ${c.ms} ms, ${File(out).lengthSync()} bytes');
+      expect(c.ms, greaterThan(1200), reason: lang);
+    }
+    await s.stop();
+  }, timeout: const Timeout(Duration(minutes: 10)), skip: _skip);
+
   test('four chapters heard leave no recogniser behind', () async {
     await need(Pack.ears);
     final wav = _to16k(File(p.join(dir.path, 'said1.wav')).readAsBytesSync());
@@ -109,6 +168,46 @@ void main() {
     expect(cut, lessThan(whole / 3));
     await e.stop();
   }, timeout: const Timeout(Duration(minutes: 10)), skip: _skip);
+}
+
+List<String> _plain(String t) => [for (final w in t.toLowerCase().replaceAll(RegExp("[^a-z' ]"), ' ').split(' ')) if (w.replaceAll(RegExp("^'+|'+\$"), '') case final x when x.isNotEmpty) x];
+
+/// How many words have to be changed, added or left out.
+int _off(List<String> a, List<String> b) {
+  var row = List.generate(b.length + 1, (i) => i);
+  for (final (i, x) in a.indexed) {
+    final next = [i + 1];
+    for (final (j, y) in b.indexed) {
+      next.add([row[j + 1] + 1, next[j] + 1, row[j] + (x == y ? 0 : 1)].reduce(min));
+    }
+    row = next;
+  }
+  return row.last;
+}
+
+/// The middle pitch of a voice in Hz.
+double _pitch(Int16List x, int rate) {
+  final n = rate ~/ 25, all = <double>[];
+  for (var at = 0; at + 2 * n < x.length; at += n) {
+    double like(int by) {
+      var sum = 0.0;
+      for (var i = at; i < at + n; i++) {
+        sum += x[i] * x[i + by];
+      }
+      return sum;
+    }
+
+    final own = like(0);
+    if (own / n < 1e6) continue;
+    var best = 0, most = 0.0;
+    for (var by = rate ~/ 400; by < rate ~/ 60 && by < n; by++) {
+      final v = like(by);
+      if (v > most) (best, most) = (by, v);
+    }
+    if (most > own * .5) all.add(rate / best);
+  }
+  all.sort();
+  return all[all.length ~/ 2];
 }
 
 /// Three samples of 24 kHz sound become two.

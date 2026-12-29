@@ -62,7 +62,11 @@ On Android the player shows the cover with the buddy, and Android 16 also gets a
 
 ## Speech
 
-The natural voices (Kokoro, 126 MB) and the English listener that matches a recording to its book (107 MB) are downloaded once from the sherpa-onnx releases when someone asks for them, then work offline. A smaller one (29 MB) adds capitals and full stops to a transcript. Every download is checked against its SHA-256 before it is used. Nothing is sent anywhere.
+Three kinds of voices, each downloaded once when someone asks for it: Quick (Kitten, 18 MB), Natural (Kokoro, 107 MB on computers, 126 MB on phones) and Worldwide (Supertonic 3, 123 MB, 31 languages). `lib/audio/packs.dart` lists where they come from: first the prerelease `voices-1` of this repository, then the sherpa-onnx releases. The English listener that matches a recording to its book (107 MB) and a small one for capitals and full stops (29 MB) come from there too. Every download is checked against its SHA-256 before it is used. Nothing is sent anywhere.
+
+`Speech` in `lib/audio/speech.dart` makes all speech, sentence by sentence, up to 30 minutes ahead of the reader, and keeps it as FLAC. `Narrator` only plays what is there. When too little is ready it waits, and the reader sees how far it is.
+
+`tool/voices/build.sh WORK OUT` makes the packs from the upstream archives, always the same bytes. `.github/workflows/voices.yml` does the same and can put them on `voices-1`; it only starts by hand. `tool/voices/samples_test.dart` makes the short samples in `assets/voices`.
 
 `A4_PACKS=/some/folder flutter test test/real_packs_test.dart` downloads the real models into that folder once and checks that they work and that their memory comes back. Without `A4_PACKS` those tests are skipped.
 

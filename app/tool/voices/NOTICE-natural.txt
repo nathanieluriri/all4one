@@ -1,0 +1,11 @@
+Natural, a voice pack for all4one
+
+This is Kokoro 82M v1.0 by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), as
+prepared for sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx, kokoro-multi-lang-v1_0).
+The word lists were made from Misaki (https://github.com/hexgrad/misaki).
+
+Changed: the weights in model.onnx are stored as 8-bit and 16-bit numbers and are
+turned back into 32-bit numbers when the model is loaded. The files for Chinese were
+left out. Nothing else was changed.
+
+All of it is under the Apache License 2.0. The text is in LICENSE.

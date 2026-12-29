@@ -34,7 +34,7 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then bin=$(cygpath -w "$bin"); fi
           echo "$bin" >> "$GITHUB_PATH"
       - &linux
-        run: sudo apt-get update -qq && sudo apt-get install -yqq clang cmake ninja-build libgtk-3-dev libmpv-dev xvfb espeak-ng
+        run: sudo apt-get update -qq && sudo apt-get install -yqq clang cmake ninja-build libgtk-3-dev libmpv-dev xvfb espeak-ng ffmpeg
       - run: flutter pub get
       - run: dart run tool/pack_fixtures.dart
       - run: flutter analyze --no-fatal-infos

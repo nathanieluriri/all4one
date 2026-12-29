@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../audio/packs.dart';
 import '../data/fmt.dart';
 import '../theme/tokens.dart';
@@ -23,7 +25,7 @@ class PackBar extends StatelessWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Bar(0, listen: v.part, place: Place.packs),
             const SizedBox(height: 8),
-            Text(packLine(pack, v), style: T.bodyS.copyWith(color: c.text2)),
+            Text(packLine(app.packs.offer(pack), v), style: T.bodyS.copyWith(color: c.text2)),
           ]);
         },
       );
@@ -44,6 +46,7 @@ class _PackSheetState extends State<_PackSheet> {
   void initState() {
     super.initState();
     app.packs.addListener(_look);
+    unawaited(app.packs.look(pack));
   }
 
   @override
@@ -77,7 +80,7 @@ class _PackSheetState extends State<_PackSheet> {
               A4Button('Stop the download', () => app.packs.cancel(pack), look: Look.outline, expand: true),
             ] else ...[
               if (error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(error, style: T.bodyM.copyWith(color: c.error))),
-              A4Button(error == null ? 'Download ${bytes(pack.bytes)}' : 'Try again', () => app.packs.download(pack), expand: true),
+              A4Button(error == null ? 'Download ${bytes(app.packs.offer(pack).bytes)}' : 'Try again', () => app.packs.download(pack), expand: true),
             ],
             const SizedBox(height: 8),
             A4Button(busy ? 'Close, it goes on by itself' : 'Not now', () => Navigator.pop(context, false), look: Look.text, expand: true),

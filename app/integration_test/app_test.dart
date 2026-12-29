@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:all4one/audio/deck.dart';
 import 'package:all4one/audio/packs.dart';
 import 'package:all4one/audio/voices.dart';
 import 'package:all4one/data/models.dart';
@@ -105,6 +108,24 @@ void main() {
     }
     await app.player.close();
 
+    // Made speech is FLAC, and older versions left WAVs behind.
+    for (final kind in const ['flac', 'wav']) {
+      final out = p.join(dir.path, 'tone.$kind'), deck = MpvDeck();
+      keepClip(out, Float32List.fromList([for (var i = 0; i < 36000; i++) .2 * sin(i / 20)]), 24000);
+      var over = 0, last = 0;
+      deck
+        ..done.listen((_) => over++)
+        ..position.listen((ms) => last = max(last, ms));
+      await deck.open(out, speed: 1, play: true);
+      await deck.queue(out);
+      await until('$kind plays, and goes on into the next file', () => over == 1, seconds: 20);
+      await deck.open(out, speed: 1, play: true);
+      await until('$kind plays to its end', () => over == 2, seconds: 20);
+      debugPrint('$kind: ${File(out).lengthSync()} bytes, heard up to $last ms of ${(await readClip(out)).ms}');
+      expect(last, greaterThan(900));
+      await deck.dispose();
+    }
+
     final system = await SystemVoices.all();
     debugPrint('system voices: ${system.length} ${system.take(3).map((v) => '${v.name} ${v.accent}').join(', ')}');
     if (system.isNotEmpty) {
@@ -120,14 +141,20 @@ void main() {
       final found = await lookUp(whale).then((f) => '${f?.title}, ${f?.author}, ${f?.year}', onError: (Object e) => '$e');
       debugPrint('Open Library says: $found');
 
-      app.packs.download(Pack.voices).ignore();
-      await until('the natural voices are downloaded', () => app.packs.ready(Pack.voices), seconds: 600);
-      app.settings.set('naturalAnyway', true);
+      app.packs.download(Pack.quick).ignore();
+      await until('the quick voices are downloaded', () => app.packs.ready(Pack.quick), seconds: 600);
+      await until('the voice is fitted', () => app.settings.raw('voiceSpeed.kitten.threads') != null, seconds: 300);
+      debugPrint('Quick makes ${app.settings.raw('voiceSpeed.kitten')} s of speech in a second, with ${app.settings.raw('voiceSpeed.kitten.threads')} threads');
+      app.settings
+        ..set('voice', 'q_tobi')
+        ..set('speechAhead', '2');
       final book = app.lib.everything.firstWhere((i) => i.fmt == 'epub');
       final clock = Stopwatch()..start();
       openBook(app.rootContext, book, narrate: true).ignore();
       await until('the page is read aloud', () => app.narrator.playing && app.narrator.sentenceMs > 400, seconds: 300);
       debugPrint('first words after ${clock.elapsedMilliseconds} ms');
+      expect(app.narrator.voice!.engine, Engine.quick);
+      expect(Directory(p.join(app.dir, 'speech')).listSync(recursive: true).where((f) => f.path.endsWith('.flac')), isNotEmpty);
       await shot('05-narration');
       await app.narrator.close();
       await leave();

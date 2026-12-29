@@ -38,7 +38,7 @@ class Settings extends ChangeNotifier {
 
   Object? raw(String key) => _v[key];
 
-  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview', 'lang', 'welcomed', 'motionHalf'};
+  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview', 'lang', 'welcomed', 'newsSeen', 'lastVersion', 'motionHalf', 'voicesFrom', 'quickOffered'};
   void reset() {
     for (final k in _v.keys.where((k) => !_kept.contains(k) && !k.startsWith('voiceSpeed.')).toList()) {
       _v.remove(k);
@@ -85,8 +85,18 @@ class Settings extends ChangeNotifier {
   int get skipForward => _get('skipForward', 30);
   bool get skipSilence => _get('skipSilence', false);
   double get boost => _get('boost', 0.0);
-  String get voice => _get('voice', 'af_heart');
-  bool get systemVoiceOnSlow => _get('systemVoiceOnSlow', true);
+
+  /// The voice that was picked, or null while nobody did.
+  String? get voice => _get<String?>('voice', null);
+
+  /// Only offered where even Quick is slower than speech.
+  bool get systemVoiceOnSlow => _get('systemVoiceOnSlow', false);
+
+  /// Minutes of speech that are made before the reading begins, or "safe".
+  String get speechAhead => _get('speechAhead', '10');
+
+  /// Megabytes of made speech that are kept.
+  int get speechRoom => _get('speechRoom', 500);
 
   bool get buddyOn => _get('buddyOn', true);
   String get buddy => _get('buddy', 'silk');

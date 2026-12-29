@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -8,32 +9,87 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import 'flac.dart';
 import 'give_back.dart';
+import 'language.dart';
+import 'packs.dart';
 import 'say.dart';
 
-class Voice {
-  const Voice(this.id, this.name, this.accent, {this.sid = -1});
-  final String id, name, accent;
+/// Who makes the speech.
+enum Engine {
+  quick('Quick'),
+  natural('Natural'),
+  world('Worldwide'),
+  system('Built in');
 
-  /// Its number in the Kokoro pack, or -1 for a voice of the system.
-  final int sid;
-  bool get natural => sid >= 0;
+  const Engine(this.title);
+  final String title;
+
+  Pack? get pack => switch (this) { quick => Pack.quick, natural => Pack.voices, world => Pack.world, system => null };
+
+  /// Which one the files in [dir] are for.
+  static Engine at(String dir) => File(p.join(dir, 'tts.json')).existsSync()
+      ? world
+      : File(p.join(dir, 'lexicon-gb-en.txt')).existsSync()
+          ? natural
+          : quick;
 }
 
-const naturalVoices = [
-  Voice('af_heart', 'Heart', 'US English', sid: 3),
-  Voice('af_bella', 'Bella', 'US English', sid: 2),
-  Voice('af_nicole', 'Nicole', 'US English, whispered', sid: 6),
-  Voice('af_sarah', 'Sarah', 'US English', sid: 9),
-  Voice('af_nova', 'Nova', 'US English', sid: 7),
-  Voice('am_michael', 'Michael', 'US English', sid: 16),
-  Voice('am_fenrir', 'Fenrir', 'US English', sid: 14),
-  Voice('am_puck', 'Puck', 'US English', sid: 18),
-  Voice('bf_emma', 'Emma', 'British English', sid: 21),
-  Voice('bf_isabella', 'Isabella', 'British English', sid: 22),
-  Voice('bm_george', 'George', 'British English', sid: 26),
-  Voice('bm_fable', 'Fable', 'British English', sid: 25),
+class Voice {
+  const Voice(this.id, this.name, this.accent, {this.sid = -1, this.engine = Engine.system, this.lang = 'en'});
+  final String id, name, accent;
+
+  /// The code of its language, like "fr" or "pt-BR".
+  final String lang;
+  final Engine engine;
+
+  /// Its number in the pack, or -1 for a voice of the system.
+  final int sid;
+  bool get made => engine != Engine.system;
+  bool speaks(String code) => lang.toLowerCase().split(RegExp('[-_]')).first == code;
+}
+
+const quickVoices = [
+  Voice('q_tobi', 'Tobi', 'US English', sid: 0, engine: Engine.quick),
+  Voice('q_ada', 'Ada', 'US English', sid: 1, engine: Engine.quick),
+  Voice('q_femi', 'Femi', 'US English', sid: 2, engine: Engine.quick),
+  Voice('q_zuri', 'Zuri', 'US English', sid: 3, engine: Engine.quick),
+  Voice('q_musa', 'Musa', 'US English', sid: 4, engine: Engine.quick),
+  Voice('q_amara', 'Amara', 'US English', sid: 5, engine: Engine.quick),
+  Voice('q_leo', 'Leo', 'US English', sid: 6, engine: Engine.quick),
+  Voice('q_nia', 'Nia', 'US English', sid: 7, engine: Engine.quick),
 ];
+
+const naturalVoices = [
+  Voice('af_heart', 'Heart', 'US English', sid: 3, engine: Engine.natural),
+  Voice('af_bella', 'Bella', 'US English', sid: 2, engine: Engine.natural),
+  Voice('af_nicole', 'Nicole', 'US English, whispered', sid: 6, engine: Engine.natural),
+  Voice('af_sarah', 'Sarah', 'US English', sid: 9, engine: Engine.natural),
+  Voice('af_nova', 'Nova', 'US English', sid: 7, engine: Engine.natural),
+  Voice('am_michael', 'Michael', 'US English', sid: 16, engine: Engine.natural),
+  Voice('am_fenrir', 'Fenrir', 'US English', sid: 14, engine: Engine.natural),
+  Voice('am_puck', 'Puck', 'US English', sid: 18, engine: Engine.natural),
+  Voice('bf_emma', 'Emma', 'British English', sid: 21, engine: Engine.natural),
+  Voice('bf_isabella', 'Isabella', 'British English', sid: 22, engine: Engine.natural),
+  Voice('bm_george', 'George', 'British English', sid: 26, engine: Engine.natural),
+  Voice('bm_fable', 'Fable', 'British English', sid: 25, engine: Engine.natural),
+];
+
+const worldVoices = [
+  Voice('w_lina', 'Lina', '31 languages', sid: 0, engine: Engine.world),
+  Voice('w_sofia', 'Sofia', '31 languages', sid: 1, engine: Engine.world),
+  Voice('w_hana', 'Hana', '31 languages', sid: 2, engine: Engine.world),
+  Voice('w_ines', 'Ines', '31 languages', sid: 3, engine: Engine.world),
+  Voice('w_marta', 'Marta', '31 languages', sid: 4, engine: Engine.world),
+  Voice('w_omar', 'Omar', '31 languages', sid: 5, engine: Engine.world),
+  Voice('w_luca', 'Luca', '31 languages', sid: 6, engine: Engine.world),
+  Voice('w_kofi', 'Kofi', '31 languages', sid: 7, engine: Engine.world),
+  Voice('w_anton', 'Anton', '31 languages', sid: 8, engine: Engine.world),
+  Voice('w_mateo', 'Mateo', '31 languages', sid: 9, engine: Engine.world),
+];
+
+const madeVoices = [...quickVoices, ...naturalVoices, ...worldVoices];
+Iterable<Voice> voicesOf(Engine e) => madeVoices.where((v) => v.engine == e);
 
 /// A spoken sentence as a sound file, with where its quiet parts are.
 class Clip {
@@ -62,10 +118,19 @@ abstract final class SystemVoices {
             : const [];
       }
       final list = await _channel.invokeListMethod<Map<Object?, Object?>>('voices') ?? const [];
-      return _all = [for (final v in list) Voice('sys:${v['id']}', '${v['name']}', '${v['lang']}')];
+      return _all = [for (final v in list) Voice('sys:${v['id']}', '${v['name']}', '${v['lang']}', lang: '${v['tag'] ?? v['lang']}')];
     } on Object {
       return _all = const [];
     }
+  }
+
+  /// The first one that speaks [lang], which is a code like "fr".
+  static Future<Voice?> speaking(String lang) async {
+    final all = await SystemVoices.all();
+    final hit = all.where((v) => v.speaks(lang)).firstOrNull;
+    if (hit != null || !Platform.isLinux || all.isEmpty) return hit;
+    final r = await Process.run('espeak-ng', ['--voices=$lang']);
+    return r.exitCode == 0 && '${r.stdout}'.trim().contains('\n') ? Voice('sys:$lang', 'espeak ${languageName(lang)}', 'Built into Linux, robotic', lang: lang) : null;
   }
 
   static Future<void> make(String text, String voice, String out) async {
@@ -80,12 +145,13 @@ abstract final class SystemVoices {
 }
 
 class _Ask {
-  _Ask(this.id, this.text, this.sid, this.out);
+  _Ask(this.id, this.text, this.sid, this.out, this.lang, this.at);
   final int id, sid;
-  final String text, out;
+  final String text, out, lang;
+  final (int, int)? at;
 }
 
-/// Runs the Kokoro model away from the screen's own work.
+/// Runs a voice model away from the screen's own work.
 class NaturalSpeaker {
   NaturalSpeaker._(this._to);
   final SendPort _to;
@@ -95,7 +161,12 @@ class NaturalSpeaker {
   bool _stopping = false;
   int _next = 0;
 
-  static Future<NaturalSpeaker> start(String dir) async {
+  /// How many threads it takes when nobody has measured what is best.
+  static int get someThreads => max(1, min(4, Platform.numberOfProcessors ~/ 2));
+
+  static Future<NaturalSpeaker> start(String dir, {int? threads}) async {
+    // The copy of Quick from upstream comes without the word list.
+    final words = Engine.at(dir) == Engine.quick && !File(p.join(dir, 'lexicon-us-en.txt')).existsSync() ? (await rootBundle.load('assets/voices/words-us.txt.gz')).buffer.asUint8List() : null;
     final from = ReceivePort(), first = Completer<Object?>();
     NaturalSpeaker? me;
     from.listen((m) {
@@ -106,17 +177,18 @@ class NaturalSpeaker {
       if (!first.isCompleted) return first.complete(m);
       if (m case (final int _, final String? error)) me?._done(error);
     });
-    final threads = max(1, min(4, Platform.numberOfProcessors ~/ 2));
-    await Isolate.spawn(_run, (from.sendPort, dir, threads), onExit: from.sendPort);
+    await Isolate.spawn(_run, (from.sendPort, dir, threads ?? someThreads, words), onExit: from.sendPort);
     final hello = await first.future;
     if (hello is! SendPort) throw StateError('$hello');
     return me = NaturalSpeaker._(hello);
   }
 
-  Future<void> make(String text, int sid, String out) {
+  /// Speaks [text] into the file [out]. [at] is its place in the book, a section and
+  /// an offset, which is kept beside it.
+  Future<void> make(String text, int sid, String out, {String lang = 'en', (int, int)? at}) {
     if (_stopping) return Future.error(StateError('stopped'));
     final c = Completer<void>();
-    _queue.add((_Ask(_next++, text, sid, out), c));
+    _queue.add((_Ask(_next++, text, sid, out, lang, at), c));
     _feed();
     return c.future;
   }
@@ -156,23 +228,33 @@ class NaturalSpeaker {
     return _gone.future;
   }
 
-  static void _run((SendPort, String, int) start) {
-    final (to, dir, threads) = start;
+  static void _run((SendPort, String, int, Uint8List?) start) {
+    final (to, dir, threads, words) = start;
     final sherpa.OfflineTts tts;
-    final lists = <bool, Lexicon>{};
+    final lists = <bool, Lexicon>{}, engine = Engine.at(dir);
     final Lexicon Function(bool british) lexicon;
     try {
       sherpa.initBindings();
       String at(String n) => p.join(dir, n);
-      lexicon = (gb) => lists[gb] ??= Lexicon.read(at(gb ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt'), british: gb);
+      String model() => at(const ['model.onnx', 'model.int8.onnx', 'model.fp32.onnx'].firstWhere((n) => File(at(n)).existsSync()));
+      lexicon = (gb) => lists[gb] ??= words != null ? Lexicon.parse(utf8.decode(gzip.decode(words))) : Lexicon.read(at(gb ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt'), british: gb);
       tts = sherpa.OfflineTts(sherpa.OfflineTtsConfig(
         model: sherpa.OfflineTtsModelConfig(
-          kokoro: sherpa.OfflineTtsKokoroModelConfig(
-            model: at('model.int8.onnx'),
-            voices: at('voices.bin'),
-            tokens: at('tokens.txt'),
-            lexicon: at('lexicon-us-en.txt'),
-          ),
+          kokoro: engine != Engine.natural
+              ? const sherpa.OfflineTtsKokoroModelConfig()
+              : sherpa.OfflineTtsKokoroModelConfig(model: model(), voices: at('voices.bin'), tokens: at('tokens.txt'), lexicon: at('lexicon-us-en.txt')),
+          kitten: engine != Engine.quick ? const sherpa.OfflineTtsKittenModelConfig() : sherpa.OfflineTtsKittenModelConfig(model: model(), voices: at('voices.bin'), tokens: at('tokens.txt')),
+          supertonic: engine != Engine.world
+              ? const sherpa.OfflineTtsSupertonicModelConfig()
+              : sherpa.OfflineTtsSupertonicModelConfig(
+                  durationPredictor: at('duration_predictor.int8.onnx'),
+                  textEncoder: at('text_encoder.int8.onnx'),
+                  vectorEstimator: at('vector_estimator.int8.onnx'),
+                  vocoder: at('vocoder.int8.onnx'),
+                  ttsJson: at('tts.json'),
+                  unicodeIndexer: at('unicode_indexer.bin'),
+                  voiceStyle: at('voice.bin'),
+                ),
           numThreads: threads,
           debug: false,
         ),
@@ -182,6 +264,22 @@ class NaturalSpeaker {
       to.send('$e');
       return;
     }
+
+    void say(_Ask a) {
+      final said = engine == Engine.world ? null : lexicon(engine == Engine.natural && a.sid >= 20).say(a.text);
+      final sounds = said == null || engine == Engine.natural ? said?.sounds : quickSounds(said.sounds);
+      // Signs that nobody can say are a short pause, so the reading goes on.
+      if (sounds != null && sounds.isEmpty) return keepClip(a.out, Float32List(6000), 24000, at: a.at);
+      final audio = tts.generateWithConfig(
+        text: sounds == null ? a.text : '',
+        config: sounds == null
+            ? sherpa.OfflineTtsGenerationConfig(sid: a.sid, numSteps: 5, extra: {'lang': a.lang})
+            : sherpa.OfflineTtsGenerationConfig(sid: a.sid, phonemeCodepoints: [sounds.runes.toList()]),
+      );
+      if (audio.samples.isEmpty) throw StateError('no sound');
+      keepClip(a.out, _trim(audio.samples, audio.sampleRate, a.text), audio.sampleRate, weights: said?.weights, at: a.at);
+    }
+
     final from = ReceivePort();
     to.send(from.sendPort);
     from.listen((m) {
@@ -193,18 +291,30 @@ class NaturalSpeaker {
       }
       final a = m as _Ask;
       try {
-        final said = lexicon(a.sid >= 20).say(a.text);
-        if (said.sounds.isEmpty) throw StateError('nothing to say');
-        final audio = tts.generateWithConfig(text: '', config: sherpa.OfflineTtsGenerationConfig(sid: a.sid, phonemeCodepoints: [said.sounds.runes.toList()]));
-        if (audio.samples.isEmpty) throw StateError('no sound');
-        File('${a.out}.words').writeAsStringSync(said.weights.join(' '));
-        writeWav(a.out, _trim(audio.samples, audio.sampleRate, a.text), audio.sampleRate);
+        say(a);
         to.send((a.id, null));
+      } on FileSystemException catch (e) {
+        to.send((a.id, const {28, 112, 122}.contains(e.osError?.errorCode) ? diskFull : '$e'));
       } on Object catch (e) {
         to.send((a.id, '$e'));
       }
     });
   }
+}
+
+/// What a speaker answers when the device has no room for the file.
+const diskFull = 'disk full';
+
+/// Quick learned its sounds the way espeak writes them, and the word list has
+/// Kokoro's. Without this every fifth word comes out wrong.
+String quickSounds(String s) {
+  s = s.replaceAll('ˈi', 'ˈiː').replaceAll('ˌi', 'ˌiː');
+  for (final (a, b) in const [
+    ('ɜɹ', 'ɜː'), ('əɹ', 'ɚ'), ('A', 'eɪ'), ('I', 'aɪ'), ('W', 'aʊ'), ('Y', 'ɔɪ'), ('O', 'oʊ'), ('Q', 'əʊ'), ('ʤ', 'dʒ'), ('ʧ', 'tʃ'), ('ᵊ', 'ə'), ('T', 'ɾ'), ('ɑ', 'ɑː'), ('ɔɹ', 'ɔːɹ'), //
+  ]) {
+    s = s.replaceAll(a, b);
+  }
+  return s.replaceAll(RegExp('ɔ(?![ɪː])'), 'ɔː').replaceAllMapped(RegExp('([ˈˌ])u(?!ː)'), (m) => '${m[1]}uː');
 }
 
 /// Takes off the silence around a sentence and puts back a natural pause.
@@ -221,6 +331,48 @@ Float32List _trim(Float32List s, int rate, String text) {
   final from = max(0, a - lead), to = min(s.length, z + rate ~/ 50);
   return Float32List(to - from + tail)..setRange(0, to - from, s, from);
 }
+
+/// Saves made speech. A FLAC gets what is needed to play it in a small file beside
+/// it, so the sound is never read again for that.
+void keepClip(String out, Float32List samples, int rate, {List<double>? weights, (int, int)? at}) {
+  if (!out.endsWith('.flac')) {
+    if (weights != null) File('$out.words').writeAsStringSync(weights.join(' '));
+    return writeWav(out, samples, rate);
+  }
+  final pcm = Int16List(samples.length);
+  for (var i = 0; i < pcm.length; i++) {
+    pcm[i] = (samples[i].clamp(-1.0, 1.0) * 32767).round();
+  }
+  _keepFlac(out, pcm, rate, weights, at);
+}
+
+void _keepFlac(String out, Int16List pcm, int rate, List<double>? weights, (int, int)? at) {
+  final (ms, quiet) = _quiet(pcm, rate);
+  File('$out.json').writeAsStringSync(jsonEncode({
+    'ms': ms,
+    'quiet': [for (final (a, b) in quiet) ...[a, b]],
+    if (weights != null) 'words': [for (final w in weights) double.parse(w.toStringAsFixed(2))],
+    if (at != null) 'at': [at.$1, at.$2],
+  }));
+  File('$out.part')
+    ..writeAsBytesSync(flacOf(pcm, rate))
+    ..renameSync(out);
+}
+
+/// Turns what a system voice wrote into the same kind of file. Sound of an odd kind
+/// stays the WAV it is.
+Future<String> pressClip(String wav, String out, {(int, int)? at}) => Isolate.run(() {
+      final bytes = File(wav).readAsBytesSync(), v = ByteData.sublistView(bytes);
+      final (data, size, rate, channels, bits) = _wav(bytes, v);
+      if (bits != 16) return File(wav).renameSync('${out.substring(0, out.length - 5)}.wav').path;
+      final pcm = Int16List(size ~/ 2 ~/ channels);
+      for (var i = 0; i < pcm.length; i++) {
+        pcm[i] = v.getInt16(data + i * 2 * channels, Endian.little);
+      }
+      _keepFlac(out, pcm, rate, null, at);
+      File(wav).deleteSync();
+      return out;
+    });
 
 void writeWav(String path, Float32List samples, int rate) {
   final n = samples.length;
@@ -255,46 +407,67 @@ void writeWav(String path, Float32List samples, int rate) {
 }
 
 /// Reads a sound file's length and its quiet stretches.
-Future<Clip> readClip(String path) => Isolate.run(() {
-      final bytes = File(path).readAsBytesSync(), v = ByteData.sublistView(bytes), known = File('$path.words');
-      final weights = known.existsSync() ? [for (final w in known.readAsStringSync().split(' ')) ?double.tryParse(w)] : null;
-      var at = 12, rate = 24000, channels = 1, bits = 16, data = 44, size = max(0, bytes.length - 44);
-      while (at + 8 <= bytes.length) {
-        final id = String.fromCharCodes(bytes, at, at + 4), len = v.getUint32(at + 4, Endian.little);
-        if (id == 'fmt ') {
-          channels = v.getUint16(at + 10, Endian.little);
-          rate = v.getUint32(at + 12, Endian.little);
-          bits = v.getUint16(at + 22, Endian.little);
-        } else if (id == 'data') {
-          data = at + 8;
-          size = min(len, bytes.length - data);
-          break;
-        }
-        at += 8 + len + (len & 1);
-      }
-      if (bits != 16) return Clip(path, size * 1000 ~/ max(1, rate * channels * bits ~/ 8), const [], weights);
-      final step = rate ~/ 100 * channels, n = size ~/ 2 ~/ max(1, step);
-      final loud = List.filled(n, 0.0);
-      var top = 0.0;
-      for (var i = 0; i < n; i++) {
-        var sum = 0.0;
-        for (var k = 0; k < step; k += channels) {
-          final s = v.getInt16(data + (i * step + k) * 2, Endian.little) / 32768;
-          sum += s * s;
-        }
-        loud[i] = sqrt(sum / (step / channels));
-        top = max(top, loud[i]);
-      }
-      final floor = max(.004, top * .045);
-      final quiet = <(int, int)>[];
-      var from = -1;
-      for (var i = 0; i <= n; i++) {
-        final still = i < n && loud[i] < floor;
-        if (still && from < 0) from = i;
-        if (!still && from >= 0) {
-          if (i - from >= 7 || from == 0 || i == n) quiet.add((from * 10, i * 10));
-          from = -1;
-        }
-      }
-      return Clip(path, n * 10, quiet, weights);
-    });
+Future<Clip> readClip(String path) async {
+  if (path.endsWith('.flac')) {
+    final m = jsonDecode(await File('$path.json').readAsString()) as Map<String, dynamic>, q = (m['quiet'] as List).cast<int>();
+    return Clip(path, m['ms'] as int, [for (var i = 0; i + 1 < q.length; i += 2) (q[i], q[i + 1])], (m['words'] as List?)?.cast<num>().map((w) => w.toDouble()).toList());
+  }
+  return Isolate.run(() {
+    final bytes = File(path).readAsBytesSync(), v = ByteData.sublistView(bytes), known = File('$path.words');
+    final weights = known.existsSync() ? [for (final w in known.readAsStringSync().split(' ')) ?double.tryParse(w)] : null;
+    final (data, size, rate, channels, bits) = _wav(bytes, v);
+    if (bits != 16) return Clip(path, size * 1000 ~/ max(1, rate * channels * bits ~/ 8), const [], weights);
+    final pcm = Int16List(size ~/ 2 ~/ max(1, channels));
+    for (var i = 0; i < pcm.length; i++) {
+      pcm[i] = v.getInt16(data + i * 2 * channels, Endian.little);
+    }
+    final (ms, quiet) = _quiet(pcm, rate);
+    return Clip(path, ms, quiet, weights);
+  });
+}
+
+/// Where the samples of a WAV are, and what they are like.
+(int data, int size, int rate, int channels, int bits) _wav(Uint8List bytes, ByteData v) {
+  var at = 12, rate = 24000, channels = 1, bits = 16, data = 44, size = max(0, bytes.length - 44);
+  while (at + 8 <= bytes.length) {
+    final id = String.fromCharCodes(bytes, at, at + 4), len = v.getUint32(at + 4, Endian.little);
+    if (id == 'fmt ') {
+      channels = v.getUint16(at + 10, Endian.little);
+      rate = v.getUint32(at + 12, Endian.little);
+      bits = v.getUint16(at + 22, Endian.little);
+    } else if (id == 'data') {
+      data = at + 8;
+      size = min(len, bytes.length - data);
+      break;
+    }
+    at += 8 + len + (len & 1);
+  }
+  return (data, size, rate, channels, bits);
+}
+
+/// The length in milliseconds and the quiet stretches in it.
+(int, List<(int, int)>) _quiet(Int16List pcm, int rate) {
+  final step = rate ~/ 100, n = pcm.length ~/ max(1, step);
+  final loud = List.filled(n, 0.0);
+  var top = 0.0;
+  for (var i = 0; i < n; i++) {
+    var sum = 0.0;
+    for (var k = 0; k < step; k++) {
+      final s = pcm[i * step + k] / 32768;
+      sum += s * s;
+    }
+    loud[i] = sqrt(sum / step);
+    top = max(top, loud[i]);
+  }
+  final floor = max(.004, top * .045), quiet = <(int, int)>[];
+  var from = -1;
+  for (var i = 0; i <= n; i++) {
+    final still = i < n && loud[i] < floor;
+    if (still && from < 0) from = i;
+    if (!still && from >= 0) {
+      if (i - from >= 7 || from == 0 || i == n) quiet.add((from * 10, i * 10));
+      from = -1;
+    }
+  }
+  return (n * 10, quiet);
+}

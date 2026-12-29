@@ -130,9 +130,10 @@ class MediaKeys {
     unawaited(live.follow(s));
     final title = s.heading, chapter = s is Player ? 'Chapter ${s.chapterIndex + 1}' : (s as Narrator).chapterTitle;
     final look = live.settings.buddyOn ? live.settings.buddy : '';
-    final key = '${i.id}|$look|$chapter|${s.playing}|${s.speed}|${s.chapterLengthMs}';
+    final wait = s is Narrator && s.waiting;
+    final key = '${i.id}|$look|$chapter|${s.playing}|$wait|${s.speed}|${s.chapterLengthMs}';
     // Android and Windows count on by themselves, so they only hear about jumps.
-    final passed = s.playing && !Platform.isLinux ? (_clock.elapsedMilliseconds * s.speed).round() : 0;
+    final passed = s.playing && !wait && !Platform.isLinux ? (_clock.elapsedMilliseconds * s.speed).round() : 0;
     if (key == _shown && (s.chapterMs - _at - passed).abs() < 1500) return;
     _shown = key;
     _at = s.chapterMs;
@@ -195,7 +196,8 @@ class _Handler extends BaseAudioHandler {
       ],
       androidCompactActionIndices: const [0, 2, 4],
       systemActions: const {MediaAction.seek, MediaAction.skipToNext, MediaAction.skipToPrevious},
-      processingState: AudioProcessingState.ready,
+      // The place stands still while speech gets ready.
+      processingState: s is Narrator && s.waiting ? AudioProcessingState.buffering : AudioProcessingState.ready,
       playing: s.playing,
       updatePosition: Duration(milliseconds: s.chapterMs),
       speed: s.speed,

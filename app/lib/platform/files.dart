@@ -88,9 +88,4 @@ abstract final class Files {
     await File('$to.tmp').writeAsString(text, flush: true);
     await File('$to.tmp').rename(to);
   }
-
-  static Future<bool> get lowMemory async {
-    if (Platform.isAndroid) return await _channel.invokeMethod<bool>('slow') ?? false;
-    return Platform.numberOfProcessors < 4;
-  }
 }

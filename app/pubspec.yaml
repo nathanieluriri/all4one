@@ -48,6 +48,7 @@ flutter:
     - assets/fonts/OFL-atkinsonhyperlegiblenext.txt
     - assets/fonts/OFL-literata.txt
     - assets/licences/
+    - assets/voices/
     - assets/buddies/
     - assets/words/
   fonts:

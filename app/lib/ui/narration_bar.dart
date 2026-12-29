@@ -3,6 +3,7 @@ import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'player_screen.dart' show SleepSheet, SpeedPill;
+import 'speech_wait.dart';
 import 'voice_sheet.dart';
 import 'widgets.dart';
 
@@ -16,24 +17,32 @@ class NarrationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: app.narrator,
+        listenable: Listenable.merge([app.narrator, app.narrator.speech, waitFolded]),
         builder: (context, _) {
-          final c = context.c, n = app.narrator;
+          final c = context.c, n = app.narrator, speech = n.speech, big = speech.waiting && !waitFolded.value && SpeechWait.fits(context);
           final state = n.problem != null
               ? 'STOPPED'
-              : !n.playing
-                  ? 'PAUSED'
-                  : n.waiting
+              : speech.waiting || speech.telling
+                  ? big
                       ? 'GETTING READY'
+                      : 'GETTING READY · ${readyLine(speech).toUpperCase()}'
+                  : !n.playing
+                      ? 'PAUSED'
                       : 'NARRATING · ON DEVICE';
           return Container(
             decoration: BoxDecoration(color: c.surface2, borderRadius: const BorderRadius.vertical(top: Radius.circular(20))),
             clipBehavior: Clip.antiAlias,
             padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-            child: SizedBox(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (big)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .86 - height(context) - MediaQuery.paddingOf(context).bottom),
+                  child: const SingleChildScrollView(padding: EdgeInsets.only(top: 12), child: SpeechWait()),
+                ),
+              SizedBox(
               height: height(context),
               child: Column(children: [
-                Bar(0, listen: n.part.clamp(0, 1), height: 3),
+                Bar(0, listen: speech.waiting ? speech.part : n.part.clamp(0, 1), height: big ? 0 : 3),
                 Expanded(
                   child: Center(
                     child: ConstrainedBox(
@@ -50,6 +59,10 @@ class NarrationBar extends StatelessWidget {
                                 Text(n.problem ?? n.chapterTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
                               ]),
                             ),
+                            if (speech.waiting && !big) ...[
+                              if (speech.canStartNow) A4Chip('Start now', on: true, listen: true, onTap: n.startNow),
+                              if (SpeechWait.fits(context)) IconBtn(A4Icons.maximize, 'Show how far it is', () => waitFolded.value = false, size: 18, box: 40, color: c.text2),
+                            ],
                             const SizedBox(width: 12),
                             Tap(
                               radius: 14,
@@ -90,7 +103,8 @@ class NarrationBar extends StatelessWidget {
                   ),
                 ),
               ]),
-            ),
+              ),
+            ]),
           );
         },
       );
