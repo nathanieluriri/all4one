@@ -104,7 +104,7 @@ class ReaderChrome extends StatelessWidget {
       _Side(rtl ? A4Icons.skipBack : A4Icons.skipForward, rtl ? 'Previous $step' : 'Next $step', rtl ? onPrevious : onNext, glass),
     ]);
     return Stack(children: [
-      if (bottom) NoteLift(show ? 136 + lift : 64 + lift),
+      if (bottom) Positioned(left: 0, top: 0, child: NoteLift(show ? 136 + lift : 64 + lift)),
       Positioned(
         left: 0,
         right: 0,

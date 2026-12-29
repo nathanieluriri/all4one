@@ -22,6 +22,13 @@ import java.util.Calendar
  * and the daily nudge to read. */
 class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler {
     private var asked: MethodChannel.Result? = null
+    private val kept = HashMap<String, Bitmap?>()
+
+    private fun kept(path: String?, most: Int): Bitmap? {
+        if (path == null) return null
+        if (kept.size > 6) kept.clear()
+        return kept.getOrPut(path) { picture(path, most) }
+    }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -66,7 +73,7 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
             .setStyledByProgress(true)
             .setProgressSegments(parts.map { Notification.ProgressStyle.Segment(maxOf(1, it)).setColor(colour) })
             .setProgress(call.argument<Int>("at") ?: 0)
-        picture(call.argument("buddy"), 144)?.let { style.setProgressTrackerIcon(Icon.createWithBitmap(it)) }
+        kept(call.argument("buddy"), 144)?.let { style.setProgressTrackerIcon(Icon.createWithBitmap(it)) }
         val note = Notification.Builder(context, channel(context, "walk", "Live progress", NotificationManager.IMPORTANCE_LOW))
             .setSmallIcon(R.drawable.ic_listening)
             .setContentTitle(call.argument<String>("title"))
@@ -77,10 +84,12 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
+            // Nobody takes it away when the app is killed.
+            .setTimeoutAfter(150_000)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open(context))
-        picture(call.argument("cover"), 256)?.let { note.setLargeIcon(it) }
+        kept(call.argument("cover"), 256)?.let { note.setLargeIcon(it) }
         // Lets it sit in the status bar and on the lock screen as a live update.
         note.extras.putBoolean("android.requestPromotedOngoing", true)
         manager(context).notify(WALK, note.build())

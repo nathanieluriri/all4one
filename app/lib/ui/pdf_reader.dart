@@ -178,6 +178,10 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
         if (mounted) setState(() => _flash = null);
         if (mounted && _ready && !_reflow) _c.invalidate();
       });
+    } else if (app.settings.pdfLayout == 'scroll') {
+      // The page starts right below the bar.
+      final seen = _c.visibleRect, bar = (MediaQuery.paddingOf(context).top + (_chrome || _aloud ? 64 : 0)) / _c.currentZoom;
+      _c.goToArea(rect: Rect.fromLTWH(seen.left, _c.layout.pageLayouts[p].top - bar, seen.width, seen.height), anchor: PdfPageAnchor.top);
     } else {
       _c.goToPage(pageNumber: p + 1, anchor: PdfPageAnchor.top);
     }
@@ -640,7 +644,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                         _ => const SequentialPagesLayout(spacing: 10, margin: 0),
                       },
                       // The first and the last page can be pulled out from under the bars.
-                      boundaryMargin: layout == 'scroll' ? const EdgeInsets.only(top: 150, bottom: 190) : null,
+                      boundaryMargin: layout == 'scroll' ? (MediaQuery.sizeOf(context).width >= Gap.wide ? const EdgeInsets.only(top: 40, bottom: 90) : const EdgeInsets.only(top: 150, bottom: 190)) : null,
                       scrollByMouseWheel: .9,
                       paging: layout == 'pages' ? const PdfPaging() : null,
                       darkMode: paper == 'dark' ? const PdfDarkModeSettings() : null,
@@ -680,7 +684,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                     ),
                   )),
           ),
-          if (_aloud) const NoteLift(148),
+          if (_aloud) const Positioned(left: 0, top: 0, child: NoteLift(148)),
           if (_aloud) ...[
             if (!_reflow && _ready) Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: VoiceMarks(_voice, _onScreen, dark: paper == 'dark', moves: _Moving(_c)))))),
             Positioned.fill(

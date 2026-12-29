@@ -112,7 +112,7 @@ class PageVoice extends ChangeNotifier {
     }
     final kind = speciesOf(s.buddy);
     if (walker?.species != kind) walker = Walker(kind, listens: true);
-    final w = walker!..size = (box.height * 2.0).clamp(24.0, 64.0) * Guide.sizeOf(s.buddySize);
+    final w = walker!..size = (box.height * 2.3).clamp(30.0, 64.0) * Guide.sizeOf(s.buddySize);
     final target = Offset(max(w.size * .5, box.left - w.size * .42 + (still ? 0 : box.width * done * .5)), box.top + box.height * .10);
     if (fresh || still) w.place(target);
     w.step(dt, target, awake: narrator.playing);

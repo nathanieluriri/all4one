@@ -138,7 +138,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           for d in cmdline-tools/latest/bin emulator platform-tools; do echo "$ANDROID_HOME/$d" >> "$GITHUB_PATH"; done
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
-          image='system-images;android-35;google_apis;x86_64'
+          image='system-images;android-36;google_apis;x86_64'
           sdkmanager --install emulator "$image" < /dev/null > /dev/null
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
@@ -152,6 +152,25 @@ jobs:
           adb shell settings put secure immersive_mode_confirmations confirmed
           (while sleep 4; do adb shell pidof com.nathanieluriri.all4one > /dev/null && adb exec-out screencap -p > "shots/$(date +%H%M%S).png"; done) &
           flutter test integration_test/app_test.dart -d emulator-5554 --dart-define=VOICES=true
+      - name: Look at the notifications
+        run: |
+          app=com.nathanieluriri.all4one
+          pkill -f 'exec-out screencap' || true
+          (for i in $(seq 240); do adb shell pm grant $app android.permission.POST_NOTIFICATIONS 2> /dev/null && break; sleep 1; done) &
+          (flutter test integration_test/notes_test.dart -d emulator-5554 > notes.log 2>&1; echo ended >> notes.log) &
+          for i in $(seq 280); do grep -qE '^(flutter: )?NOTES|ended|NOTES$' notes.log && break; sleep 1; done
+          snap() { adb exec-out screencap -p > "shots/notes-$1.png"; }
+          adb shell cmd statusbar expand-notifications; sleep 3; snap 1
+          adb shell input swipe 540 900 540 1500 300; sleep 2; snap 2
+          adb root > /dev/null; sleep 3
+          adb shell am broadcast -n $app/.Nudge > /dev/null; sleep 3
+          adb shell cmd statusbar expand-notifications; sleep 2; snap 3
+          adb shell cmd statusbar collapse; sleep 1; snap 4
+          adb shell input keyevent 26; sleep 2; adb shell input keyevent 26; sleep 3; snap 5
+          adb shell input keyevent 82; adb shell dumpsys notification --noredact | grep -A3 "pkg=$app" | head -40 || true
+          wait
+          tail -20 notes.log
+          grep -q 'All tests passed' notes.log
       - name: Start the finished app
         run: |
           flutter build apk --release --target-platform android-x64
