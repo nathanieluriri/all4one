@@ -120,6 +120,8 @@ void main() {
       }
       expect(find.byType(EbookReader), findsOneWidget);
       debugPrint('ok: the notification opened the book');
+      // Somebody outside takes a picture of it.
+      await wait(10);
     }
     if (!Platform.isAndroid) [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed].forEach(binding.handleAppLifecycleStateChanged);
     await http.close(force: true);

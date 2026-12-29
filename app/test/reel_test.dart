@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -14,7 +15,9 @@ import 'package:all4one/motion/manga/reel_draw.dart';
 import 'package:all4one/ui/app.dart';
 import 'package:all4one/ui/narration_bar.dart';
 import 'package:all4one/ui/speech_wait.dart';
-import 'package:all4one/ui/widgets.dart' show A4Button, IconBtn, TopBar;
+import 'package:all4one/ui/voice_sheet.dart' show MoreRow, about;
+import 'package:all4one/ui/widgets.dart' show A4Button, IconBtn, NoteLayer, TopBar, openSheet;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,21 +61,21 @@ void main() {
             navigatorKey: app.navigator,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text), disableAnimations: less, padding: pad),
-              child: MotionScope(settings: app.settings, child: FxOverlay(child: child!)),
+              child: MotionScope(settings: app.settings, child: FxOverlay(child: NoteLayer(child: child!))),
             ),
             home: Material(child: child),
           ),
         ),
       );
 
-  Future<void> bar(WidgetTester t, {double w = 390, double h = 844, double text = 1, bool less = false, A4Colors colors = A4Colors.night, String words = 'en', EdgeInsets pad = EdgeInsets.zero}) async {
+  Future<void> bar(WidgetTester t, {double w = 390, double h = 844, double text = 1, bool less = false, A4Colors colors = A4Colors.night, String words = 'en', EdgeInsets pad = EdgeInsets.zero, Widget? above}) async {
     t.view
       ..physicalSize = Size(w, h)
       ..devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.runAsync(() => Future.wait([Words.use(words), buddyShelf.need(speciesOf(app.settings.buddy))]));
     app.settings.set('soundWords', words);
-    await t.pumpWidget(frame(Align(alignment: Alignment.bottomCenter, child: NarrationBar(marked: false, onMark: () {}, onStop: () {})), text: text, less: less, colors: colors, pad: pad));
+    await t.pumpWidget(frame(Align(alignment: Alignment.bottomCenter, child: NarrationBar(marked: false, onMark: () {}, onStop: () {}, above: above)), text: text, less: less, colors: colors, pad: pad));
   }
 
   Future<void> run(WidgetTester t, double seconds, [void Function(double t)? each]) async {
@@ -85,6 +88,14 @@ void main() {
   Future<void> away(WidgetTester t) async {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  }
+
+  /// The screen, or a part of it, as numbers.
+  Future<List<int>> pixels(WidgetTester t, [Rect? part]) async {
+    final image = (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImageSync(), wide = image.width, all = part ?? Offset.zero & Size(wide.toDouble(), image.height.toDouble());
+    final d = (await t.runAsync(() => image.toByteData()))!;
+    image.dispose();
+    return [for (var y = all.top.ceil(); y < all.bottom.floor(); y++) for (var x = all.left.ceil(); x < all.right.floor(); x++) d.getUint32((y * wide + x) * 4)];
   }
 
   Finder button(String tip) => find.byWidgetPredicate((w) => w is IconBtn && w.tip == tip);
@@ -150,6 +161,264 @@ void main() {
       await away(t);
       expect(buddyOnReel, isFalse);
     });
+  });
+
+  testWidgets('nothing that the reel throws shows above a sheet that lies on it, and a button in a sheet still bursts when it closes it', (t) async {
+    speech.at(ready: 590000);
+    await bar(t);
+    await run(t, 2);
+    expect(stage.pieces, greaterThan(0));
+    unawaited(openSheet<void>(app.navigator.currentContext!, (context) => SizedBox(height: 600, child: Align(alignment: Alignment.topCenter, child: A4Button('Close it', () => Navigator.pop(context))))));
+    await run(t, 1);
+    final sheet = t.getRect(find.ancestor(of: find.text('Close it'), matching: find.byType(SizedBox)).first), before = await pixels(t, sheet);
+    speech.at(ready: 595000);
+    await run(t, .2);
+    speech.done();
+    for (var i = 0; i < 12; i++) {
+      await run(t, .1);
+      expect(listEquals(await pixels(t, sheet), before), isTrue, reason: 'picture $i of the finish');
+    }
+    await run(t, 3);
+    await t.tap(find.text('Close it'));
+    await run(t, .1);
+    expect(stage.pieces, greaterThan(4));
+    await run(t, 3);
+    await away(t);
+  });
+
+  testWidgets('turning the phone keeps the one buddy on the reel, and the reel goes on', (t) async {
+    speech.at(ready: 200000);
+    await bar(t);
+    await run(t, 3);
+    final reel = t.state<ReelStage>(find.byType(MangaReel)), ran = reel.ran;
+    for (final size in const [Size(844, 390), Size(390, 844), Size(1180, 780)]) {
+      t.view.physicalSize = size;
+      await run(t, .5);
+      expect(buddyOnReel, isTrue, reason: '$size');
+      expect(t.state<ReelStage>(find.byType(MangaReel)), same(reel));
+    }
+    expect(reel.ran, greaterThan(ran));
+    await t.pumpWidget(const SizedBox());
+    expect(buddyOnReel, isFalse);
+    // Another stage may come before the old one goes.
+    app.settings.set('buddy', 'silk');
+    Widget one(Key k) => SizedBox(key: k, width: 390, height: 152, child: MangaReel(const WaitData(.2, buddy: 'silk', rate: 3, coming: _next)));
+    await t.pumpWidget(frame(one(const ValueKey(1))));
+    await run(t, 1.5);
+    await t.pumpWidget(frame(one(const ValueKey(2))));
+    await run(t, .1);
+    expect(buddyOnReel, isTrue);
+    await away(t);
+  });
+
+  testWidgets('a voice that fails at once finds the buddy on the reel, and Lumen off the title', (t) async {
+    for (final s in Species.values) {
+      await t.runAsync(() => buddyShelf.need(s));
+      final data = ValueNotifier(WaitData(.2, buddy: s.name, rate: 5, coming: _next));
+      await t.pumpWidget(frame(Align(alignment: Alignment.bottomLeft, child: SizedBox(width: 390, height: 152, child: ValueListenableBuilder(valueListenable: data, builder: (_, d, _) => MangaReel(d))))));
+      await run(t, .4);
+      data.value = WaitData(.2, buddy: s.name, rate: 0, failed: true, coming: _next);
+      await run(t, 1.5);
+      final r = t.state<ReelStage>(find.byType(MangaReel));
+      expect(r.aboard && r.arrived, isTrue, reason: s.title);
+      expect(r.on(const Offset(0, -1)).dy, greaterThan(s.flies ? 30 : -4), reason: s.title);
+      await run(t, 3);
+      expect(stage.running, isFalse, reason: s.title);
+      await away(t);
+    }
+  });
+
+  group('the numbers', () {
+    String sec(WidgetTester t) => t.widgetList<Text>(find.textContaining(' of 10 min')).map((x) => x.textSpan?.toPlainText() ?? x.data!).firstWhere((x) => x.contains(':'));
+    int shown(WidgetTester t) => sec(t).split(' ').first.split(':').fold(0, (a, b) => a * 60 + int.parse(b));
+
+    testWidgets('are never more than there is, never two seconds late, and never deny the button', (t) async {
+      speech.at(ready: 0, rate: 5);
+      await bar(t);
+      await run(t, 1);
+      var ready = 0, last = 0.0;
+      for (var i = 0; i < 60 * 20; i++) {
+        // A long sentence every two and a half seconds.
+        if (i % 150 == 0) {
+          speech.at(ready: ready += 12500, rate: 5);
+          last = i / 60;
+        }
+        await t.pump(const Duration(microseconds: 16667));
+        final n = shown(t) * 1000;
+        expect(n, lessThanOrEqualTo(ready));
+        if (i / 60 - last > 1.8) expect(n, greaterThan(ready - 1000), reason: 'at ${i / 60}');
+        if (speech.canStartNow && i % 150 > 1) expect(n, greaterThanOrEqualTo(20000), reason: 'the button is there from 20 seconds on');
+      }
+      await away(t);
+    });
+
+    testWidgets('come to their goal after a jump and after running dry, and stay honest when the reader begins early', (t) async {
+      for (final (why, goal) in const [(Why.jump, 30000), (Why.dry, 120000)]) {
+        speech.at(ready: goal - 8000, goal: goal, why: why, rate: 1);
+        await bar(t);
+        await run(t, 2);
+        speech.done();
+        await run(t, .4);
+        expect(find.text(goal == 30000 ? '0:30 of 0:30 ready' : '2:00 of 2 min ready'), findsOneWidget);
+        expect(find.text('Ready'), findsOneWidget);
+        await run(t, 2);
+        await away(t);
+      }
+      speech.at(ready: 65000);
+      await bar(t);
+      await run(t, 2);
+      await t.tap(find.text('Start now'));
+      await run(t, .4);
+      expect(find.text('1:05 of 10 min ready'), findsOneWidget);
+      expect((find.text('Ready').evaluate().length, find.text('READY').evaluate().length, find.text('Starting').evaluate().length), (0, 0, 1));
+      expect(find.text('The rest gets ready while you listen'), findsOneWidget);
+      await away(t);
+    });
+
+    testWidgets('keep their lines from the first second to the last, so that the panel never jumps', (t) async {
+      for (final (w, text) in const [(360.0, 1.0), (360.0, 1.3), (390.0, 1.3), (390.0, 1.6)]) {
+        speech.at(ready: 1000, rate: 3);
+        await bar(t, w: w, h: 780, text: text);
+        await run(t, 1);
+        final high = <double>{};
+        for (var ready = 1000; ready <= 600000; ready += 13000) {
+          speech.at(ready: ready, rate: 3);
+          await t.pump(const Duration(milliseconds: 100));
+          high.add(t.getSize(find.byType(NarrationBar)).height);
+        }
+        speech.done();
+        await t.pump(const Duration(milliseconds: 100));
+        high.add(t.getSize(find.byType(NarrationBar)).height);
+        expect(high, hasLength(1), reason: '$w text $text');
+        await away(t);
+      }
+    });
+
+    test('the time that is left is never more than a fifth off', () {
+      for (var ms = 4000; ms < 3600000; ms = (ms * 1.01).ceil()) {
+        final said = about(Duration(milliseconds: ms)), n = said == 'about a minute' ? 60.0 : double.parse(RegExp(r'\d+').firstMatch(said)![0]!) + (said.contains('½') ? .5 : 0);
+        final real = said.endsWith('s') || said == 'about a minute' ? ms / 1000 : ms / 60000;
+        expect((n / real - 1).abs(), lessThan(.26), reason: '$ms ms: $said');
+      }
+    });
+  });
+
+  testWidgets('Start now throws no word over the numbers', (t) async {
+    speech.at(ready: 100000);
+    await bar(t);
+    await run(t, 2);
+    final numbers = t.getRect(find.text('1:40 of 10 min ready'));
+    await t.tap(find.text('Start now'));
+    await run(t, .1);
+    final all = <List<int>>[];
+    for (var i = 0; i < 5; i++) {
+      all.add(await pixels(t, numbers));
+      await run(t, .1);
+    }
+    for (final (i, s) in all.indexed) {
+      expect([for (var k = 0; k < s.length; k++) if (s[k] != all.last[k]) k].length / s.length, lessThan(.02), reason: 'picture $i');
+    }
+    await run(t, 2);
+    await away(t);
+  });
+
+  testWidgets('the finish leaves the title and the book above alone', (t) async {
+    app.settings.set('buddyOn', false);
+    speech.at(ready: 500000);
+    await bar(t);
+    await run(t, 2);
+    final panel = t.getRect(find.byType(NarrationBar)), above = Rect.fromLTRB(0, 0, 390, panel.top + 51), before = await pixels(t, above);
+    speech.done();
+    await run(t, .1);
+    // Only the label and the button beside it change.
+    var least = 1 << 30, most = 0;
+    for (var i = 0; i < 10; i++) {
+      await run(t, .08);
+      final now = await pixels(t, above), n = [for (var k = 0; k < now.length; k++) if (now[k] != before[k]) k].length;
+      least = min(least, n);
+      most = max(most, n);
+    }
+    expect(most - least, lessThan(40));
+    await run(t, 2);
+    await away(t);
+  });
+
+  testWidgets('has more than fifteen things to tell, and none twice in three minutes', (t) async {
+    speech.at(ready: 60000);
+    await bar(t);
+    await run(t, .5);
+    await t.pump(const Duration(seconds: 30));
+    final seen = <String>[];
+    for (var i = 0; i < 16; i++) {
+      await t.pump(const Duration(milliseconds: 500));
+      final numbers = t.getRect(find.textContaining(' of 10 min ready')), start = t.getRect(find.text('Start now'));
+      seen.add(t.widgetList<Text>(find.byType(Text)).firstWhere((x) {
+        final at = t.getCenter(find.byWidget(x)).dy;
+        return at > numbers.bottom && at < start.top;
+      }).data!);
+      expect(t.renderObject<RenderParagraph>(find.descendant(of: find.text(seen.last), matching: find.byType(RichText))).didExceedMaxLines, isFalse);
+      await t.pump(const Duration(milliseconds: 11500));
+    }
+    expect(seen.toSet(), hasLength(16));
+    await away(t);
+  });
+
+  testWidgets('what helps comes first when nothing more can be made', (t) async {
+    double x(String label) => t.getTopLeft(find.widgetWithText(A4Button, label)).dx;
+    speech.at(ready: 60000);
+    speech.stop(noRoom);
+    await bar(t);
+    await run(t, 1);
+    expect(x('Free some space'), lessThan(x('Try again')));
+    await t.tap(find.text('Free some space'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.text('Cached narration'), findsOneWidget);
+    await away(t);
+    speech.stop('This voice couldn\'t speak. Try another one.');
+    await bar(t);
+    await run(t, 1);
+    expect(x('Choose a voice'), lessThan(x('Try again')));
+    await away(t);
+  });
+
+  testWidgets('"Tell me" leaves the transport free and says all of how far it is', (t) async {
+    speech.at(ready: 125000);
+    await bar(t);
+    await run(t, 1.5);
+    app.narrator.waiting = true;
+    await t.tap(find.text('Tell me when it\'s ready'));
+    await run(t, 1.5);
+    expect(speech.telling, isTrue);
+    final note = find.text('It gets ready while you do something else');
+    expect(note, findsOneWidget);
+    expect(t.getRect(note).bottom, lessThan(t.getRect(find.byType(NarrationBar)).bottom - 131));
+    expect(t.hitTestOnBinding(t.getCenter(button('Read aloud'))).path.any((x) => x.target == t.renderObject(find.descendant(of: button('Read aloud'), matching: find.byType(GestureDetector)).first) || x.target is RenderPointerListener), isTrue);
+    for (final said in ['GETTING READY', '2:05 of 10 min ready']) {
+      expect(t.renderObject<RenderParagraph>(find.descendant(of: find.text(said), matching: find.byType(RichText))).didExceedMaxLines, isFalse, reason: said);
+    }
+    await away(t);
+  });
+
+  testWidgets('the way back to the voice lies above the panel', (t) async {
+    speech.at(ready: 60000);
+    var back = 0;
+    await bar(t, above: FloatingBars(children: [VoiceAway(onBack: () => back++, onHere: () {})]));
+    await run(t, 1.5);
+    expect(t.getRect(find.text('Back to the voice')).bottom, lessThan(t.getRect(find.byType(SpeechWait)).top));
+    await t.tap(find.text('Back to the voice'));
+    expect(back, 1);
+    await away(t);
+  });
+
+  testWidgets('the voice sheet counts seconds before the first minute', (t) async {
+    speech.at(ready: 42000);
+    await t.pumpWidget(frame(const MoreRow()));
+    expect(find.text('42 seconds are ready from here'), findsOneWidget);
+    speech.at(ready: 0);
+    await t.pump();
+    expect(find.text('Nothing is ready from here yet'), findsOneWidget);
+    await away(t);
   });
 
   testWidgets('the wound ring grows so that every minute can be seen', (t) async {
@@ -435,6 +704,16 @@ class _Speech extends Speech {
     app.narrator
       ..playing = false
       ..problem = said;
+    notifyListeners();
+  }
+
+  bool _told = false;
+  @override
+  bool get telling => _told;
+  @override
+  void tellMe() {
+    _on = false;
+    _told = true;
     notifyListeners();
   }
 

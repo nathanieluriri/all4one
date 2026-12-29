@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../audio/packs.dart';
 import '../data/fmt.dart';
+import '../motion/stage.dart' show Calm;
 import '../theme/icon.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
@@ -39,7 +40,7 @@ String tight(int n) => bytes(n).replaceAll(' ', '\u00a0');
 /// Shown where a size alone is told: what a download would get, or how much of it is here.
 String packSize(Pack k) {
   final of = app.packs.offer(k), kept = app.packs.kept(k);
-  return kept == 0 ? tight(of.bytes) : '${tight(kept)} of ${tight(of.bytes)} are here';
+  return kept == 0 ? tight(of.bytes) : kept >= of.bytes ? 'All of it is here, not in place yet' : '${tight(kept)} of ${tight(of.bytes)} are here';
 }
 
 /// The top of a card: what it is, and its button. With large text on a narrow screen the button goes below, so that
@@ -81,6 +82,7 @@ class PackButton extends StatelessWidget {
     if (p.ready(k)) return A4Button('Remove', onRemove, look: Look.outline, say: 'Remove ${k.what}');
     if (p.progress(k) != null) return A4Button('Stop', () => stopPack(k), look: Look.outline, say: 'Stop getting ${k.what}');
     if (p.error(k) != null) return A4Button('Try again', () => getPack(k), look: Look.outline, say: 'Try again to get ${k.what}');
+    if (p.kept(k) >= p.offer(k).bytes) return A4Button('Finish', () => getPack(k), look: Look.outline, say: 'Finish getting ${k.what}');
     if (p.kept(k) > 0) return A4Button('Go on', () => getPack(k), look: Look.outline, say: 'Go on getting ${k.what}');
     return A4Button('Get', onGet ?? () => getPack(k), look: Look.outline, say: 'Get ${k.what}');
   }
@@ -128,7 +130,7 @@ class _Steady extends StatelessWidget {
   final TextStyle style;
   @override
   Widget build(BuildContext context) => Stack(children: [
-        for (final l in ['${holdLines[Hold.busy]} · 100 MB of 100 MB', holdLines[Hold.signIn]!]) Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Text(l, style: style)),
+        for (final l in ['${holdLines[Hold.busy]} · 100.0 MB of 100.0 MB', holdLines[Hold.signIn]!]) Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Text(l, style: style)),
         Said(said, child: Text(text, style: style)),
       ]);
 }
@@ -159,16 +161,23 @@ class _PackSheetState extends State<_PackSheet> {
     super.dispose();
   }
 
+  /// Why nothing was started.
+  String? _no;
+
   // The download may have been started before this sheet was opened.
   void _look() {
     if (!mounted || app.packs.progress(pack) != null) return;
     if (app.packs.ready(pack)) {
       app.packs.removeListener(_look);
-      Navigator.pop(context, true);
+      return Navigator.pop(context, true);
     }
+    // Without the first the others are of no use.
+    if (app.packs.error(pack) != null) widget.all.forEach(app.packs.cancel);
   }
 
   void _get() {
+    setState(() => _no = app.packs.refuse(widget.all));
+    if (_no != null) return;
     for (final k in widget.all) {
       unawaited(getPack(k));
     }
@@ -178,7 +187,7 @@ class _PackSheetState extends State<_PackSheet> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app.packs,
         builder: (context, _) {
-          final c = context.c, p = app.packs, busy = p.progress(pack) != null, error = busy ? null : p.error(pack);
+          final c = context.c, p = app.packs, runs = [for (final k in [pack, ...widget.all]) if (p.progress(k) != null) k], busy = runs.isNotEmpty, error = _no ?? (busy ? null : p.error(pack));
           var all = 0, here = 0, bar = 0.0;
           for (final k in widget.all) {
             final n = p.offer(k).bytes, s = p.progress(k), kept = p.ready(k) ? n : s == null ? p.kept(k) : (n * (s.step.index > PackStep.downloading.index ? 1 : s.part)).round();
@@ -187,11 +196,11 @@ class _PackSheetState extends State<_PackSheet> {
             bar += p.ready(k) ? n : s == null ? kept * .9 : n * s.whole;
           }
           // Of several, one that waits is worth saying, and otherwise the one that is needed.
-          final now = [for (final k in widget.all) if (p.progress(k)?.step == PackStep.waiting) k, pack].first, state = p.progress(now);
+          final now = [for (final k in runs) if (p.progress(k)!.step == PackStep.waiting) k, ...runs, pack].first, state = p.progress(now);
           final soft = T.bodyS.copyWith(color: c.text2);
           final line = state == null
-              ? here > 0 ? '${bytes(here)} of ${bytes(all)} are here already' : '${bytes(all)} to get. It needs ${bytes(all * 3)} free until it is in place.'
-              : widget.all.length > 1 && state.step == PackStep.downloading ? '${bytes(here)} of ${bytes(all)}' : packLine(p.offer(now), state);
+              ? here >= all ? 'All of it is here. It only has to be put in place.' : here > 0 ? '${bytes(here)} of ${bytes(all)} are here already' : '${bytes(all)} to get. It needs ${bytes(p.needs(widget.all))} free until it is in place.'
+              : widget.all.length > 1 && state.step == PackStep.downloading ? gotOf(here, all) : packLine(p.offer(now), state);
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Flexible(
               child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
@@ -207,9 +216,12 @@ class _PackSheetState extends State<_PackSheet> {
                 const SizedBox(height: 8),
                 error != null ? Said(error, child: Text(error, style: T.bodyM.copyWith(color: c.error))) : _Steady(line, state == null ? line : _step(now, state), soft),
                 const SizedBox(height: 12),
-                busy
-                    ? A4Button('Stop the download', () => widget.all.forEach(stopPack), look: Look.outline, expand: true)
-                    : A4Button(error != null ? 'Try again' : here > 0 ? 'Go on · ${bytes(all - here)} left' : 'Download ${bytes(all)}', _get, expand: true),
+                // No word of the button may lie over the line above.
+                Calm(
+                  child: busy
+                      ? A4Button('Stop the download', () => widget.all.forEach(stopPack), look: Look.outline, expand: true)
+                      : A4Button(error != null ? 'Try again' : here >= all ? 'Finish' : here > 0 ? 'Go on · ${bytes(all - here)} left' : 'Download ${bytes(all)}', _get, expand: true),
+                ),
                 const SizedBox(height: 8),
                 A4Button(busy ? 'Close' : 'Not now', () => Navigator.pop(context, false), look: Look.text, expand: true),
               ]),

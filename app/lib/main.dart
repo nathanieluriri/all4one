@@ -193,6 +193,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.resumed) {
       Work.resumed();
       app.packs.nudge();
+      app.matcher.nudge();
       _sync();
     }
   }

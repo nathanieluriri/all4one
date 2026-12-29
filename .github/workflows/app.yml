@@ -189,14 +189,6 @@ jobs:
           test=$!
           reach() { for i in $(seq $2); do grep -qE "$1|^ended" work.log && break; sleep 1; done; }
           snap() { adb exec-out screencap -p > "shots/work-$1.png"; }
-          # Finds a word on the screen and taps it.
-          tap() {
-            adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-            at=$(adb shell cat /sdcard/ui.xml | grep -oP "<node[^>]*(text|content-desc)=\"$1\"[^>]*bounds=\"\K[^\"]+" | head -1 | sed -E 's/\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]/\1 \2 \3 \4/')
-            [ -n "$at" ] || return 1
-            set -- $at
-            adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
-          }
           reach 'WORK HOME' 900
           adb logcat -c
           adb shell input keyevent HOME; sleep 14; snap 1-home
@@ -211,13 +203,14 @@ jobs:
           reach 'WORK STOP' 240
           adb shell input keyevent 26; sleep 1; adb shell input keyevent 82; sleep 2
           adb shell cmd statusbar expand-notifications; sleep 3; snap 3-before-stop
-          tap Stop || { tap 'Expand' && sleep 2 && tap Stop; } || { echo "::warning::Stop could not be tapped, so its message was sent by hand"; adb shell su 0 am startservice -n $app/.Work -a stop; }
+          python3 tool/phone.py stop 'Getting big' || { snap 3-no-stop; echo "Stop could not be tapped"; exit 1; }
           sleep 4; snap 4-stopped
           reach 'WORK OPEN' 90
           if adb shell dumpsys activity services $app | grep -q 'ServiceRecord.*\.Work'; then echo "Stop left the service"; exit 1; fi
           adb shell cmd statusbar expand-notifications; sleep 3; snap 5-ready
-          tap '[^\"]* is ready' || { echo "The notification of the book is missing"; exit 1; }
-          sleep 8; snap 6-book
+          python3 tool/phone.py tap '.* is ready' || { echo "The notification of the book is missing"; exit 1; }
+          reach 'the notification opened the book' 60
+          python3 tool/phone.py front $app; sleep 2; snap 6-book
           wait $test
           grep -E 'ok:|WORK|download went|battery' work.log
           adb logcat -d | grep -E 'all4one.work|AndroidRuntime|ForegroundService' | tail -20 || true
@@ -261,7 +254,7 @@ jobs:
           adb shell cmd statusbar expand-notifications; sleep 3; snap 2-swiped; adb shell cmd statusbar collapse
           reach 'LEAVE OPEN 2' 90
           adb shell am start -W -n $app/.MainActivity
-          sleep 4; snap 3-open-again
+          python3 tool/phone.py front $app; sleep 3; snap 3-open-again
           wait $test
           grep -E 'ok:|LEAVE|it went from' leave.log
           grep -qE 'All tests passed|1 test passed' leave.log || { tail -40 leave.log; exit 1; }
@@ -274,17 +267,18 @@ jobs:
           reach 'LEAVE STOP' 90
           want=$(grep -oP 'LEAVE STOP \K\S+' leave.log | tr -d '\r' || true)
           adb shell cmd statusbar expand-notifications; sleep 3; snap 4-before-stop
-          adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-          at=$(adb shell cat /sdcard/ui.xml | grep -oP '<node[^>]*(text|content-desc)="Stop"[^>]*bounds="\K[^"]+' | head -1 | sed -E 's/\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]/\1 \2 \3 \4/' || true)
-          if [ -n "$at" ]; then set -- $at; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); else echo "::warning::Stop could not be tapped, so its message was sent by hand"; adb shell su 0 am startservice -n $app/.Work -a stop; fi
+          python3 tool/phone.py stop 'Getting something slow' || { snap 4-no-stop; echo "Stop could not be tapped"; exit 1; }
           sleep 8; snap 5-stopped
           ! works || { echo "Stop left the service"; exit 1; }
           ! adb shell dumpsys notification --noredact | grep -A20 "pkg=$app" | grep 'Something slow' > /dev/null || { echo "Stop left the notification"; exit 1; }
           said=$(adb shell run-as $app cat "$want" | tr -d '\r')
           [ "$said" = 0 ] || { echo "The download does not know that it was stopped: '$said'"; exit 1; }
           kill $test 2> /dev/null || true
+          wait $test || true
           adb logcat -d | grep -E 'all4one.work|AndroidRuntime|ForegroundService' | tail -20 || true
           adb shell am force-stop $app
+          # The finished app is signed with another key and can't replace this one.
+          adb uninstall $app || true
       - name: Start the finished app
         run: |
           flutter build apk --release --target-platform android-x64

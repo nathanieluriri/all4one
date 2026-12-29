@@ -92,6 +92,10 @@ void main() {
       play([AppLifecycleState.resumed]);
       await until('the app is open again', () => now() == AppLifecycleState.resumed);
       expect(at(), greaterThan(0), reason: 'it still knows the download');
+      // Somebody outside takes a picture of it.
+      for (var i = 0; Platform.isAndroid && i < 200; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
       Work.stopAll();
     }
     expect(await job, isFalse);

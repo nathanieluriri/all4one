@@ -7,11 +7,14 @@ import 'package:flutter/services.dart';
 /// One long job. It is called with how far it is, from 0 to 1, or null when that
 /// can't be told.
 class Progress {
-  Progress._(this.label, this.about, this._onStop);
+  Progress._(this.label, this.about, this.again, this._onStop);
   final String label;
 
   /// What it is for: a pack, a book, a voice. The app knows where that is shown.
   final Object? about;
+
+  /// Whether it goes on by itself when the reader opens the app after Android stopped it.
+  final bool again;
   final void Function(bool late)? _onStop;
   double? part;
   String text = '';
@@ -51,8 +54,8 @@ abstract final class Work {
   static bool _up = false, _more = false, _back = false;
   static Timer? _wait, _end, _beat;
 
-  static Future<T> run<T>(String label, Future<T> Function(Progress progress) job, {Object? about, void Function(bool late)? onStop}) async {
-    final p = Progress._(label, about, onStop);
+  static Future<T> run<T>(String label, Future<T> Function(Progress progress) job, {Object? about, bool again = false, void Function(bool late)? onStop}) async {
+    final p = Progress._(label, about, again, onStop);
     jobs.add(p);
     _changed();
     try {
@@ -93,13 +96,19 @@ abstract final class Work {
           }
         case 'timeout':
           _up = false;
+          final said = lateLine();
           stopAll(late: true);
-          onTimeout?.call(_late);
+          onTimeout?.call(said);
       }
     });
   }
 
-  static const _late = 'Android stopped the work after a long time. Open the app and start it again to go on.';
+  /// What Android's end means for the jobs of this moment.
+  @visibleForTesting
+  static String lateLine() {
+    final on = jobs.where((j) => !j.stopped);
+    return 'Android stopped the work after a long time. ${on.every((j) => j.again) ? 'It goes on when you open the app.' : on.any((j) => j.again) ? 'Open the app to go on. What doesn\'t go on by itself has to be started again.' : 'Open the app and start it again to go on.'}';
+  }
 
   /// Android only lets the service start while the app is in front, so a job that
   /// began in the background gets it as soon as the reader is back.
@@ -148,7 +157,7 @@ abstract final class Work {
           'stop': 'Stop',
           'channel': 'Getting things ready',
           'late': 'The work stopped',
-          'lateText': _late,
+          'lateText': lateLine(),
           'back': back,
         }) ??
         false;

@@ -335,7 +335,7 @@ class PackStore extends ChangeNotifier {
         } finally {
           removeListener(tell);
         }
-      }, about: k, onStop: (late) {
+      }, about: k, again: true, onStop: (late) {
         if (late) _late.add(k.id);
         cancel(k);
       });
@@ -423,12 +423,29 @@ class PackStore extends ChangeNotifier {
     }
   }
 
+  /// What was kept of downloads other than [ids], which goes when the room is needed.
+  List<File> _spare(Set<String> ids) => [for (final o in packs) if (!ids.contains(o.id) && !_state.containsKey(o.id)) for (final (i, _) in _places(o).indexed) if (_part(o, i).existsSync()) _part(o, i)];
+  static int _sum(List<File> files) => files.fold(0, (n, f) => n + f.lengthSync());
+
+  /// How many bytes have to be free to get [all] of them, with what is here already.
+  int needs(List<Pack> all) => [
+        for (final k in all)
+          if (!ready(k)) offer(k).bytes * 3 - (_state[k.id] == null ? kept(k) : (offer(k).bytes * _state[k.id]!.part).round()),
+      ].fold(0, (a, b) => a + b);
+
+  /// Why [all] of them together don't fit, or null. One answer before anything starts, so that no part of it runs alone.
+  String? refuse(List<Pack> all) {
+    final need = needs(all), room = free(root);
+    if (room == null || room + _sum(_spare({for (final k in all) k.id})) >= need) return null;
+    return _full(need, [for (final k in all) if (!ready(k)) offer(k).bytes].fold(0, (a, b) => a + b));
+  }
+
   /// Sees to it that [need] bytes fit. What was kept of other downloads goes first.
   Future<void> _room(Pack k, int need, int size) async {
     final room = free(root) ?? need;
     if (room >= need) return;
-    final kept = [for (final o in packs) if (o.id != k.id && !_state.containsKey(o.id)) for (final (i, _) in _places(o).indexed) if (_part(o, i).existsSync()) _part(o, i)];
-    if (room + kept.fold(0, (n, f) => n + f.lengthSync()) < need) throw _Full(need, size);
+    final kept = _spare({k.id});
+    if (room + _sum(kept) < need) throw _Full(need, size);
     for (final f in kept) {
       await _drop(f);
     }
@@ -647,9 +664,12 @@ Future<Map<String, String>> sumsOf(String dir, List<String> names) => Isolate.ru
       return out;
     });
 
+/// "14.6 MB of 29.2 MB"
+String gotOf(int got, int all) => '${fmt.bytes(got, fine: true)} of ${fmt.bytes(all, fine: true)}';
+
 /// What a download is doing, in a few words.
 String packLine(Pack k, PackState s) {
-  final got = '${fmt.bytes((k.bytes * s.part).round())} of ${fmt.bytes(k.bytes)}', all = '${(s.whole * 100).floor()}%';
+  final got = gotOf((k.bytes * s.part).round(), k.bytes), all = '${(s.whole * 100).floor()}%';
   return switch (s.step) {
     PackStep.starting => s.again ? 'It arrived damaged, getting it again' : 'Starting',
     PackStep.waiting => '${holdLines[s.hold]!}${s.part > 0 && s.hold != Hold.signIn ? ' · $got' : ''}',

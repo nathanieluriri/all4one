@@ -103,6 +103,9 @@ class ReelStage extends State<MangaReel> with FxControl {
   int get _beat => d.goal < 120 ? 0 : d.ready ~/ 60;
   bool get _rests => d.rate == 0 || d.failed;
   bool get over => _end >= 0;
+
+  /// It stands where it belongs and isn't on its way in any more.
+  bool get arrived => _boarding == 1;
   double get _open => d.open?.value ?? 1;
 
   @override
@@ -111,9 +114,17 @@ class ReelStage extends State<MangaReel> with FxControl {
     buddyShelf.addListener(_drawn);
     _part = d.value ?? 0;
     if (_rests) _settle();
-    buddyOnReel = who != null && !d.over;
+    _ride(who != null && !d.over);
     d.open?.addListener(_folding);
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? wake() : null);
+  }
+
+  /// The stage whose buddy is on the reel. A new one may come before the old one has gone.
+  static ReelStage? _rider;
+  void _ride(bool on) {
+    if (!on && _rider != this) return;
+    _rider = on ? this : null;
+    buddyOnReel = on;
   }
 
   void _drawn() => WidgetsBinding.instance.addPostFrameCallback((_) => wake());
@@ -121,8 +132,9 @@ class ReelStage extends State<MangaReel> with FxControl {
 
   /// Stands there at once, without coming in first.
   void _settle() {
-    _roll = 1;
+    _roll = _boarding = 1;
     _landed = aboard = true;
+    if (face == 1 && !flies) face = -1;
     tape.from = 0;
   }
 
@@ -158,7 +170,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     if (d.rate == 0) _made = d.made;
     if (d.failed != was.failed) d.failed ? _snap() : tape.from = 0;
     if (was.over && !d.over) _again();
-    buddyOnReel = who != null && !d.over && aboard && !_leaving || buddyOnReel && !_leaving;
+    _ride(!_leaving && (who != null && !d.over && aboard || _rider == this));
     wake();
   }
 
@@ -190,7 +202,7 @@ class ReelStage extends State<MangaReel> with FxControl {
 
   @override
   void dispose() {
-    buddyOnReel = false;
+    _ride(false);
     buddyShelf.removeListener(_drawn);
     d.open?.removeListener(_folding);
     tape.dispose();
@@ -222,7 +234,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     if (u != (u = (high / 152).clamp(.4, 1.15))) _dress();
     if (!lively) {
       _part = d.value ?? 0;
-      buddyOnReel = who != null && !d.over;
+      _ride(who != null && !d.over);
       _settle();
       tape.from = tape.to = double.infinity;
       jolt.x = jolt.to = 0;
@@ -241,20 +253,17 @@ class ReelStage extends State<MangaReel> with FxControl {
       // There was no time to come in, so it only says goodbye.
       if (!_landed) _short = true;
       if (!_landed) _settle();
-      _boarding = 1;
       _end = 0;
     }
     if (over) _finish(dt);
     _turnReel(dt);
-    if (_landed && !d.failed) {
-      act?.step(dt);
-      _whims(dt);
-    }
+    if (_landed && (!d.failed || flies)) act?.step(dt);
+    if (_landed && !d.failed) _whims(dt);
     _runOn(dt);
     _hear(dt);
     final folding = _open < 1 && _open > 0;
     if (over) return _end < 2.6 || folding;
-    return !_rests || speed > .5 || hop < 1 || looks > 0 || _lap < 1 || !jolt.rests || !squash.rests || !_pop.rests || folding;
+    return !_rests || speed > .5 || hop < 1 || looks > 0 || _lap < 1 || !jolt.rests || !squash.rests || !_pop.rests || d.failed && flies && !act!.rests || folding;
   }
 
   double _coming = 0;
@@ -336,7 +345,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     if (looks == 0 && aboard && face == 1 && !over && !flies) turnTo(-1);
     if (_leaving) {
       _out += dt;
-      if (_out > .5) buddyOnReel = false;
+      if (_out > .5) _ride(false);
       return;
     }
     if (hop < 1) {
@@ -494,7 +503,7 @@ class ReelStage extends State<MangaReel> with FxControl {
       squash
         ..x = -.5
         ..v = 0;
-      if (who == null) buddyOnReel = false;
+      if (who == null) _ride(false);
       front.puff(axle - Offset(0, rim), size: 9 * u, n: 5, v: const Offset(0, 24), life: .5);
     }
     if (at(leap + .06)) _blast(hurry);
@@ -512,9 +521,11 @@ class ReelStage extends State<MangaReel> with FxControl {
     }
     _flash = .07;
     rear
-      ..burst(mid, r: 128 * u, spikes: 19, life: .7)
+      ..burst(mid, r: 112 * u, spikes: 19, life: .7)
       ..burst(mid, r: 74 * u, life: .4);
-    front.yutaponCubes(mid - Offset(0, rim * .5), n: 9, size: 11 * u, speed: 210 * u, arc: pi * 1.1, grav: 210, life: .8);
+    for (final (n, dir) in const [(4, -pi + .3), (5, -.3)]) {
+      front.yutaponCubes(mid - Offset(0, rim * .3), n: n, size: 11 * u, speed: 190 * u, dir: dir, arc: 1, grav: 210, life: .8);
+    }
     for (var i = 0; i < 8; i++) {
       final a = pi + i / 7 * pi + rnd(-.15, .15);
       front.puff(mid + Offset(cos(a) * 70, sin(a) * 50 + 24) * u, size: rnd(8, 13) * u, v: Offset(cos(a) * 54, sin(a) * 34), life: rnd(.6, .95));
@@ -571,7 +582,11 @@ class ReelStage extends State<MangaReel> with FxControl {
       // Nothing bursts below the ground, where the numbers are.
       c
         ..save()
-        ..clipRect(Rect.fromLTRB(-200, -400, wide + 200, ground + 1.4));
+        ..clipRect(Rect.fromLTRB(-200, 0, wide + 200, ground + 1.4))
+        // Wide and flat, so that its spikes stay below the title.
+        ..translate(axle.dx, axle.dy)
+        ..scale(1.2, .5)
+        ..translate(-axle.dx, -axle.dy);
       behind(c);
       c
         ..restore()
@@ -723,7 +738,7 @@ class ReelStage extends State<MangaReel> with FxControl {
 
   /// It looks at the reader and doesn't know what to do.
   void _paintWorry(Canvas c, FxColors p) {
-    final at = on(const Offset(.5, -.95));
+    final at = on(flies ? const Offset(.3, -1.25) : const Offset(.5, -.95));
     drop(c, at, -pi / 2, 4.2 * u, p, lw: 1.2, tail: 2.2);
     drop(c, at + Offset(11 * u, 9 * u), -pi / 2 + .5, 3 * u, p, lw: 1.2, tail: 2.2);
   }

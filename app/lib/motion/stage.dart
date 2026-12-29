@@ -42,6 +42,11 @@ class Sheet extends ChangeNotifier {
   /// Who speaks here. Of all that share it one word stands at a time.
   final Said Function()? saying;
   late final Said _mine = Said();
+
+  /// Whether a page, sheet or dialog has come to lie on what throws here. What is in the air fades then, and nothing
+  /// new is thrown over it.
+  bool Function()? covered;
+  double _shown = 1;
   final _live = <_Piece>[];
   Offset _at = Offset.zero;
   bool get busy => _live.isNotEmpty;
@@ -72,6 +77,11 @@ class Sheet extends ChangeNotifier {
     final p = _Piece(life, draw);
     if (!_own) {
       if (!open || stage.pieces >= stage.most) return null;
+      if (covered?.call() ?? false) {
+        if (!busy) return null;
+      } else {
+        _shown = 1;
+      }
       _at = at;
       stage.pieces++;
       stage._sheets.add(this);
@@ -88,6 +98,8 @@ class Sheet extends ChangeNotifier {
     }
     _live.removeWhere((p) => p.t >= p.life);
     if (!_own) stage.pieces -= before - _live.length;
+    _shown = covered?.call() ?? false ? _shown - dt / .12 : 1;
+    if (_shown <= 0) clear();
     notifyListeners();
   }
 
@@ -277,7 +289,9 @@ class FxStage {
       c.save();
       if (quiet) c.clipRect((at & (s.box?.call() ?? Size.zero)).inflate(10));
       c.translate(at.dx, at.dy);
+      if (s._shown < 1) c.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, max(0, s._shown)));
       s.paint(c);
+      if (s._shown < 1) c.restore();
       c.restore();
     }
   }
@@ -310,7 +324,8 @@ class FxFrame extends ChangeNotifier {
   void next() => notifyListeners();
 }
 
-/// Goes round the whole app, in the builder of the app widget, so that effects fly over every page, sheet and dialog.
+/// Goes round the whole app, in the builder of the app widget, so that effects fly over the page, sheet or dialog
+/// they were thrown on.
 class FxOverlay extends StatefulWidget {
   const FxOverlay({super.key, required this.child});
   final Widget child;
@@ -476,6 +491,14 @@ class Spring {
   bool get rests => x == to && v == 0;
 }
 
+/// Goes round buttons beside something that has to stay readable: they still give way and leave some dust, but no word,
+/// burst or stone flies over it.
+class Calm extends InheritedWidget {
+  const Calm({super.key, required super.child});
+  @override
+  bool updateShouldNotify(Calm old) => false;
+}
+
 /// Gives a control the clock and two sheets, one in front of the app and one behind its child. Everything is thrown in
 /// the control's own coordinates: 0, 0 is its top left corner, also while its list scrolls.
 mixin FxControl<W extends StatefulWidget> on State<W> {
@@ -579,8 +602,23 @@ mixin FxControl<W extends StatefulWidget> on State<W> {
     return _power = said._strike();
   }
 
-  Fx get front => Fx(_over, colors, _power);
-  Fx get rear => Fx(_behind, colors, _power);
+  Fx get front {
+    _over.covered ??= _under();
+    return Fx(_over, colors, _power, _calm);
+  }
+
+  Fx get rear => Fx(_behind, colors, _power, _calm);
+  bool get _calm => mounted && !_out && context.getInheritedWidgetOfExactType<Calm>() != null;
+
+  /// Whether a route lies on the one this is on. One that was closed isn't covered: its last button may still burst.
+  bool Function()? _under() {
+    if (!mounted || _out) return null;
+    final on = <ModalRoute<Object?>>[];
+    for (var r = ModalRoute.of(context); r != null; r = r.navigator == null ? null : ModalRoute.of(r.navigator!.context)) {
+      on.add(r);
+    }
+    return () => on.any((r) => r.isActive && !r.isCurrent);
+  }
 
   /// Tells the buddy.
   void shout([Offset at = Offset.zero, bool cut = false]) {

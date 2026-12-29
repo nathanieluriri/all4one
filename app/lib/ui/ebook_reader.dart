@@ -1060,26 +1060,26 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
           ),
         ),
       ),
-      if (_away || _found != null)
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: pad.bottom + NarrationBar.height(context),
-          child: FloatingBars(
-            over: ink.paper,
-            children: [
-              if (_found case final f?)
-                FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose, onListen: _away ? _here : null)
-              else
-                VoiceAway(onBack: () => setState(() => _away = false), onHere: _here),
-            ],
-          ),
-        ),
       Positioned(
         left: 0,
         right: 0,
         bottom: 0,
-        child: NarrationBar(marked: _bookmark != null, onMark: _toggleBookmark, onStop: _hush),
+        child: NarrationBar(
+          marked: _bookmark != null,
+          onMark: _toggleBookmark,
+          onStop: _hush,
+          above: !_away && _found == null
+              ? null
+              : FloatingBars(
+                  over: ink.paper,
+                  children: [
+                    if (_found case final f?)
+                      FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose, onListen: _away ? _here : null)
+                    else
+                      VoiceAway(onBack: () => setState(() => _away = false), onHere: _here),
+                  ],
+                ),
+        ),
       ),
     ];
   }
@@ -1096,7 +1096,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   Widget _selection(BuildContext context) {
     final r = _sel!;
     return SelectionBar(
-      floor: _aloud ? NarrationBar.height(context) + MediaQuery.paddingOf(context).bottom : 0,
+      floor: _aloud ? narrationHigh.value + MediaQuery.paddingOf(context).bottom : 0,
       boxes: () => _pieces.boxes(r),
       open: _open,
       onGrab: ({required bool end}) => _pin = end ? _sel!.from : _sel!.to,

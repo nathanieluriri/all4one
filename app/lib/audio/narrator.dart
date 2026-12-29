@@ -51,6 +51,11 @@ class Narrator extends Sound {
 
   /// Getting enough speech ready.
   bool waiting = false;
+
+  /// What the reader waits for. It stays while the place or the voice changes meanwhile, so that no stray tap on the
+  /// page ends the wait or makes it shorter.
+  Why? _held;
+  bool get holds => _held != null;
   String? problem;
 
   /// Something to tell once, while the reading goes on.
@@ -289,6 +294,11 @@ class Narrator extends Sound {
   void _finish() {
     _way = -1;
     playing = speech.playing = false;
+    if (holds) {
+      waiting = false;
+      _held = null;
+      speech.leaveWait();
+    }
     _stopClock(0);
     _length = 0;
     _sitting?.rest();
@@ -323,14 +333,15 @@ class Narrator extends Sound {
 
   /// Plays the sentence at [_at], or waits until enough of it is ready.
   Future<void> _say(int round, [Why why = Why.jump]) async {
+    final held = _held;
+    if (held != null) why = held;
     problem = null;
     speech.aim(section, _at);
     await speech.known(why);
     if (round != _round) return;
-    // A wait for another place is over, also when this one has enough at once.
-    if (speech.waiting) speech.leaveWait();
-    if (playing && !speech.enough(why)) {
+    if (playing && !(held == null ? speech.enough(why) : speech.reached(why))) {
       waiting = true;
+      _held = why;
       words = const [];
       _length = 0;
       _stopClock(0);
@@ -340,9 +351,14 @@ class Narrator extends Sound {
       notifyListeners();
       final long = Stopwatch()..start(), ok = await speech.wait(why);
       if (round != _round || !waiting) return;
+      _held = null;
       if (!ok) return _stay();
       if (why == Why.start && !speech.early && long.elapsed > beat * 1.5) await Future<void>.delayed(beat);
       if (round != _round) return;
+    } else {
+      _held = null;
+      // A wait for another place is over when this one has enough at once.
+      if (speech.waiting) speech.leaveWait();
     }
     await _play(round);
   }
@@ -353,6 +369,7 @@ class Narrator extends Sound {
     _stopClock(0);
     _length = 0;
     playing = waiting = speech.playing = false;
+    _held = null;
     problem = speech.problem;
     _sitting?.rest();
     notifyListeners();
@@ -427,6 +444,7 @@ class Narrator extends Sound {
     if (!waiting) return;
     _round++;
     playing = waiting = speech.playing = false;
+    _held = null;
     speech.tellMe();
     notifyListeners();
   }
@@ -473,10 +491,11 @@ class Narrator extends Sound {
   Future<void> pause() async {
     _hush = true;
     playing = speech.playing = false;
-    if (speech.waiting) {
+    if (speech.waiting || holds) {
       // It goes on getting ready, without starting by itself.
       _round++;
       waiting = false;
+      _held = null;
       speech.leaveWait();
     }
     _base = sentenceMs;
@@ -574,6 +593,7 @@ class Narrator extends Sound {
     _round++;
     _settled = _open = false;
     playing = waiting = speech.playing = false;
+    _held = null;
     _sitting?.rest();
     _sitting = null;
     item = null;

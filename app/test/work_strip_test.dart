@@ -222,7 +222,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(app.matcher.wishes(book), isTrue);
     expect(runningFor(book)?.what, 'Getting word matching');
-    expect(runningFor(book)?.how, '54 MB of 107 MB');
+    expect(runningFor(book)?.how, '53.5 MB of 107.0 MB');
     runningFor(book)!.stop();
     expect(packs.stopped, [Pack.ears]);
     packs.at(Pack.ears, null);

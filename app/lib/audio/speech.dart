@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../data/fmt.dart' show timer;
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
@@ -27,6 +28,9 @@ const soonest = 20 * _second;
 
 /// How far ahead speech is made while nobody waits for it.
 const farAhead = 30 * _minute;
+
+/// What [Speech.problem] says when the device is full.
+const noRoom = 'There is no space left on this device for more speech.';
 
 /// Why the reading has to wait: for its first start at a place, after a jump, or
 /// because it caught up with the voice.
@@ -516,7 +520,10 @@ class Speech extends ChangeNotifier {
   // Waiting for enough
 
   /// Whether the reading can begin without waiting. [known] has to be awaited first.
-  bool enough(Why why) => _line.isNotEmpty && (why == Why.dry || toTheEnd || readyMs >= _goal(why) || readyMs >= soonest && fast);
+  bool enough(Why why) => _line.isNotEmpty && (why == Why.dry || reached(why) || readyMs >= soonest && fast);
+
+  /// Whether all that was waited for is there.
+  bool reached(Why why) => _line.isNotEmpty && (toTheEnd || readyMs >= _goal(why));
 
   /// Ends with true when enough is ready or the reader pressed "Start now", and
   /// with false when the reader moved, paused or stopped it.
@@ -570,7 +577,7 @@ class Speech extends ChangeNotifier {
   void _hold(Future<bool> until) {
     if (_goal(_why) < _minute) return;
     unawaited(Work.run('Getting your book ready', (progress) async {
-      void tell() => progress(part, '${_spoken(min(readyMs, goalMs))} of ${_spoken(goalMs)} ready');
+      void tell() => progress(part, '${timer(min(readyMs, goalMs))} of ${_spoken(goalMs)} ready');
       tell();
       addListener(tell);
       try {
@@ -619,7 +626,11 @@ class Speech extends ChangeNotifier {
   set playing(bool v) {
     if (_playing == v) return;
     _playing = v;
-    if (v) _halted = false;
+    if (v) {
+      _halted = false;
+      // Whoever listens already needn't be told that it is ready.
+      if (_tell) _quiet();
+    }
     _wake();
   }
 
@@ -764,7 +775,7 @@ class Speech extends ChangeNotifier {
       if (s != _script && extra == null) return;
       debugPrint('speech: $e');
       if ('$e'.contains(diskFull) || e is FileSystemException && const {28, 112, 122}.contains(e.osError?.errorCode)) {
-        return _stuck('There is no space left on this device for more speech.');
+        return _stuck(noRoom);
       }
       if (e is _Broken) return _stuck(e.why);
       if ('$e'.contains('stopped')) return;
