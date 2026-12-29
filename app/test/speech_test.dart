@@ -798,6 +798,8 @@ void main() {
     await n.setVoice(worldVoices.first);
     await until(() => voice.said.length > 3, 'Lina again');
     expect((n.speech.lang, voice.langs.last), ('fr', 'fr'));
+    n.speech.use(worldVoices.first, lang: 'yo');
+    expect(n.speech.lang, 'en', reason: 'Worldwide is silent in a language it does not know');
   });
 
   test('clearing the made speech never ends the reading', () async {

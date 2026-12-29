@@ -272,7 +272,7 @@ class NaturalSpeaker {
       // Signs that nobody can say are a short pause, so the reading goes on.
       if (sounds != null && sounds.isEmpty) return keepClip(a.out, Float32List(6000), 24000, at: a.at);
       final audio = tts.generateWithConfig(
-        text: sounds == null ? a.text : '',
+        text: sounds == null ? worldText(a.text, a.lang) : '',
         config: sounds == null
             ? sherpa.OfflineTtsGenerationConfig(sid: a.sid, numSteps: 5, extra: {'lang': a.lang})
             : sherpa.OfflineTtsGenerationConfig(sid: a.sid, phonemeCodepoints: [sounds.runes.toList()]),
@@ -305,6 +305,18 @@ class NaturalSpeaker {
 
 /// What a speaker answers when the device has no room for the file.
 const diskFull = 'disk full';
+
+/// Worldwide leaves most signs out. In English they are written as words for it.
+String worldText(String s, String lang) {
+  if (lang != 'en') return s;
+  for (final (a, b) in const [
+    (r'([₦¥])(\d[\d,.]*\d|\d)', r'$2 $1'), ('₦', 'naira'), ('¥', 'yen'), (r'\s?°\s?C\b', ' degrees Celsius'), (r'\s?°\s?F\b', ' degrees Fahrenheit'), (r'\s?°', ' degrees'), ('²', ' squared'), ('³', ' cubed'), //
+    (r'(?<=^|[\s(])[-−](?=\d)', 'minus '), (r'(?<=\d)–(?=\d)', ' to '), (r'\s*\+\s*(?=\d)', ' plus '), (r'\s*=\s*', ' equals '), (r'\s*×\s*', ' times '), (r'\s*÷\s*', ' divided by '), //
+  ]) {
+    s = s.replaceAllMapped(RegExp(a), (m) => b.replaceAllMapped(RegExp(r'\$(\d)'), (n) => m[int.parse(n[1]!)]!));
+  }
+  return s;
+}
 
 /// Quick learned its sounds the way espeak writes them, and the word list has
 /// Kokoro's. Without this every fifth word comes out wrong.

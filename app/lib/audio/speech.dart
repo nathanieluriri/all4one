@@ -335,8 +335,9 @@ class Speech extends ChangeNotifier {
       problem = null;
       stage = Stage.off;
     }
-    // These two only know English, whatever the book is written in.
-    if (v.engine == Engine.quick || v.engine == Engine.natural) lang = 'en';
+    // Quick and Natural only know English, whatever the book is written in, and Worldwide makes no sound at all in a
+    // language it doesn't know.
+    if (v.engine == Engine.quick || v.engine == Engine.natural || v.engine == Engine.world && !worldLanguages.contains(lang)) lang = 'en';
     if (voice?.id == v.id && this.lang == lang) return;
     voice = v;
     this.lang = lang;
@@ -734,7 +735,7 @@ class Speech extends ChangeNotifier {
 
   Future<void> _make(Script s, Piece x, Voice v, String lang, {_Extra? extra}) async {
     final round = _round, out = _path(s.item, v, lang, x.sentence.text), at = (x.section, x.sentence.from);
-    final text = x.sentence.text.replaceAll(RegExp(r'[_*]+'), ' ').replaceAll('\n', ' ').trim();
+    final text = x.sentence.text.replaceAll(RegExp(r'[_*]+'), ' ').trim().replaceAll(RegExp(r'(?<![.!?…:;,])\s*\n\s*'), x.sentence.heading ? '. ' : ' ').replaceAll('\n', ' ');
     Clip clip;
     var took = 1, file = out;
     try {

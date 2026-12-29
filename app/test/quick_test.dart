@@ -40,6 +40,23 @@ void main() {
     }
   });
 
+  test('Worldwide gets the signs as words, in English only', () {
+    expect(worldText('It is -5 °C, 2 + 2 = 4 and mc² cost ₦5,000.', 'en'), 'It is minus 5 degrees Celsius, 2 plus 2 equals 4 and mc squared cost 5,000 naira.');
+    expect(worldText('Well-known, pages 3–5, 90° - no.', 'en'), 'Well-known, pages 3 to 5, 90 degrees - no.');
+    expect(worldText('Es sind -5 °C.', 'de'), 'Es sind -5 °C.');
+  });
+
+  test('Quick gets whole sentences only, and nothing before the first word', () {
+    for (final (from, to) in const [
+      ('tʃˈæptɚ wˈʌn', 'tʃˈæptɚ wˈʌn.'), ('wˈaɪ?', 'wˈaɪ?.'), ('“stˈɑːp!”', '“stˈɑːp!”.'), ('nˈoʊ.', 'nˈoʊ.'), ('“nˈoʊ.”', '“nˈoʊ.”'), ('—ˈoʊ, dˈɪɹ', 'ˈoʊ, dˈɪɹ.'), ('wˈɛl—ˈoʊ.', 'wˈɛl, ˈoʊ.'), ('…ænd', 'ænd.'), //
+    ]) {
+      expect(quickEnd(from), to, reason: from);
+    }
+    final part = 'ænd sˈoʊ ' * 12;
+    expect(quickEnd('$part,'), '$part,', reason: 'a part of a long sentence goes on');
+    expect(quickEnd('$part!'), '$part!.');
+  });
+
   test('voices have names of their own, and even numbers of Quick are men', () {
     expect(madeVoices.map((v) => v.id).toSet(), hasLength(madeVoices.length));
     expect(madeVoices.map((v) => v.name).toSet(), hasLength(madeVoices.length));
