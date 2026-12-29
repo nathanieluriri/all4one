@@ -221,7 +221,7 @@ class _PartyCardState extends State<PartyCard> with FxControl {
     final words = [
       Semantics(
         header: true,
-        child: Text(t('party.title', {'title': i.title}), textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: T.titleL.copyWith(color: c.text)),
+        child: Text(t('party.title', {'title': i.title.split(RegExp('[;:]')).first.trim()}), textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: T.titleL.copyWith(color: c.text)),
       ),
       if (took != null) ...[const SizedBox(height: 6), Text(took, textAlign: TextAlign.center, style: T.bodyM.copyWith(color: c.text2))],
     ];
@@ -300,7 +300,7 @@ class _NextDeckState extends State<NextDeck> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(header: true, child: Text(t('next.title'), style: T.titleL.copyWith(color: c.text))),
-        if (high >= 480) Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 0), child: Text(t('next.how'), textAlign: TextAlign.center, style: T.bodyS.copyWith(color: c.text2))),
+        if (high >= 480 && Motion.of(context).at(Place.next) != null) Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 0), child: Text(t('next.how'), textAlign: TextAlign.center, style: T.bodyS.copyWith(color: c.text2))),
         const SizedBox(height: 14),
         Placed(
           Place.next,
