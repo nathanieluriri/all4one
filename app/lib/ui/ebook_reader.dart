@@ -736,7 +736,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     final gutter = margin * 2;
     final column = min(720.0, (size.width - margin * 2 - (spread - 1) * gutter) / spread);
     final paged = set.readerStyle == PageStyle.paged;
-    final top = _aloud ? pad.top + 84 : max(pad.top, 24.0) + 20, bottom = pad.bottom + (_aloud ? NarrationBar.height(context) + 16 : 44);
+    final top = _aloud ? pad.top + 94 : max(pad.top, 24.0) + 20, bottom = pad.bottom + (_aloud ? NarrationBar.height(context) + 16 : 44);
     final look = PageLook(
       family: set.readerFont == 'book' ? 'Literata' : set.readerFont,
       own: set.readerFont == 'book',

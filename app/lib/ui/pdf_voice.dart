@@ -40,6 +40,9 @@ class PageVoice extends ChangeNotifier {
 
   Walker? walker;
 
+  /// How solid the buddy is. On a page with tight lines it makes way while paused.
+  double shade = 1;
+
   /// Null while the words of a new sentence are being looked up.
   (int, Rect)? get word => _stale ? null : _word < 0 || _word >= _boxes.length ? sentence.firstOrNull : _boxes[_word];
 
@@ -128,6 +131,8 @@ class PageVoice extends ChangeNotifier {
       w.appear(target);
     }
     w.step(dt, target, awake: narrator.playing, pull: 17);
+    final to = narrator.playing ? 1.0 : .42;
+    shade = (shade - to).abs() < .01 ? to : shade + (to - shade) * min(1, dt * 7);
     notifyListeners();
   }
 
@@ -200,7 +205,9 @@ class VoiceBuddy extends CustomPainter {
     canvas
       ..clipRect(Offset.zero & size)
       ..translate(o.dx, o.dy);
+    if (voice.shade < 1) canvas.saveLayer(w.bounds.inflate(w.size * .4), Paint()..color = Color.fromRGBO(0, 0, 0, voice.shade));
     w.paint(canvas, day: day);
+    if (voice.shade < 1) canvas.restore();
   }
 
   @override

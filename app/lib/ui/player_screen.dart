@@ -331,7 +331,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
               (context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: A4Button('Bookmark ${timer(p.ms)}', _bookmark, icon: A4Icons.plus, look: Look.listenTonal, expand: true),
+                  child: ListenableBuilder(
+                    listenable: p,
+                    builder: (context, _) => A4Button('Bookmark ${timer(p.ms)}', () {
+                      Navigator.pop(context);
+                      _bookmark();
+                    }, icon: A4Icons.plus, look: Look.listenTonal, expand: true),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Flexible(child: MarksSheet(i, only: MarkKind.bookmark, onGo: (s) => p.seek(s.place['ms'] as int? ?? -9999))),

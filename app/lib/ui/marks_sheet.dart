@@ -85,7 +85,7 @@ class _MarksSheetState extends State<MarksSheet> {
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
               child: Text(
                 i.isAudio
-                    ? 'Nothing saved yet. Tap Bookmark in the player to keep a moment.'
+                    ? widget.only == MarkKind.bookmark ? 'Nothing saved yet. The button above keeps this moment.' : 'Nothing saved yet. Tap Bookmarks in the player to keep a moment.'
                     : 'Nothing saved yet. Select words while you read to highlight them.',
                 textAlign: TextAlign.center,
                 style: T.bodyM.copyWith(color: c.text2),
