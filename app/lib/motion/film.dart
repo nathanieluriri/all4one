@@ -43,7 +43,8 @@ class ControlLiveState extends State<ControlLive> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([toy, toy.text]),
-        builder: (context, _) => film.show?.call(context, toy) ?? widget.control.wear(film.data(toy)) ?? const SizedBox(),
+        // Some have a real text field in them, which wants to stand on a Material.
+        builder: (context, _) => Material(type: MaterialType.transparency, textStyle: DefaultTextStyle.of(context).style, child: film.show?.call(context, toy) ?? widget.control.wear(film.data(toy)) ?? const SizedBox()),
       );
 }
 
@@ -54,7 +55,10 @@ class FilmRun implements Finger {
   @override
   final Toy toy;
   final RenderBox? Function() box;
-  static int _pointer = 9000;
+  static int _pointers = 9000;
+
+  /// The finger that is down now. Several films may play at once, each with its own.
+  int? _pointer;
   late final List<Act> _acts = [...film.acts]..sort((a, b) => a.$1.compareTo(b.$1));
   double t = 0;
   int _next = 0;
@@ -78,16 +82,31 @@ class FilmRun implements Finger {
   void _send(PointerEvent e) => GestureBinding.instance.handlePointerEvent(e);
 
   @override
-  void down([double x = .5, double y = .5]) => _send(PointerDownEvent(pointer: ++_pointer, position: _at = _to(x, y), timeStamp: _when));
+  void down([double x = .5, double y = .5]) {
+    stop();
+    _send(PointerDownEvent(pointer: _pointer = ++_pointers, position: _at = _to(x, y), timeStamp: _when));
+  }
+
   @override
   void move(double x, double y) {
+    if (_pointer == null) return;
     final to = _to(x, y);
-    _send(PointerMoveEvent(pointer: _pointer, position: to, delta: to - _at, timeStamp: _when));
+    _send(PointerMoveEvent(pointer: _pointer!, position: to, delta: to - _at, timeStamp: _when));
     _at = to;
   }
 
   @override
-  void up() => _send(PointerUpEvent(pointer: _pointer, position: _at, timeStamp: _when));
+  void up() {
+    if (_pointer case final p?) _send(PointerUpEvent(pointer: p, position: _at, timeStamp: _when));
+    _pointer = null;
+  }
+
+  /// Takes the finger away without pressing anything, when the film ends before its script does.
+  void stop() {
+    if (_pointer case final p?) _send(PointerCancelEvent(pointer: p, position: _at, timeStamp: _when));
+    _pointer = null;
+  }
+
   @override
   void type(String text) {
     final all = toy.text.text + text;

@@ -19,6 +19,7 @@ class _Piece {
   double life;
   final Draw draw;
   double t = 0;
+  bool word = false;
 
   /// It shrinks away in no time, to make room.
   void hurry() => life = min(life, t + .07);
@@ -55,7 +56,7 @@ class Sheet extends ChangeNotifier {
   void say(double life, Draw draw) {
     final all = saying?.call() ?? _mine;
     all._word?.hurry();
-    all._word = _add(life, draw) ?? all._word;
+    all._word = (_add(life, draw)?..word = true) ?? all._word;
   }
 
   /// A blade or a burst: those of an earlier reaction give way to it, not those that were drawn with it.
@@ -166,6 +167,8 @@ class FxStage {
   /// This device was too slow three times in a row and gets half the pieces.
   bool half = false;
   VoidCallback? onSlow;
+  /// How many sound words stand now.
+  int get words => _sheets.fold(0, (n, s) => n + s._live.where((p) => p.word).length);
   int get most => half ? limit ~/ 2 : limit;
 
   /// The buddy listens here.

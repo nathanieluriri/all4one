@@ -14,6 +14,7 @@ final mangaProgress = Control(
     shots: const [.6, 1.6, 2.8, 4.2, 5.6, 6.35, 6.5, 6.7, 7, 7.6],
     size: const Size(290, 270),
     width: 220,
+    air: 50,
   ),
 );
 
@@ -75,7 +76,8 @@ class _MangaProgressState extends State<MangaProgress> with FxControl {
   final _tag = Spring(1, 500, 13), _rest = Spring(0, 160, 14), _tick = Spring(0, 260, 13);
   late double _p = widget.data.value ?? 0;
   late bool _over = _p >= 1;
-  bool _said = false;
+  // It rumbles on the way, not for having got somewhere before anybody looked.
+  late bool _said = _p >= .3;
   double _speed = 0, _torn = 0, _t = 0, _idle = 0;
 
   ProgressData get d => widget.data;

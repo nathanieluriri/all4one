@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction, TextInputType;
 
 import '../../ui/widgets.dart' show InputDecoration, TextField;
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../kit.dart';
 
 final mangaComposer = Control(
@@ -140,6 +142,10 @@ class _MangaComposerState extends State<MangaComposer> with FxControl {
         ..drawRRect(top, pen(p.ink, 1.1));
     });
   }
+
+  /// Whether its button is on its way.
+  @visibleForTesting
+  bool get away => _step == _Stage.gone;
 
   void _send() {
     final at = _spot, corner = spot, tones = colors, face = (role.main(context.c), role.onMain(context.c));

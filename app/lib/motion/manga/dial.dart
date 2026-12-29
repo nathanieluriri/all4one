@@ -43,7 +43,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
 
   /// How far each number has stepped aside for the needle, in degrees.
   late var _aside = _steps();
-  List<Spring> _steps() => [for (final (at, _) in _figures(d)) Spring(_dodge(at, _angle(d.part)), 420, 26)];
+  List<Spring> _steps() => [for (final (at, _) in _figures(d)) Spring(dodge(at, _angle(d.part)), 420, 26)];
   bool _ring = false;
 
   AmountData get d => widget.data;
@@ -78,7 +78,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
     }
     for (final (i, (at, _)) in _figures(d).indexed) {
       _aside[i]
-        ..to = _dodge(at, _ang.to)
+        ..to = dodge(at, _ang.to)
         ..step(dt);
     }
     if (!lively) {
@@ -314,7 +314,7 @@ List<(double angle, int number)> _figures(AmountData d) {
 }
 
 /// The needle must not lie across a number: it goes to the side it is on already, and at the ends to where there is room.
-double _dodge(double at, double needle) {
+double dodge(double at, double needle) {
   const room = 17.0;
   final by = needle - at;
   if (by.abs() >= room) return 0;

@@ -19,6 +19,7 @@ final mangaSortable = Control(
       (.68, (f) => f.up()),
     ],
     shots: const [0, .2, .28, .34, .42, .52, .64, .7, .74, .8, .92, 1.2],
+    show: (context, toy) => MangaSortable(_film(toy, MediaQuery.textScalerOf(context).scale(50))),
     size: const Size(380, 330),
     width: 254,
   ),
@@ -27,7 +28,7 @@ final mangaSortable = Control(
 double _soft(double t) => t * t * (3 - 2 * t);
 final _orders = Expando<List<int>>();
 
-SortData _film(Toy toy) {
+SortData _film(Toy toy, [double height = 50]) {
   final order = _orders[toy] ??= [0, 1, 2];
   return SortData([
     for (final i in order)
@@ -44,7 +45,7 @@ SortData _film(Toy toy) {
   ], (from, to) {
     order.insert(to, order.removeAt(from));
     toy.count++;
-  }, height: 50, role: toy.role);
+  }, height: max(50, height), role: toy.role);
 }
 
 class _Row {

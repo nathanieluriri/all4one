@@ -98,6 +98,9 @@ enum Place {
   final List<String> fits;
   final Type data;
 
+  /// What it wears as long as nobody chose anything.
+  String get usual => const MotionLook().at(this)?.id ?? none;
+
   /// Plain is always possible, except where the app has nothing plain to show.
   static const none = 'plain';
 }
@@ -172,6 +175,9 @@ class Motion extends InheritedWidget {
   bool updateShouldNotify(Motion old) => old.look != look;
 }
 
+/// What is tried out in the gallery, over the settings of the reader, until it is closed.
+final trial = ValueNotifier<({Strength? strength, String? words})>((strength: null, words: null));
+
 /// Reads the settings for the whole app and has the right words ready.
 class MotionScope extends StatelessWidget {
   const MotionScope({super.key, required this.settings, required this.child});
@@ -180,9 +186,9 @@ class MotionScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: settings,
+        listenable: Listenable.merge([settings, trial]),
         builder: (context, child) {
-          final look = MotionLook.from(settings, device: MediaQuery.disableAnimationsOf(context));
+          final look = MotionLook.from(settings, device: MediaQuery.disableAnimationsOf(context)).copy(strength: trial.value.strength, words: trial.value.words);
           if (look.on) Words.use(look.words);
           Signs.code = settings.lang;
           Haptic.on = look.haptics;
