@@ -14,7 +14,10 @@ class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         files = Files(this)
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) files.received(intent)
+        if (savedInstanceState == null) {
+            files.received(intent)
+            live.tapped(intent)
+        }
     }
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
@@ -24,7 +27,11 @@ class MainActivity : AudioServiceActivity() {
             files.channel = it
             it.setMethodCallHandler(files)
         }
-        MethodChannel(messenger, "all4one/live").setMethodCallHandler(live)
+        MethodChannel(messenger, "all4one/live").let {
+            live.dart = it
+            it.setMethodCallHandler(live)
+        }
+        Work.listen(applicationContext, MethodChannel(messenger, "all4one/work"))
         speech = Speech(applicationContext).also { MethodChannel(messenger, "all4one/speech").setMethodCallHandler(it) }
     }
 
@@ -36,6 +43,7 @@ class MainActivity : AudioServiceActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         files.received(intent)
+        live.tapped(intent)
     }
 
     @Deprecated("The replacement needs another activity class")

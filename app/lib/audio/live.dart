@@ -49,6 +49,41 @@ class Live {
     return await _call<bool>('ask') ?? false;
   }
 
+  /// Calls [open] with the id of a book whose notification is tapped, now or to
+  /// start the app.
+  Future<void> listen(void Function(String id) open) async {
+    if (!Platform.isAndroid) return;
+    Future<void> look() async {
+      if (await _call<String>('opened') case final id?) open(id);
+    }
+
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'tapped') await look();
+    });
+    await look();
+  }
+
+  bool get canTell => Platform.isAndroid;
+
+  /// Asks for the permission to say when a book is ready. Only to be called when
+  /// the reader taps "Tell me when it's ready".
+  Future<bool> askToTell() async => canTell && await ask(again: true);
+
+  /// One notification that opens [book] where it was left.
+  Future<void> ready(Item book) async {
+    if (!canTell) return;
+    // Nothing about the books shows while the app has a lock.
+    final hidden = settings.pinHash != null;
+    await _call<void>('ready', {
+      'id': book.id,
+      'title': hidden ? 'Your book is ready' : '${lib.titleOf(book).title} is ready',
+      'text': 'Tap to go on where you were',
+      'channel': 'Ready to listen',
+      'picture': hidden ? null : await artwork(lib.titleOf(book)),
+      'colour': 0xFFF5A524.toSigned(32),
+    });
+  }
+
   Species? get _buddy => settings.buddyOn ? speciesOf(settings.buddy) : null;
 
   final _making = <String, Future<String>>{};

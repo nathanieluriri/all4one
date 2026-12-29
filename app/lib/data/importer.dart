@@ -14,6 +14,7 @@ import '../formats/comic.dart';
 import '../formats/open_book.dart';
 import '../formats/unpack.dart';
 import '../formats/zip.dart' show naturalCompare;
+import '../platform/work.dart';
 import 'library.dart';
 import 'models.dart';
 
@@ -54,16 +55,33 @@ class Importer {
       final report = ImportReport();
       try {
         final jobs = await _plan(paths);
-        for (final (i, j) in jobs.indexed) {
-          state.value = ImportState(i, jobs.length, j.name);
-          await _one(j, move, report);
+        Future<void> all([Progress? progress]) async {
+          for (final (i, j) in jobs.indexed) {
+            if (progress?.stopped ?? false) return;
+            state.value = ImportState(i, jobs.length, j.name);
+            progress?.call(i / jobs.length, 'Book ${i + 1} of ${jobs.length}');
+            await _one(j, move, report);
+          }
         }
+
+        await (_big(jobs) ? Work.run('Adding books', all) : all());
       } finally {
         state.value = null;
         done.complete(report);
       }
     });
     return done.future;
+  }
+
+  /// Whether the reader may well leave the app before these are in.
+  static bool _big(List<_Job> jobs) {
+    if (jobs.length >= 10) return true;
+    var size = 0;
+    for (final f in jobs.expand((j) => j.files)) {
+      final s = FileStat.statSync(f);
+      if (s.type == FileSystemEntityType.file && (size += s.size) > 50 << 20) return true;
+    }
+    return false;
   }
 
   static String extOf(String path) => p.extension(path).replaceFirst('.', '').toLowerCase();

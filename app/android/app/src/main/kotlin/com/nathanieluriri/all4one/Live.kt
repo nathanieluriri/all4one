@@ -21,6 +21,7 @@ import java.util.Calendar
 /** The notifications that aren't the player: the buddy walking through the book,
  * and the daily nudge to read. */
 class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler {
+    var dart: MethodChannel? = null
     private var asked: MethodChannel.Result? = null
     private val kept = HashMap<String, Bitmap?>()
 
@@ -36,6 +37,14 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
             "able" -> result.success(Build.VERSION.SDK_INT >= 36)
             "show" -> {
                 show(activity.applicationContext, call)
+                result.success(null)
+            }
+            "opened" -> {
+                result.success(book)
+                book = null
+            }
+            "ready" -> {
+                ready(activity.applicationContext, call)
                 result.success(null)
             }
             "hide" -> {
@@ -63,6 +72,31 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
         if (code != ASK) return
         asked?.success(grants.firstOrNull() == PackageManager.PERMISSION_GRANTED)
         asked = null
+    }
+
+    /** A tap on the notification of a book that is ready. */
+    fun tapped(intent: Intent?) {
+        val id = intent?.getStringExtra(BOOK) ?: return
+        intent.removeExtra(BOOK)
+        // An app that is still starting asks for it by itself.
+        book = id
+        dart?.invokeMethod("tapped", null)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun ready(c: Context, call: MethodCall) {
+        val id = call.argument<String>("id")!!
+        val go = c.packageManager.getLaunchIntentForPackage(c.packageName)!!.putExtra(BOOK, id)
+        val tap = PendingIntent.getActivity(c, 2, go, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, channel(c, "ready", call.argument<String>("channel")!!, NotificationManager.IMPORTANCE_DEFAULT)) else Notification.Builder(c))
+            .setSmallIcon(R.drawable.ic_listening)
+            .setContentTitle(call.argument<String>("title"))
+            .setContentText(call.argument<String>("text"))
+            .setColor(call.argument<Number>("colour")!!.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(tap)
+        kept(call.argument("picture"), 256)?.let { note.setLargeIcon(it) }
+        manager(c).notify(READY, note.build())
     }
 
     private fun show(context: Context, call: MethodCall) {
@@ -98,6 +132,9 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
     companion object {
         private const val ASK = 71
         private const val WALK = 7101
+        private const val READY = 7104
+        private const val BOOK = "book"
+        private var book: String? = null
 
         fun manager(c: Context) = c.getSystemService(NotificationManager::class.java)!!
 
@@ -123,8 +160,8 @@ class Nudge : BroadcastReceiver() {
         if (!kept.contains("minute")) return
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) {
             val today = Calendar.getInstance().run { get(Calendar.YEAR) * 1000 + get(Calendar.DAY_OF_YEAR) }
-            // An ongoing notification means a book is playing right now.
-            val busy = Live.manager(c).activeNotifications.any { it.isOngoing }
+            // Any other ongoing notification means a book is playing right now.
+            val busy = Live.manager(c).activeNotifications.any { it.isOngoing && it.id != Work.ID }
             if (kept.getInt("read", 0) != today && !busy) post(c)
         }
         plan(c)
