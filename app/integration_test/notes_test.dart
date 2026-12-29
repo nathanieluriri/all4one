@@ -6,6 +6,7 @@ import 'package:all4one/main.dart' as a4;
 import 'package:all4one/ui/app.dart';
 import 'package:all4one/ui/open.dart';
 import 'package:all4one/ui/shell.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -16,7 +17,7 @@ import 'package:path/path.dart' as p;
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  testWidgets('shows what is playing', timeout: const Timeout(Duration(minutes: 5)), (t) async {
+  testWidgets('shows what is playing', timeout: const Timeout(Duration(minutes: 7)), (t) async {
     final dir = Directory.systemTemp.createTempSync('a4notes'), book = Directory(p.join(dir.path, 'Moby-Dick'))..createSync();
     for (final (n, name) in const ['Loomings', 'The Carpet-Bag', 'The Spouter-Inn', 'The Counterpane', 'Breakfast', 'The Street'].indexed) {
       File(p.join(book.path, '0${n + 1} $name.wav')).writeAsBytesSync(_hum(240 + n * 45));
@@ -40,9 +41,16 @@ void main() {
     await app.player.nextChapter();
     await app.player.seekInChapter(95000);
     await wait(3);
+    debugPrint('artwork ${await app.live.artwork(i)}');
     await app.live.nudge();
+    if (Platform.isAndroid) {
+      final soon = DateTime.now().add(const Duration(minutes: 1));
+      await const MethodChannel('all4one/live').invokeMethod<void>('nudge', {
+        'minute': soon.hour * 60 + soon.minute, 'done': false, 'title': 'Inko saved your place', 'text': '${i.title} · 34% read. A few pages keep the habit going.', 'picture': await app.live.banner(i), //
+      });
+    }
     debugPrint('NOTES');
-    await wait(75);
+    await wait(150);
     expect(app.player.playing, isTrue);
     await app.player.close();
   });
