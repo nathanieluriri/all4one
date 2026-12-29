@@ -45,6 +45,7 @@ flutter:
   uses-material-design: true
   shaders:
     - shaders/soap.frag
+    - shaders/pixel.frag
   assets:
     - assets/fonts/OFL-RedditSans.txt
     - assets/fonts/OFL-atkinsonhyperlegiblenext.txt
@@ -55,8 +56,6 @@ flutter:
     - assets/words/
     - assets/motion/cartoon/
     - assets/motion/cockpit/
-  shaders:
-    - shaders/pixel.frag
   fonts:
     - family: Reddit Sans
       fonts:

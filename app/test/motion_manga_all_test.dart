@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:all4one/motion/art.dart';
 import 'package:all4one/motion/controls.dart';
 import 'package:all4one/motion/film.dart';
 import 'package:all4one/motion/gallery.dart';
@@ -110,6 +111,7 @@ void main() {
     while (to == null ? !run.over : run.t < to - 1e-6) {
       run.step(1 / 60);
       await t.pump(const Duration(microseconds: 16667));
+      if (ArtBook.busy) await t.runAsync(ArtBook.settled);
       each?.call();
     }
     return key;
