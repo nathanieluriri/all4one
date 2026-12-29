@@ -446,6 +446,11 @@ mixin Painted<W extends StatefulWidget> on FxControl<W> {
   @override
   void didUpdateWidget(W old) {
     super.didUpdateWidget(old);
+    refresh();
+  }
+
+  /// Looks at [role] and [pictures] again. A control that wants others now without new data calls it itself.
+  void refresh() {
     final last = _next ?? _shown!;
     if (last.role == role && _same(last.names, pictures)) return;
     _next?.leave();

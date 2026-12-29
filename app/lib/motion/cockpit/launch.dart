@@ -241,7 +241,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
   void _paint(Canvas c, Size size, FxColors p) {
     final art = this.art;
     if (art == null) return;
-    final f = twelfth(_t), live = lively, on = _on, off = live && _p > 0 && !_gone ? shake(_t, size.width * .012 * _p) : Offset.zero;
+    final f = twelfth(_t), live = lively, off = live && _p > 0 && !_gone ? shake(_t, size.width * .012 * _p) : Offset.zero;
     onPanel(c, art, 'launch', size, (deck) {
       final u = deck.u;
       c.translate(off.dx, off.dy);
@@ -253,7 +253,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
           ..mount('caution')
           ..caution()
           ..mount('launch-strip');
-        _block(c, deck, on);
+        _block(c, deck);
         if (_p > .5 && !_gone && live && f % 4 < 2) glow(c, deck.at('caution').inflate(8 * u), role.light);
         _screen(c, deck, f, live);
         final cells = deck.spots('launch-strip', 'lamps'), n = _gone ? 10 : (_p * 10).round(), color = d.work == Work.failed ? FxRole.danger.light : (_done ? FxRole.done.light : role.light);
@@ -271,7 +271,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
   }
 
   /// The button, its lid, and the light that gathers in it.
-  void _block(Canvas c, Deck deck, bool on) {
+  void _block(Canvas c, Deck deck) {
     final at = deck.at('launch-open'), k = _lid.x;
     if (k < .12) {
       // Both pictures stand on the same foot.
@@ -330,7 +330,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
   void _screen(Canvas c, Deck deck, int f, bool live) {
     final failed = d.work == Work.failed && !_gone, holding = _p > .02 && !_gone, color = failed ? FxRole.danger.light : (_done ? FxRole.done.light : role.light), blink = !live || _idle > 2 || f % 6 < 4;
     final flash = live && ((_gone && !_busy && _since < 2.4 && f % 4 < 2) || (holding && _held && _p > .66 && f % 4 < 2));
-    Screen.draw(c, deck.spot('crt', 'glass'), wide: 220, color: color, flash: flash, t: live && (holding || _gone || _idle < 2) ? _t : null, draw: (s) {
+    Screen.draw(c, deck.spot('crt', 'glass'), wide: 220, color: _on ? color : color.withValues(alpha: .5), flash: flash, t: live && (holding || _gone || _idle < 2) ? _t : null, draw: (s) {
       if (holding && live) s.c.translate(((hash(f * 1.3) - .5) * 5 * _p).roundToDouble(), 0);
       final lit = _gone ? 20 : (_p * 20).round();
       for (var i = 0; i < 20; i++) {

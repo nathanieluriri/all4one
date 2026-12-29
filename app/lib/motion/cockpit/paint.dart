@@ -28,6 +28,9 @@ double hash(double n) {
 /// The light of lamps and screens: the colour of the role, amber for a warning, red for danger, green when it is done.
 extension CockpitLight on FxRole {
   Color get light => switch (this) { FxRole.read => const Color(0xFFB79CFF), FxRole.listen => const Color(0xFFFFC15C), FxRole.danger => const Color(0xFFFF6A66), FxRole.done => const Color(0xFF63E6A5) };
+
+  /// The same behind the cream of a key, for [lit], which takes much of its colour away.
+  Color get dye => switch (this) { FxRole.read => const Color(0xFF9A76FF), FxRole.listen => const Color(0xFFFFB138), FxRole.danger => const Color(0xFFFF5B56), FxRole.done => const Color(0xFF52DB96) };
 }
 
 /// One frame of a panel: the page of the original, [width] wide, with its parts where they were.
@@ -58,7 +61,7 @@ class Deck {
   List<Offset> points(String part, String name, {Rect? on}) => [for (final p in art.drawing(part).points(name)) (on ?? at(part)).let((r) => Offset(r.left + p.dx * r.width, r.top + p.dy * r.height))];
   static Rect _in(Rect r, Rect p) => Rect.fromLTWH(r.left + p.left * r.width, r.top + p.top * r.height, p.width * r.width, p.height * r.height);
 
-  static final _shade = Paint()
+  static final shade = Paint()
     ..filterQuality = FilterQuality.low
     ..colorFilter = const ColorFilter.mode(Color(0x8C04060E), BlendMode.srcIn);
 
@@ -66,17 +69,17 @@ class Deck {
   /// puts it somewhere else.
   void mount(String part, {Rect? on, String? as, bool shadow = true}) {
     final to = on ?? at(part), name = as ?? part;
-    if (shadow) art.draw(c, name, to.translate(0, max(1, 5 * u * 1.6)), paint: _shade);
+    if (shadow) art.draw(c, name, to.translate(0, max(1, 5 * u * 1.6)), paint: shade);
     art.draw(c, name, to);
   }
 
-  /// Draws only [from] of a part, a rectangle in parts of it, into [to].
-  void slice(String part, Rect from, Rect to) {
+  /// Draws only [from] of a part, a rectangle in parts of it, into [to]. Two that touch leave no gap.
+  void slice(String part, Rect from, Rect to, {Paint? paint}) {
     final w = to.width / from.width, h = to.height / from.height;
     c
       ..save()
-      ..clipRect(to);
-    art.draw(c, part, Rect.fromLTWH(to.left - from.left * w, to.top - from.top * h, w, h));
+      ..clipRect(to, doAntiAlias: false);
+    art.draw(c, part, Rect.fromLTWH(to.left - from.left * w, to.top - from.top * h, w, h), paint: paint);
     c.restore();
   }
 
@@ -185,10 +188,15 @@ void lamp(Canvas c, Offset at, double r, Color color, {Rect? cell}) {
     ..restore();
 }
 
-/// Light that falls on a plate or a sign for a moment, in steps.
+/// Light that falls on a plate or a sign for a moment, in steps. It makes what it falls on brighter, and a wide plate is
+/// lit in its own shape.
 void glow(Canvas c, Rect r, Color color, {double strong = 1}) {
-  for (final (grow, a) in const [(1.0, .10), (.8, .14), (.6, .18), (.4, .22)]) {
-    c.drawOval(Rect.fromCenter(center: r.center, width: r.width * grow, height: r.height * grow), flat(color.withValues(alpha: a * strong)));
+  final plate = r.width > r.height * 1.7, edge = r.shortestSide;
+  for (final (grow, a) in const [(0.0, .16), (.09, .18), (.17, .2), (.25, .22)]) {
+    final light = Paint()
+      ..color = color.withValues(alpha: a * strong)
+      ..blendMode = BlendMode.screen;
+    plate ? c.drawRRect(RRect.fromRectAndRadius(r.deflate(edge * grow * .8), Radius.circular(edge * (.3 - grow * .5))), light) : c.drawOval(r.deflate(edge * grow), light);
   }
 }
 
