@@ -340,7 +340,7 @@ class Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final file = app.lib.coverPath(item);
+    final file = item.cover == null ? null : app.lib.coverPath(item);
     final poster = CustomPaint(
       size: Size(width, width * 1.5),
       painter: _PosterPainter(
