@@ -144,7 +144,8 @@ class Narrator extends Sound {
     await jump(s ?? s0, o ?? o0);
   }
 
-  Future<void> jump(int s, int o) async {
+  /// While paused, it can move there without a [start].
+  Future<void> jump(int s, int o, {bool start = true}) async {
     final d = doc;
     if (d == null) return;
     final round = ++_round;
@@ -163,11 +164,11 @@ class Narrator extends Sound {
     while (_at > 0 && _list[_at - 1].start == _list[_at].start) {
       _at--;
     }
-    if (_list.isEmpty) return _section(1, round);
-    await _say(round);
+    if (_list.isEmpty) return _section(1, round, start);
+    await _say(round, start);
   }
 
-  Future<void> _section(int dir, int round) async {
+  Future<void> _section(int dir, int round, [bool start = true]) async {
     final d = doc!;
     var s = section + dir;
     while (s >= 0 && s < d.sections) {
@@ -177,7 +178,7 @@ class Narrator extends Sound {
         section = s;
         _list = l;
         _at = dir > 0 ? 0 : l.length - 1;
-        return _say(round);
+        return _say(round, start);
       }
       s += dir;
     }
@@ -265,10 +266,10 @@ class Narrator extends Sound {
         return readClip(file.path);
       }();
 
-  Future<void> _say(int round) async {
+  Future<void> _say(int round, [bool start = true]) async {
     final x = _list[_at];
     waiting = true;
-    playing = true;
+    playing = start;
     problem = null;
     words = const [];
     _stopClock(0);
@@ -292,7 +293,7 @@ class Narrator extends Sound {
     words = timeWords(x.text, clip.ms, clip.quiet, clip.weights);
     final m = await _engine();
     waiting = false;
-    _sitting?.go();
+    if (playing) _sitting?.go();
     _sitting?.tick();
     await m.open(mk.Media(Uri.file(clip.path).toString()), play: playing);
     await m.setRate(speed);
@@ -356,6 +357,7 @@ class Narrator extends Sound {
     if (item == null || playing) return;
     if (_mk == null || _length == 0 || (_mk!.state.completed && !waiting)) return _say(++_round);
     playing = true;
+    if (waiting) return notifyListeners();
     _sitting?.go();
     _clock.start();
     notifyListeners();
@@ -380,10 +382,10 @@ class Narrator extends Sound {
     var to = head(_at);
     if (by < 0) to = to == 0 ? -1 : head(to - 1);
     if (by > 0) to = _list.lastIndexWhere((x) => x.start == _list[_at].start) + 1;
-    if (to < 0) return _section(-1, round);
-    if (to >= _list.length) return _section(1, round);
+    if (to < 0) return _section(-1, round, playing);
+    if (to >= _list.length) return _section(1, round, playing);
     _at = to;
-    await _say(round);
+    await _say(round, playing);
   }
 
   @override
@@ -396,7 +398,7 @@ class Narrator extends Sound {
     final d = doc;
     if (d == null || chapter + 1 >= d.chapters.length) return;
     final c = d.chapters[chapter + 1];
-    await jump(c.a, c.b);
+    await jump(c.a, c.b, start: playing);
   }
 
   @override
@@ -406,7 +408,7 @@ class Narrator extends Sound {
     final here = d.chapters[chapter];
     final start = here.a == section && _at < _list.length && _list.take(_at).where((x) => x.from >= here.b).length < 2;
     final c = d.chapters[max(0, start ? chapter - 1 : chapter)];
-    await jump(c.a, c.b);
+    await jump(c.a, c.b, start: playing);
   }
 
   @override

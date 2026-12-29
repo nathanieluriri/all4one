@@ -32,6 +32,7 @@ import 'buddies.dart';
 import 'contents_panel.dart';
 import 'found.dart';
 import 'guide.dart';
+import 'listening_settings.dart' show openBuddies;
 import 'marks_sheet.dart';
 import 'narration_bar.dart';
 import 'open.dart';
@@ -1032,13 +1033,6 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                 item.title,
                 sub: name,
                 actions: [
-                  IconBtn(
-                    A4Icons.bookmark,
-                    _bookmark != null ? 'Take the bookmark off' : 'Bookmark this page',
-                    _toggleBookmark,
-                    filled: _bookmark != null,
-                    color: _bookmark != null ? c.accent : c.text2,
-                  ),
                   Builder(
                     builder: (context) => IconBtn(
                       A4Icons.ellipsisVertical,
@@ -1047,6 +1041,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                         MenuItem('Contents', A4Icons.list, _contents),
                         MenuItem('Find words', A4Icons.search, () => _contents(search: true)),
                         MenuItem('Text and page', A4Icons.type, () => openSheet<void>(this.context, (_) => const _LookSheet(), tall: true)),
+                        MenuItem('Reading buddy', A4Icons.sparkles, () => openBuddies(this.context)),
                         MenuItem('Highlights and bookmarks', A4Icons.highlighter, _openMarks),
                         MenuItem('Stop reading aloud', A4Icons.x, _hush),
                       ]),

@@ -114,6 +114,16 @@ List<Widget> buddyRows(BuildContext context, Settings s) => [
           A4Row('Follow Reduce motion', sub: 'When your device asks for less motion, the buddy stays at the start of the line', on: s.buddyReduceMotion, onTap: () => s.set('buddyReduceMotion', !s.buddyReduceMotion)),
         ];
 
+/// The buddies over the player or a page, so a new one shows there at once.
+Future<void> openBuddies(BuildContext context) => openSheet<void>(
+      context,
+      (_) => ListenableBuilder(
+        listenable: app.settings,
+        builder: (context, _) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [const SheetTitle('Reading buddy'), ...buddyRows(context, app.settings)]),
+      ),
+      tall: true,
+    );
+
 class BuddySettings extends StatelessWidget {
   const BuddySettings({super.key});
   @override

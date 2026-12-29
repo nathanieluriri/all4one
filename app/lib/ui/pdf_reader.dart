@@ -22,6 +22,7 @@ import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'found.dart';
+import 'listening_settings.dart' show openBuddies;
 import 'marks_sheet.dart';
 import 'narration_bar.dart';
 import 'pdf_reflow.dart';
@@ -981,6 +982,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                   MenuItem('Find words', A4Icons.search, () => _contents(search: true)),
                   MenuItem(_reflow ? 'Text and page' : 'Page view', A4Icons.type, () => openSheet<void>(this.context, (_) => _PdfLook(this), tall: true)),
                   MenuItem(_reflow ? 'Show the pages as printed' : 'Fit the text to the screen', A4Icons.wrapText, () => _setReflow(!_reflow)),
+                  MenuItem('Reading buddy', A4Icons.sparkles, () => openBuddies(this.context)),
                   MenuItem('Stop reading aloud', A4Icons.x, _hush),
                 ]),
                 color: c.text2,

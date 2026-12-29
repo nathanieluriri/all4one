@@ -123,7 +123,9 @@ class Nudge : BroadcastReceiver() {
         if (!kept.contains("minute")) return
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) {
             val today = Calendar.getInstance().run { get(Calendar.YEAR) * 1000 + get(Calendar.DAY_OF_YEAR) }
-            if (kept.getInt("read", 0) != today) post(c)
+            // An ongoing notification means a book is playing right now.
+            val busy = Live.manager(c).activeNotifications.any { it.isOngoing }
+            if (kept.getInt("read", 0) != today && !busy) post(c)
         }
         plan(c)
     }

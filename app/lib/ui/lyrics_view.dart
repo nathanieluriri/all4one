@@ -13,6 +13,7 @@ import 'app.dart';
 import 'buddies.dart';
 import 'fall.dart';
 import 'guide.dart';
+import 'listening_settings.dart' show openBuddies;
 import 'widgets.dart';
 
 /// The words of a chapter, a line at a time. Only the line being said is lit,
@@ -354,6 +355,12 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     return widget.back(((box?.localToGlobal(Offset(0, y)).dy ?? y) / MediaQuery.sizeOf(context).height).clamp(0, 1));
   }
 
+  /// The feet stand on top of the letters of the row being said.
+  double get _feet {
+    final w = _walker!;
+    return w.hopping ? _ground(w.hopFrom) + (_ground(w.hopTo) - _ground(w.hopFrom)) * w.hopPart : _ground(w.at.dy);
+  }
+
   void _tap(double y) {
     var top = _start, i = _anchor;
     while (y < top - _space / 2 && i > 0) {
@@ -392,7 +399,16 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
           },
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => _tap(d.localPosition.dy),
+            onTapUp: (d) {
+              final b = _walker;
+              if (b != null && b.shown && b.bounds.shift(Offset(left, _feet - b.at.dy)).contains(d.localPosition)) {
+                b.cheer();
+                _beat.wake();
+                unawaited(openBuddies(context));
+                return;
+              }
+              _tap(d.localPosition.dy);
+            },
             onVerticalDragStart: (_) {
               _fling = 0;
               _loose();
@@ -519,9 +535,7 @@ class _BuddyPainter extends CustomPainter {
     _word(canvas);
     final w = s._walker;
     if (w == null || !w.shown) return;
-    // The feet stand on top of the letters of the row being said.
-    final y = w.hopping ? s._ground(w.hopFrom) + (s._ground(w.hopTo) - s._ground(w.hopFrom)) * w.hopPart : s._ground(w.at.dy);
-    canvas.translate(left, y - w.at.dy);
+    canvas.translate(left, s._feet - w.at.dy);
     w.paint(canvas, day: !(s._colors?.dark ?? true));
   }
 

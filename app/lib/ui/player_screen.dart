@@ -22,6 +22,7 @@ import 'covers.dart';
 import 'fall.dart';
 import 'guide.dart';
 import 'item_actions.dart';
+import 'listening_settings.dart' show openBuddies;
 import 'lyrics_view.dart';
 import 'marks_sheet.dart';
 import 'matching.dart';
@@ -179,6 +180,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _more(BuildContext context) => openMenu(context, [
         MenuItem('Speed and sound', A4Icons.gauge, () => openSheet<void>(this.context, (_) => const SoundSheet())),
+        MenuItem('Reading buddy', A4Icons.sparkles, () => openBuddies(this.context)),
         MenuItem('Bookmark this moment', A4Icons.bookmark, _bookmark),
         if (p.text != null) MenuItem('Read from here', A4Icons.bookOpen, _read),
         MenuItem('Book page', A4Icons.info, () {
@@ -640,7 +642,9 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
           final b = _walker;
           if (b != null && d.localPosition.dy < _railAt - 14 && b.bounds.shift(const Offset(28, _railAt)).inflate(4).contains(d.localPosition)) {
             b.cheer();
-            return _beat.wake();
+            _beat.wake();
+            unawaited(openBuddies(context));
+            return;
           }
           at(d.localPosition.dx, end: true);
         },
