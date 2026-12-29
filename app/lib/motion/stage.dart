@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -15,17 +16,20 @@ typedef Draw = void Function(Canvas c, double k, double t);
 
 class _Piece {
   _Piece(this.life, this.draw);
-  final double life;
+  double life;
   final Draw draw;
   double t = 0;
+
+  /// It shrinks away in no time, to make room.
+  void hurry() => life = min(life, t + .07);
 }
 
 /// Paper that pieces live on for a moment, in the coordinates of the control it belongs to.
 class Sheet extends ChangeNotifier {
-  Sheet({this.over = false, this.where, this.box, this.may}) : _own = false;
+  Sheet({this.over = false, this.where, this.box, this.may, this.saying}) : _own = false;
 
   /// One that somebody else moves on with [step] and paints. The stage doesn't know it.
-  Sheet.own() : over = false, where = null, box = null, may = null, _own = true;
+  Sheet.own() : over = false, where = null, box = null, may = null, saying = null, _own = true;
   final bool _own;
 
   /// In front of the whole app, or behind its control.
@@ -33,6 +37,10 @@ class Sheet extends ChangeNotifier {
   final Offset? Function()? where;
   final Size? Function()? box;
   final bool Function()? may;
+
+  /// Who speaks here. Of all that share it one word stands at a time.
+  final Said Function()? saying;
+  late final Said _mine = Said();
   final _live = <_Piece>[];
   Offset _at = Offset.zero;
   bool get busy => _live.isNotEmpty;
@@ -41,14 +49,35 @@ class Sheet extends ChangeNotifier {
   /// Where its corner lies in the app. Stays where it was once the control is gone.
   Offset get at => _at = where?.call() ?? _at;
 
-  void add(double life, Draw draw) {
-    if (_own) return _live.add(_Piece(life, draw));
-    if (!open || stage.pieces >= stage.most) return;
-    _at = at;
-    _live.add(_Piece(life, draw));
-    stage.pieces++;
-    stage._sheets.add(this);
-    stage.wake();
+  void add(double life, Draw draw) => _add(life, draw);
+
+  /// A word: the one that still stands gives way to it.
+  void say(double life, Draw draw) {
+    final all = saying?.call() ?? _mine;
+    all._word?.hurry();
+    all._word = _add(life, draw) ?? all._word;
+  }
+
+  /// A blade or a burst: those of an earlier reaction give way to it, not those that were drawn with it.
+  void cut(double life, Draw draw) {
+    final p = _add(life, draw);
+    if (p == null) return;
+    (saying?.call() ?? _mine)._blades
+      ..removeWhere((p) => p.t >= p.life)
+      ..add(p);
+  }
+
+  _Piece? _add(double life, Draw draw) {
+    final p = _Piece(life, draw);
+    if (!_own) {
+      if (!open || stage.pieces >= stage.most) return null;
+      _at = at;
+      stage.pieces++;
+      stage._sheets.add(this);
+      stage.wake();
+    }
+    _live.add(p);
+    return p;
   }
 
   void step(double dt) {
@@ -79,6 +108,25 @@ class Sheet extends ChangeNotifier {
     clear();
     stage._sheets.remove(this);
     super.dispose();
+  }
+}
+
+/// What was said last and how often in a row, by a control or by several that take turns, like notes.
+class Said {
+  _Piece? _word;
+  final _blades = <_Piece>[];
+  int _quick = 0, _rest = -1;
+  double _struck = -9;
+
+  double _strike() {
+    _quick = _rest == stage.rests && stage.now >= _struck && stage.now - _struck < .6 ? _quick + 1 : 1;
+    _rest = stage.rests;
+    _struck = stage.now;
+    for (final b in _blades) {
+      b.hurry();
+    }
+    _blades.clear();
+    return switch (_quick) { 1 => 1, 2 => .74, 3 => .56, 4 => 1.32, _ => .5 };
   }
 }
 
@@ -155,6 +203,7 @@ class FxStage {
   /// Everything in the air goes, and what comes next is the same each time for the same [seed].
   void reset([int? seed]) {
     now = 0;
+    rests++;
     if (seed != null) random = Random(seed);
     _later = [];
     clear();
@@ -427,16 +476,17 @@ class Spring {
 /// Gives a control the clock and two sheets, one in front of the app and one behind its child. Everything is thrown in
 /// the control's own coordinates: 0, 0 is its top left corner, also while its list scrolls.
 mixin FxControl<W extends StatefulWidget> on State<W> {
-  late final Sheet _over = Sheet(over: true, where: () => spot, box: () => box, may: () => lively);
-  late final Sheet _behind = Sheet(may: () => lively);
+  late final Sheet _over = Sheet(over: true, where: () => spot, box: () => box, may: () => lively && seen, saying: () => said);
+  late final Sheet _behind = Sheet(may: () => lively && seen, saying: () => said);
   final _frame = FxFrame();
 
   /// Says that [move] ran, for painters and builders that show something it changed.
   Listenable get frame => _frame;
   Duration? _touched;
   double _power = 1;
-  int _quick = 0, _rest = -1;
-  double _struck = -9;
+
+  /// Shared by controls that follow each other, so that together they are as quiet as one.
+  late final Said said = Said();
 
   FxRole get role;
   FxColors get colors => role.colors(context.c);
@@ -495,17 +545,35 @@ mixin FxControl<W extends StatefulWidget> on State<W> {
     return b.localToGlobal(Offset.zero, ancestor: to != null && to.attached ? to : null);
   }
 
+  /// False while it is scrolled out of its list, cut off or put away: then nothing is thrown or shouted by it.
+  bool get seen {
+    final b = mounted && !_out ? context.findRenderObject() : null;
+    if (b is! RenderBox || !b.attached || !b.hasSize) return false;
+    if (b.size.isEmpty) return true;
+    RenderObject from = b;
+    var left = Offset.zero & b.size;
+    final wide = min(left.width / 2, 20), high = min(left.height / 2, 20);
+    bool cut(Rect by) => (left = left.intersect(by)).width < wide || left.height < high;
+    for (var p = b.parent; p != null && p is! RenderView; p = p.parent) {
+      if (!p.paintsChild(from)) return false;
+      final clip = p.describeApproximatePaintClip(from), way = Matrix4.identity();
+      p.applyPaintTransform(from, way);
+      left = MatrixUtils.transformRect(way, left);
+      if (clip != null && cut(clip)) return false;
+      from = p;
+    }
+    final screen = stage._box;
+    return screen == null || !screen.attached || !screen.hasSize || !cut(screen.localToGlobal(Offset.zero) & screen.size);
+  }
+
   /// Runs it on the beat, unless the control is gone by then.
   void after(double seconds, VoidCallback run) => stage.later(seconds, () => mounted ? run() : null, this);
 
   /// Begins a reaction. Quick repeats get smaller, and the fourth quick one is a big one. All that is thrown until the
   /// next call has this size. 0 when nothing will be seen.
   double strike() {
-    if (!lively) return 0;
-    _quick = _rest == stage.rests && stage.now - _struck < .6 ? _quick + 1 : 1;
-    _rest = stage.rests;
-    _struck = stage.now;
-    return _power = switch (_quick) { 1 => 1, 2 => .74, 3 => .56, 4 => 1.32, _ => .5 };
+    if (!lively || !seen) return 0;
+    return _power = said._strike();
   }
 
   Fx get front => Fx(_over, colors, _power);
@@ -514,13 +582,14 @@ mixin FxControl<W extends StatefulWidget> on State<W> {
   /// Tells the buddy.
   void shout([Offset at = Offset.zero, bool cut = false]) {
     final o = spot;
-    if (o != null && lively && stage.strength.loud) stage.hits.value = Hit(o + at, _power, cut: cut);
+    if (o != null && lively && seen && stage.strength.loud) stage.hits.value = Hit(o + at, _power, cut: cut);
   }
 
   @override
   void initState() {
     super.initState();
     stage._all.add(this);
+    _behind.addListener(_stirred);
   }
 
   @override
@@ -534,6 +603,13 @@ mixin FxControl<W extends StatefulWidget> on State<W> {
     _behind.dispose();
     _frame.dispose();
     super.dispose();
+  }
+
+  // Whoever paints the sheet behind itself only looks at [frame], and its springs may be at rest long before the last
+  // cloud is gone.
+  void _stirred() {
+    if (WidgetsBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) return _frame.next();
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _frame.next() : null);
   }
 
   /// Paints what was thrown behind the control, for one that paints itself with [frame].

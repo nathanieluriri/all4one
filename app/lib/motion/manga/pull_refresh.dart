@@ -36,7 +36,7 @@ class _MangaPullRefreshState extends State<MangaPullRefresh> with FxControl {
 
   PullData get d => widget.data;
   @override
-  FxRole get role => FxRole.read;
+  FxRole get role => d.role;
   double get _gap => max(0, d.pull * d.room);
 
   @override
@@ -155,21 +155,20 @@ class _MangaPullRefreshState extends State<MangaPullRefresh> with FxControl {
               ..cubicTo(cx + neck - band, mid - waist * .92, m + top * .44 - band * .5, 0, m + top, 0),
             flat(p.shade));
       }
-      _hole(c, a, p, size, edge, [edge]);
+      _hole(c, a, p, size, edge, [edge], from: side < 0 ? 0 : 5);
     }
   }
 
   /// What is seen behind the page, with the shadow that the page throws on it.
-  void _hole(Canvas c, A4Colors a, FxColors p, Size size, Path hole, List<Path> edges) {
+  /// It falls in from above, and [from] the left only where the neck stands there: the screen itself throws none.
+  void _hole(Canvas c, A4Colors a, FxColors p, Size size, Path hole, List<Path> edges, {double from = 0}) {
     final wide = Path.from(hole)..close();
     c
       ..save()
       ..clipRect(Rect.fromLTRB(0, -_corner, size.width, size.height * 3))
       ..drawPath(wide, flat(a.dark ? p.deep : p.shade))
       ..clipPath(wide)
-      ..drawPath(wide.shift(const Offset(5, 6)), flat(role.box(a)))
-      // The screen goes on beside the gap, so no shadow falls in from there.
-      ..drawRect(Rect.fromLTRB(0, 6, 6, max(6, _gap)), flat(role.box(a)))
+      ..drawPath(wide.shift(Offset(from, 6)), flat(role.box(a)))
       ..restore();
     for (final e in edges) {
       c.drawPath(e, pen(mangaInk(a, p), 2.4, round: false));
@@ -300,7 +299,7 @@ class _PageState extends State<_Page> with FxControl {
           decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(9)),
           child: Row(children: [Expanded(child: Text(a, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelL.copyWith(color: c.text))), Text(b, style: T.bodyS.copyWith(color: c.text2))]),
         );
-    final now = PullData(_pull.x, busy: _busy, done: _done, label: _busy ? 'Looking' : (_pull.x >= 1 ? 'Let go' : 'Pull down'));
+    final now = PullData(_pull.x, busy: _busy, done: _done, label: _busy ? 'Looking' : (_pull.x >= 1 ? 'Let go' : 'Pull down'), role: role);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: _drag,

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:all4one/buddy/buddy.dart';
 import 'package:all4one/motion/art.dart';
+import 'package:all4one/motion/control.dart';
 import 'package:all4one/motion/controls.dart';
 import 'package:all4one/motion/film.dart';
 import 'package:all4one/motion/fx.dart';
@@ -25,8 +26,15 @@ void main() {
   final themes = list('THEME', 'dark'), roles = list('ROLE', 'read'), langs = list('WORDS', 'en'), strengths = list('STRENGTH', 'normal');
   final at = env['AT']?.split(',').map(double.parse).toList(), dpr = double.parse(env['DPR'] ?? '1.5');
   final buddy = env['BUDDY'] == null ? null : Species.values.byName(env['BUDDY']!);
+  final taps = env['TAPS']?.trim().split(RegExp(r'\s*;\s*')).map((s) => s.split(' ').map(double.parse).toList());
+  Control pressed(Control c) {
+    final f = c.film!;
+    if (taps == null) return c;
+    return Control(c.style, c.name, words: c.words, skins: c.skins, leave: c.leave, film: Film(f.data, acts: [for (final p in taps) ...tap(p[0], x: p[1], y: p[2], hold: .05)], shots: f.shots, size: f.size, width: f.width, start: f.start, pose: f.pose, show: f.show));
+  }
+
   final wanted = [
-    for (final c in controls.values) if (c.ready && c.film != null && ids.any((i) => i == c.style.name || i == c.id)) c,
+    for (final c in controls.values) if (c.ready && c.film != null && ids.any((i) => i == c.style.name || i == c.id)) pressed(c),
     for (final c in pieceControls) if (ids.any((i) => i == 'fx' || i == 'fx.${c.name}')) c,
   ];
 
@@ -53,6 +61,7 @@ void main() {
               final film = c.film!, key = GlobalKey<FilmPageState>(), shot = GlobalKey(), colors = switch (theme) { 'light' => A4Colors.day, 'black' => A4Colors.black, _ => A4Colors.night };
               Words.use(lang);
               await t.runAsync(() => buddyShelf.need(buddy ?? Species.silk));
+              t.platformDispatcher.textScaleFactorTestValue = double.parse(env['TEXT'] ?? '1');
               t.view
                 ..physicalSize = film.size * dpr
                 ..devicePixelRatio = dpr;

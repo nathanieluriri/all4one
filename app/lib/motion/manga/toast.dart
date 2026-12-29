@@ -50,6 +50,11 @@ class _MangaToastState extends State<MangaToast> with FxControl {
   @override
   FxRole get role => d.role;
 
+  // Every note is a new one of these, but notes in a row must get quieter like presses in a row.
+  static final _notes = Said();
+  @override
+  Said get said => _notes;
+
   @override
   void initState() {
     super.initState();
@@ -122,7 +127,7 @@ class _MangaToastState extends State<MangaToast> with FxControl {
       ..puff(Offset(s.width + 26, s.height * .8), size: 7.5, n: 3, v: const Offset(26, -12), life: .6)
       ..ticks(Offset(left + s.width * .62, low + 5), dir: .5, n: 2, r: 4, len: 16)
       ..wob(Offset(s.width + 24, s.height * .4))
-      ..sfx('zuza', Offset(left + s.width * .5 - 40, -30), or: Offset(left + s.width * .5 - 40, s.height + 34), size: 124, rot: -.1, look: WordLook.dotted);
+      ..sfx('zuza', Offset(left + s.width * .5 - 40, -30), or: Offset(left + s.width * .5 - 40, s.height + 34), size: 104, rot: -.1, life: .5, look: WordLook.dotted);
     for (final x in const [-2.0, 30.0, 66.0, 96.0]) {
       front.puff(Offset(left + x, low + 8), size: rnd(8, 13) * (x > 60 ? .7 : 1), n: 4, v: Offset(-rnd(20, 44), rnd(2, 9)), life: rnd(.65, .95));
     }

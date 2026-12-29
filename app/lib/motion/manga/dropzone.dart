@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../kit.dart';
 
 final mangaDropzone = Control(
@@ -60,6 +62,9 @@ class _MangaDropzoneState extends State<MangaDropzone> with FxControl {
   double _stones = 0, _held = 0, _said = -9;
   int _go = 0;
 
+  /// Names that were given up, until they are taken away: they must not strike again.
+  List<String>? _forgot;
+
   DropData get d => widget.data;
   @override
   FxRole get role => FxRole.read;
@@ -76,11 +81,12 @@ class _MangaDropzoneState extends State<MangaDropzone> with FxControl {
   @override
   void didUpdateWidget(MangaDropzone old) {
     super.didUpdateWidget(old);
-    if (d.names.isNotEmpty && old.data.names.isEmpty) return _strike();
+    if (d.names.isNotEmpty && !listEquals(d.names, _forgot ?? old.data.names)) return _strike();
+    if (d.names.isEmpty) _forgot = null;
     if (d.over == old.data.over) return;
     if (d.over) {
       _hover();
-    } else if (d.names.isEmpty && !_done && _names.isEmpty) {
+    } else if (_names.isEmpty) {
       _leave();
     }
     wake();
@@ -92,6 +98,11 @@ class _MangaDropzoneState extends State<MangaDropzone> with FxControl {
 
   void _hover() {
     _go++;
+    // The next files are here before the last ones have gone: those were named, so whoever waits is told now.
+    if (_names.isNotEmpty) {
+      _forgot = _names;
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? d.onGone?.call() : null);
+    }
     _names = const [];
     _done = _flash = false;
     _ok.x = _ok.to = _doc.x = _doc.to = 0;

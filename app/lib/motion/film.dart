@@ -42,7 +42,7 @@ class ControlLiveState extends State<ControlLive> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: toy,
+        listenable: Listenable.merge([toy, toy.text]),
         builder: (context, _) => film.show?.call(context, toy) ?? widget.control.wear(film.data(toy)) ?? const SizedBox(),
       );
 }

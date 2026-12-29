@@ -283,11 +283,12 @@ class Fx {
 
   /// A star that jumps out and is eaten up from inside.
   void burst(Offset at, {double r = 44, int spikes = 13, double life = .34}) {
+    if (!_loud) return;
     r *= scale;
     final tips = [for (var i = 0; i < spikes * 2; i++) i.isOdd ? rnd(.34, .5) : rnd(.75, 1.15)], turn = rnd(tau);
     final pins = [for (var i = 0; i < 8; i++) (a: i / 8 * tau + rnd(.5), l: rnd(1.25, 1.75), w: rnd(.03, .055))];
     Path star(double r, double by, double inner) => poly([for (final (i, m) in tips.indexed) at + polar(turn + by + i / tips.length * tau, r * m * (i.isOdd ? inner : 1))]);
-    add(life, (c, k, t) {
+    layer.cut(life, (c, k, t) {
       final R = r * out(clamp01(k / .3)), hollow = 1 + (1 - fall(k, .35)) * 1.3, from = R * .6 * min(1.9, hollow);
       final needles = Path(), big = star(R * 1.16, .19, hollow);
       for (final n in pins) {
@@ -298,7 +299,7 @@ class Fx {
         ..drawPath(big, flat(p.shade))
         ..drawPath(big, pen(p.line, 1.2));
       cel(c, star(R * .84, 0, hollow), p, lw: 1.4);
-    }, loud: true);
+    });
   }
 
   /// Chips of stone that tumble and fall.
@@ -403,10 +404,11 @@ class Fx {
 
   /// A curved cut with a white core, [flip] -1 bends it the other way.
   void slash(Offset at, {double len = 110, double ang = -.5, double life = .42, double thick = 15, Color? color, int flip = 1}) {
+    if (!_loud) return;
     len *= scale;
     thick *= scale;
     final r = len * .9, up = ang - pi / 2 * flip, mid = at - polar(up, r * .86), from = up - .66 * flip, sweep = 1.32 * flip;
-    add(life, (c, k, t) {
+    layer.cut(life, (c, k, t) {
       final head = out(clamp01(k / .42)), tail = inn(clamp01((k - .22) / .78));
       if (head - tail < .01) return;
       Path moon(double thick) {
@@ -423,7 +425,7 @@ class Fx {
         ..drawPath(edge, flat(color ?? p.accent))
         ..drawPath(moon(thick * .44), flat(p.fill))
         ..drawPath(edge, pen(p.ink, 1.8));
-    }, loud: true);
+    });
   }
 
   /// Water that stands up from a line and falls back, with drops.
@@ -475,14 +477,16 @@ class Fx {
     if (word == null || !_loud || !layer.open) return;
     final lean = rot + rnd(-.035, .035);
     final o = layer.at;
-    var (width, mid) = word.fit(size * scale, at + o, lean);
+    // The big fourth is for the picture round it; a word that large would only be cut off or cover what is beside it.
+    final wide = size * min(power, 1.15) * stage.strength.size;
+    var (width, mid) = word.fit(wide, at + o, lean);
     if (or != null && (mid - at - o).dy.abs() > 14) {
-      final (_, other) = word.fit(size * scale, or + o, lean);
+      final (_, other) = word.fit(wide, or + o, lean);
       if ((other - or - o).dy.abs() < (mid - at - o).dy.abs()) mid = other;
     }
     final from = mid - o;
     word.warm(width, p, look);
-    add(life, (c, k, t) {
+    layer.say(life, (c, k, t) {
       final s = Word.pop.x(t) * fall(k, .85);
       if (s < .01) return;
       c

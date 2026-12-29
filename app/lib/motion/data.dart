@@ -361,8 +361,9 @@ class HoldData {
 /// How far the page is pulled down, 1 where it lets go, and whether it is busy since. The page is then [pull] times [room]
 /// lower than usual, and the control lies over the gap: under the bar, over the page, not taking any touch.
 class PullData {
-  const PullData(this.pull, {this.busy = false, this.done = false, this.label, this.room = 84});
+  const PullData(this.pull, {this.busy = false, this.done = false, this.label, this.room = 84, this.role = FxRole.read});
   final double pull, room;
+  final FxRole role;
   final bool busy, done;
   final String? label;
 }

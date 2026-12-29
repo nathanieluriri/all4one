@@ -390,7 +390,7 @@ extension FxBig on Fx {
   /// A text that shoots up ([dir] -1) or down and leaves five echoes, with the new one on top.
   void afterimageRoll(Offset at, String from, String to, TextStyle style, {double dir = -1, double dist = 94, double life = .46}) {
     dist *= scale;
-    TextPainter set(String s, Paint? stroke, Color? color) => TextPainter(textDirection: TextDirection.ltr, text: TextSpan(text: s, style: stroke == null ? style.copyWith(color: color) : TextStyle(fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight, fontStyle: style.fontStyle, foreground: stroke)))..layout();
+    TextPainter set(String s, Paint? stroke, Color? color) => TextPainter(textDirection: TextDirection.ltr, text: TextSpan(text: s, style: stroke == null ? style.copyWith(color: color) : style.merge(TextStyle(foreground: stroke))))..layout();
     final tones = [for (final u in const [.18, .36, .55, .75, 1.0]) Color.lerp(p.night ? p.line : p.fill, p.shade, u)!], ghosts = [for (final tone in tones) set(from, null, tone)], edge = set(to, pen(p.fill, 5), null), top = set(to, null, p.ink), half = ghosts.first.width / 2 + 14;
     add(life, (c, k, t) {
       final q = out(clamp01(k / .38)), fade = fall(k, .56);
@@ -741,7 +741,8 @@ extension FxBig on Fx {
   /// A cut that goes all the way round a box: its back half onto [behind], its front half onto this sheet.
   void slashWrap(Offset at, Size box, {double life = .36, Fx? behind}) {
     final sc = scale, rx = box.width * .62, ry = box.height * .38, w = box.width, h = box.height;
-    (behind ?? this).add(life, (c, k, t) {
+    if (!stage.strength.loud) return;
+    (behind ?? this).layer.cut(life, (c, k, t) {
       final head = out(clamp01(k / .34)), tail = inn(clamp01((k - .22) / .78));
       if (head - tail < .04) return;
       const n = 22;
@@ -754,8 +755,8 @@ extension FxBig on Fx {
       c
         ..drawPath(path, flat(p.accent))
         ..drawPath(path, pen(p.ink, 2.6));
-    }, loud: true);
-    add(life, (c, k, t) {
+    });
+    layer.cut(life, (c, k, t) {
       final head = out(clamp01(k / .32)), tail = inn(clamp01((k - .22) / .78));
       if (head - tail < .04) return;
       const n = 26;
@@ -769,7 +770,7 @@ extension FxBig on Fx {
         ..drawPath(path, flat(p.accent))
         ..drawPath(Path()..addPolygon([for (var i = 0; i <= n; i++) spot(i, 5, 4)], false), pen(p.fill, 3.2 * (1 - tail * .7)))
         ..drawPath(path, pen(p.ink, 2.6 * (1 - tail * .5)));
-    }, loud: true);
+    });
     crystals(at, life: life * 1.15, [
       (-w * .3, -h * .62, -58, -82, 30, 13, -.68, false), (w * .36, h * .44, 72, 46, 24, 10, .52, false), (w * .16, h * .66, 36, 78, 28, 12, 1.15, false), (-w * .56, -h * .24, -84, -32, 18, 8, -.95, false), //
       (-w * .16, -h * .74, -24, -76, 16, 7, -.35, true), (w * .5, h * .62, 68, 64, 15, 6, .75, true), (-w * .42, h * .66, -62, 68, 16, 6, -1.1, true),
@@ -793,9 +794,10 @@ extension FxBig on Fx {
 
   /// A star with heavy ink. [twice] lays a second one in the accent colour on it.
   void inkBurst(Offset at, {double r = 138, int spikes = 16, double life = .38, bool twice = false}) {
+    if (!stage.strength.loud) return;
     r *= scale;
     final n = spikes * 2, turn = rnd(.2), tips = [for (var i = 0; i < n; i++) (a: turn + i / n * tau + (i.isOdd ? 0 : rnd(-.04, .04)), m: i.isOdd ? rnd(.42, .54) : rnd(.84, 1.18))], inner = [for (var i = 0; i < n; i++) (a: turn + i / n * tau + .14, m: i.isOdd ? rnd(.3, .4) : rnd(.62, .84))];
-    add(life, (c, k, t) {
+    layer.cut(life, (c, k, t) {
       final s = r * back(clamp01(t / .07)) * fall(k, .52);
       if (s < r * .08) return;
       Offset to(({double a, double m}) q, double flat) => at + Offset(cos(q.a) * s * q.m, sin(q.a) * s * q.m * flat);
@@ -812,7 +814,7 @@ extension FxBig on Fx {
           ..drawPath(path, flat(i.isEven ? p.accent : p.shade))
           ..drawPath(path, line);
       }
-    }, loud: true);
+    });
   }
 
   /// Smoke that sweeps round the foot of a control that is thinking hard.

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 
 import '../../ui/widgets.dart' show InputDecoration, TextField;
 import '../kit.dart';
+import 'small.dart';
 
 final mangaCommand = Control(
   Style.manga,
@@ -135,8 +136,9 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
     setState(() => _at = _at < 0 ? (by > 0 ? 0 : d.options.length - 1) : (_at + by) % d.options.length);
     _cut();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Only the list of the card moves, never the page that the card stands on.
       final row = _keys[_at]?.currentContext;
-      if (row != null && row.mounted) Scrollable.ensureVisible(row, alignment: .5, duration: Duration(milliseconds: lively ? 120 : 0));
+      if (row != null && row.mounted) Scrollable.of(row).position.ensureVisible(row.findRenderObject()!, alignment: .5, duration: Duration(milliseconds: lively ? 120 : 0));
     });
   }
 
@@ -150,8 +152,8 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
     wake();
     shout(row.center, true);
     front
-      ..slashWrap(row.center, Size(s.width, max(row.height * 2.3, 96)), life: .38, behind: rear)
-      ..sfx('supa', Offset(s.width * .74, -40), or: Offset(s.width * .74, s.height + 44), size: 132, rot: -.14, life: .42);
+      ..slashWrap(row.center, Size(s.width, max(row.height * 2.3, 96)), life: .38, behind: rear);
+    if (power >= 1 && freshWord()) front.sfx('supa', Offset(s.width * .74, -40), or: Offset(s.width * .74, s.height + 44), size: 132, rot: -.14, life: .42);
   }
 
   void _open(int i) {
