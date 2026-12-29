@@ -480,6 +480,42 @@ void main() {
     expect((n.item, n.speech.item, n.playing, n.waiting), (null, null, false, false));
   });
 
+  test('a page that opens or closes while a book starts does not get between', () async {
+    narrator(20);
+    final a = await book(2, 3, name: 'one'), b = await book(2, 3, name: 'two');
+    lib.addSession(Session(id: 's', item: a.id, fmt: 'fb2', act: Act.listen, start: DateTime(2026), seconds: 60, from: 0, to: 0));
+    for (var ticks = 0; ticks < 24; ticks++) {
+      final started = n.start(b);
+      for (var i = 0; i < ticks; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      final head = n.headStart(a);
+      if (ticks.isEven) n.leave(b);
+      await Future.any([started, Future<void>.delayed(const Duration(milliseconds: 60))]);
+      await head;
+      expect((n.item?.id, n.speech.item?.id, n.doc?.item.id), (b.id, b.id, b.id), reason: 'after $ticks ticks');
+      await n.close();
+      await started;
+    }
+  });
+
+  test('of two books started at once the second one reads', () async {
+    narrator(20);
+    final a = await book(2, 3, name: 'one'), b = await book(2, 3, name: 'two');
+    for (var ticks = 0; ticks < 24; ticks++) {
+      final first = n.start(a);
+      for (var i = 0; i < ticks; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      final second = n.start(b);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect((n.item?.id, n.speech.item?.id), (b.id, b.id), reason: 'after $ticks ticks');
+      expect(n.sentence?.text, isNot(contains('one')));
+      await n.close();
+      await Future.wait([first, second]);
+    }
+  });
+
   test('a sentence nobody can say is left out, a broken voice is told', () async {
     narrator(20, ahead: '2');
     final b = await book(1, 5);

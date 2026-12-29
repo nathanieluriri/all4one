@@ -129,6 +129,18 @@ class Narrator extends Sound {
 
   /// Starts at the sentence that holds [offset].
   Future<void> start(Item book, {int? s, int? o}) async {
+    final mine = _opening = Object();
+    try {
+      await _start(book, s, o);
+    } finally {
+      if (_opening == mine) _opening = null;
+    }
+  }
+
+  /// There while a book is on its way to be read. No page may get in between then.
+  Object? _opening;
+
+  Future<void> _start(Item book, int? s, int? o) async {
     final left = item?.id == book.id ? null : _leave(), round = ++_round;
     await left;
     if (round != _round) return;
@@ -155,15 +167,15 @@ class Narrator extends Sound {
 
   /// Gets a book ready that was read out before, as soon as it is opened.
   Future<void> headStart(Item book) async {
-    if (item != null || speech.telling || !lib.sessions.any((s) => s.item == book.id && s.act == Act.listen)) return;
+    if (item != null || _opening != null || speech.telling || !lib.sessions.any((s) => s.item == book.id && s.act == Act.listen)) return;
     await speech.open(book);
-    if (item != null || speech.item?.id != book.id) return;
+    if (item != null || _opening != null || speech.item?.id != book.id) return;
     final c = await _choose(book), v = c.voice, d = speech.doc;
-    if (item != null || speech.item?.id != book.id || d == null) return;
+    if (item != null || _opening != null || speech.item?.id != book.id || d == null) return;
     if (v == null || !v.made) return speech.close();
     final (s, o) = d.spotOf(book.place);
     final l = await speech.list(s);
-    if (item != null || speech.item?.id != book.id) return;
+    if (item != null || _opening != null || speech.item?.id != book.id) return;
     speech
       ..speed = (book.extra['speed'] as num?)?.toDouble() ?? settings.speed
       ..use(v, lang: c.lang)
@@ -172,7 +184,7 @@ class Narrator extends Sound {
 
   /// The reader closed the page of [book].
   void leave(Item book) {
-    if (item == null && speech.item?.id == book.id) unawaited(speech.close());
+    if (item == null && _opening == null && speech.item?.id == book.id) unawaited(speech.close());
   }
 
   /// The sentence at [o], never the middle of one that is spoken in parts.
