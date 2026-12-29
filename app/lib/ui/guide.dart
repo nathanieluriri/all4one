@@ -21,7 +21,7 @@ class Guide extends ChangeNotifier implements Companion {
   }
 
   /// [done] is how much of the word has been said.
-  void follow(double dt, PieceState piece, Run word, double done, {required Species species, required double scale, required bool still, required bool awake}) {
+  void follow(double dt, PieceState piece, Run word, double done, {required Species species, required double scale, required bool still, required bool awake, bool sleepy = false}) {
     final boxes = piece.boxes(word.from, word.to);
     final base = piece.baselineAt(word.from);
     if (boxes.isEmpty || base == null) return hide();
@@ -29,7 +29,9 @@ class Guide extends ChangeNotifier implements Companion {
     final fresh = _walker?.species != species || _piece != piece || !(_walker?.shown ?? false);
     if (_walker?.species != species) _walker = Walker(species, listens: true);
     _piece = piece;
-    final w = _walker!..size = standing(em) * scale;
+    final w = _walker!
+      ..sleepy = sleepy
+      ..size = standing(em) * scale;
     // It stands on the word, over the line above, which was read already.
     final x = boxes.first.left + boxes.first.width * (still ? .5 : done), side = piece.side;
     final target = Offset(max(w.half - side.$1 + 4, min(side.$2 - w.half - 4, x)), base - em * .74 - w.sole);

@@ -7,6 +7,7 @@ import '../audio/phrases.dart';
 import '../audio/read_along.dart';
 import '../buddy/buddy.dart';
 import '../data/lang.dart';
+import '../motion/haptics.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -290,7 +291,9 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     }
     final kind = speciesOf(s.buddy);
     if (_walker?.species != kind) _walker = Walker(kind, listens: true);
-    final walk = _walker!..size = _size * 2.1 * Guide.sizeOf(s.buddySize);
+    final walk = _walker!
+      ..size = _size * 2.1 * Guide.sizeOf(s.buddySize)
+      ..sleepy = app.player.drowse.depth > .45;
     final w = widget.lyrics.words[l.phrase.first + i];
     final along = ((ahead - w.start) / max(1, w.end - w.start)).clamp(0.0, 1.0), at = l.words[i];
     final still = s.buddyReduceMotion && MediaQuery.disableAnimationsOf(context);
@@ -348,7 +351,8 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
         y -= _pitch(k);
       }
     }
-    return y + _size * .06;
+    // No part of the feet reaches down into the letters.
+    return y + _size * .1 - (_walker?.sole ?? 0);
   }
 
   Color _backAt(double y) {
@@ -370,6 +374,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     while (i < _all.length - 1 && y > top + _pitch(i) - _space / 2) {
       top += _pitch(i++);
     }
+    Haptic.tick();
     widget.onSeek(_all[i].start);
     _beat.wake();
     _return?.cancel();

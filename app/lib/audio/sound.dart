@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/library.dart';
 import '../data/models.dart';
+import 'drowse.dart';
 
 /// What the mini player, the lock screen and the media keys control: either an
 /// audiobook or a narrated ebook.
@@ -18,6 +19,12 @@ abstract class Sound extends ChangeNotifier {
   int get chapterMs;
   int get chapterLengthMs;
   double get speed;
+
+  /// How near the sleep timer is.
+  Drowse get drowse;
+
+  /// Lets the sleep timer run [minutes] longer.
+  void addTime(int minutes);
 
   Future<void> play();
   Future<void> pause();

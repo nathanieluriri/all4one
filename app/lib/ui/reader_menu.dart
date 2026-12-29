@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -10,22 +11,32 @@ import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/open_library.dart';
 import '../formats/book.dart';
+import '../motion/data.dart' show ButtonData;
+import '../motion/haptics.dart';
+import '../motion/routes.dart' show SkinMenuRoute;
+import '../motion/style.dart' show Motion;
 import '../reader/layout.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'marks_sheet.dart';
+import 'soon.dart';
 import 'widgets.dart';
 
 /// The bar and the two handles around selected words.
 class SelectionBar extends StatefulWidget {
-  const SelectionBar({super.key, required this.boxes, this.open, required this.onHandle, this.onGrab, required this.onColor, required this.onNote, required this.onCopy, required this.onLook, required this.onTranslate, this.onDelete, this.colors = true, this.handles = true, this.floor = 0});
+  const SelectionBar({super.key, required this.boxes, this.open, required this.onHandle, this.onGrab, required this.onColor, required this.onNote, required this.onCopy, required this.onCopied, required this.onLook, required this.onTranslate, this.onSay, this.onDelete, this.colors = true, this.handles = true, this.floor = 0});
   final List<Rect> Function() boxes;
   final Saved? open;
   final ValueChanged<Offset> onHandle;
   final void Function({required bool end})? onGrab;
   final ValueChanged<int> onColor;
   final VoidCallback onNote, onCopy, onLook, onTranslate;
-  final VoidCallback? onDelete;
+
+  /// The copy was made and shown, so the bar may go.
+  final VoidCallback onCopied;
+
+  /// Teaches the voice how to say it. There while a book is read out.
+  final VoidCallback? onSay, onDelete;
   final bool colors, handles;
 
   /// Room to keep free at the bottom.
@@ -36,6 +47,23 @@ class SelectionBar extends StatefulWidget {
 
 class _SelectionBarState extends State<SelectionBar> {
   Offset _grab = Offset.zero;
+  Timer? _gone;
+
+  @override
+  void dispose() {
+    _gone?.cancel();
+    super.dispose();
+  }
+
+  void _copy() {
+    widget.onCopy();
+    if (Motion.read(context).at(Place.copy) == null) {
+      showNote(t('reader.copied'));
+      return widget.onCopied();
+    }
+    // It says so itself, and then all of it goes.
+    _gone ??= Timer(const Duration(milliseconds: 1300), widget.onCopied);
+  }
 
   Widget _handle(Rect r, {required bool end}) {
     final color = context.c.accent;
@@ -53,7 +81,11 @@ class _SelectionBarState extends State<SelectionBar> {
                   _grab = p - d.globalPosition - Offset(0, r.height / 2);
                   widget.onGrab?.call(end: end);
                 })
-                ..onUpdate = ((d) => widget.onHandle(d.globalPosition + _grab))),
+                ..onUpdate = ((d) {
+                  final before = '${widget.boxes()}';
+                  widget.onHandle(d.globalPosition + _grab);
+                  if ('${widget.boxes()}' != before) Haptic.tick();
+                })),
         },
         child: SizedBox(
           width: 40,
@@ -83,7 +115,7 @@ class _SelectionBarState extends State<SelectionBar> {
     final top = boxes.map((b) => b.top).reduce(min), bottom = boxes.map((b) => b.bottom).reduce(max);
     final w = min(348.0, size.width - 16), note = widget.open?.note ?? '';
     final words = note.isEmpty ? null : (TextPainter(text: TextSpan(text: note, style: T.bodyM), textDirection: TextDirection.ltr, maxLines: 5, ellipsis: '…', textScaler: MediaQuery.textScalerOf(context))..layout(maxWidth: w - 32));
-    final h = 104.0 + (words == null ? 0 : words.height + 17);
+    final h = 108.0 + (words == null ? 0 : words.height + 17) + (widget.onSay == null ? 0 : 48);
     words?.dispose();
     final y = top - h - 12 > pad.top ? top - h - 12 : min(bottom + 40, size.height - h - max(pad.bottom, widget.floor) - 12);
     final x = ((boxes.first.left + boxes.last.right) / 2 - w / 2).clamp(8.0, size.width - w - 8);
@@ -137,10 +169,11 @@ class _SelectionBarState extends State<SelectionBar> {
               IconBtn(A4Icons.stickyNote, widget.open?.note.isNotEmpty ?? false ? t('marks.editNote') : t('marks.addNote'), widget.onNote, size: 20, box: 44),
             ]),
             Row(children: [
-              act(t('reader.copy'), widget.onCopy),
+              Expanded(child: Placed(Place.copy, ButtonData(t('reader.copy'), _copy, look: Look.text, done: t('reader.copied')), plain: (context, d) => Row(children: [act(d.label, _copy)]))),
               act(t('reader.lookUp'), widget.onLook),
               act(t('reader.translate'), widget.onTranslate),
             ]),
+            if (widget.onSay != null) Row(children: [act(t('say.title'), widget.onSay!, color: c.listenText)]),
           ]),
         ),
       ),
@@ -172,7 +205,31 @@ Future<List<_Sense>> _define(String word) async {
   ];
 }
 
-Future<void> lookUpWord(BuildContext context, String text, String? language) async {
+/// Opens [body] beside what it is about, or as a sheet when there are no animations or no such place.
+Future<void> openBeside(BuildContext context, Rect? from, WidgetBuilder body) {
+  final skin = Motion.read(context).at(Place.lookup);
+  if (skin != null && from != null) return Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: skin, from: from, child: Builder(builder: body)));
+  return openSheet<void>(context, (context) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: body(context)));
+}
+
+/// What a small number in the text leads to.
+Future<void> openFootnote(BuildContext context, Rect? from, String text, VoidCallback onGo) => openBeside(
+      context,
+      from,
+      (context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Semantics(header: true, child: Text(t('marks.note'), style: T.labelM.copyWith(color: context.c.accent))),
+        const SizedBox(height: 6),
+        Text(text, style: T.bodyM.copyWith(color: context.c.text)),
+        const SizedBox(height: 8),
+        A4Button(t('reader.goThere'), () {
+          Navigator.pop(context);
+          onGo();
+        }, look: Look.text),
+      ]),
+    );
+
+/// Asks Wiktionary for a word. [from] is where it stands on the screen.
+Future<void> lookUpWord(BuildContext context, String text, String? language, {Rect? from}) async {
   final word = text.trim().split(RegExp(r'\s+')).take(3).join(' ').replaceAll(RegExp(r'^[^\p{L}]+|[^\p{L}]+$', unicode: true), '');
   if (word.isEmpty) return;
   Future<List<_Sense>> find() async {
@@ -187,39 +244,48 @@ Future<void> lookUpWord(BuildContext context, String text, String? language) asy
     return const [];
   }
 
-  final result = find();
-  await openSheet<void>(
-    context,
-    (context) => FutureBuilder(
-      future: result,
-      builder: (context, f) {
-        final c = context.c;
-        return ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), children: [
-          Text(word, style: T.headline.copyWith(color: c.text)),
-          const SizedBox(height: 8),
-          if (f.connectionState != ConnectionState.done)
-            Text(t('reader.lookingUp'), style: T.bodyM.copyWith(color: c.text2))
-          else if (f.hasError)
-            Text(t('reader.noDictionary'), style: T.bodyM.copyWith(color: c.text2))
-          else if (f.data!.isEmpty)
-            Text(t('reader.noEntry'), style: T.bodyM.copyWith(color: c.text2)),
-          for (final s in f.data ?? const <_Sense>[]) ...[
-            Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(s.part, style: T.labelM.copyWith(color: c.accent))),
-            for (final (i, m) in s.meanings.take(6).indexed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 24, child: Text('${i + 1}.', style: T.bodyM.copyWith(color: c.text3))),
-                  Expanded(child: Text(m, style: T.bodyM.copyWith(color: c.text))),
-                ]),
-              ),
-          ],
-          const SizedBox(height: 12),
-          Text(t('reader.fromWiktionary'), style: T.bodyS.copyWith(color: c.text3)),
-        ]);
-      },
-    ),
-  );
+  await openBeside(context, from, (_) => _Meaning(word, find));
+}
+
+class _Meaning extends StatefulWidget {
+  const _Meaning(this.word, this.find);
+  final String word;
+  final Future<List<_Sense>> Function() find;
+  @override
+  State<_Meaning> createState() => _MeaningState();
+}
+
+class _MeaningState extends State<_Meaning> {
+  late Future<List<_Sense>> _found = widget.find();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: _found,
+        builder: (context, f) {
+          final c = context.c, busy = f.connectionState != ConnectionState.done, said = f.hasError ? t('reader.noDictionary') : !busy && f.data!.isEmpty ? t('reader.noEntry') : null;
+          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Semantics(header: true, child: Text(widget.word, style: T.titleL.copyWith(color: c.text)))),
+              if (busy) Moment(t('reader.lookingUp'), size: 48),
+            ]),
+            if (said != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(said, style: T.bodyM.copyWith(color: c.text2))),
+            if (f.hasError && !busy) Align(alignment: Alignment.centerLeft, child: A4Button(t('common.tryAgain'), () => setState(() => _found = widget.find()), look: Look.text)),
+            for (final s in busy ? const <_Sense>[] : f.data ?? const <_Sense>[]) ...[
+              Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(s.part, style: T.labelM.copyWith(color: c.accent))),
+              for (final (i, m) in s.meanings.take(6).indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(width: 24, child: Text('${i + 1}.', style: T.bodyM.copyWith(color: c.text3))),
+                    Expanded(child: Text(m, style: T.bodyM.copyWith(color: c.text))),
+                  ]),
+                ),
+            ],
+            const SizedBox(height: 10),
+            Text(t('reader.fromWiktionary'), style: T.bodyS.copyWith(color: c.text3)),
+          ]);
+        },
+      );
 }
 
 /// A picture from a book, on its own, to look at closely.
@@ -243,7 +309,7 @@ class _PictureViewState extends State<PictureView> {
           Positioned.fill(
             child: FutureBuilder(
               future: _bytes,
-              builder: (context, f) => f.data == null ? const SizedBox() : InteractiveViewer(maxScale: 8, child: Center(child: Image.memory(f.data!, fit: BoxFit.contain, width: double.infinity, height: double.infinity))),
+              builder: (context, f) => f.data == null ? Moment(t('reader.opening')) : InteractiveViewer(maxScale: 8, child: Center(child: Image.memory(f.data!, fit: BoxFit.contain, width: double.infinity, height: double.infinity))),
             ),
           ),
           SafeArea(child: Padding(padding: const EdgeInsets.all(8), child: IconBtn(A4Icons.x, t('common.close'), () => Navigator.pop(context), color: A4Colors.night.text, back: A4Colors.scrim))),

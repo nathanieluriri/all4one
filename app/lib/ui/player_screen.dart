@@ -12,6 +12,10 @@ import '../data/fmt.dart' show percent, span, timer;
 import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
+import '../motion/data.dart';
+import '../motion/fx.dart' show FxRole;
+import '../motion/haptics.dart';
+import '../motion/style.dart' show Motion;
 import '../reader/document.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
@@ -20,16 +24,20 @@ import 'app.dart';
 import 'book_stats_screen.dart';
 import 'buddies.dart';
 import 'covers.dart';
+import 'dusk.dart';
 import 'fall.dart';
 import 'guide.dart';
 import 'item_actions.dart';
+import 'keys_card.dart';
 import 'listening_settings.dart' show openBuddies;
 import 'lyrics_view.dart';
 import 'marks_sheet.dart';
 import 'matching.dart';
 import 'open.dart';
 import 'pack_sheet.dart';
+import 'reader_chrome.dart' show askNumber;
 import 'shell.dart';
+import 'soon.dart';
 import 'widgets.dart';
 import 'work_strip.dart';
 
@@ -163,6 +171,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
       p.setSpeed(p.speed + .1);
     } else if (k == LogicalKeyboardKey.arrowDown) {
       p.setSpeed(p.speed - .1);
+    } else if (k == LogicalKeyboardKey.pageUp || k == LogicalKeyboardKey.pageDown) {
+      k == LogicalKeyboardKey.pageDown ? p.nextChapter() : p.previousChapter();
+    } else if (k == LogicalKeyboardKey.keyB) {
+      _bookmark();
+    } else if (k == LogicalKeyboardKey.keyR) {
+      _toggleAlong();
+    } else if (e.character == '?') {
+      openKeys(context, [
+        ([t('keys.space')], t('about.keys.playDoes')),
+        (['←'], t('player.skipBack', {'n': app.settings.skipBack})),
+        (['→'], t('player.skipForward', {'n': app.settings.skipForward})),
+        (['↑', '↓'], t('keys.speed')),
+        ([t('keys.pageUp'), t('keys.pageDown')], t('keys.chapters')),
+        (['B'], t('player.markMoment')),
+        (['R'], t('lyrics.readAlong')),
+        ([t('about.keys.esc')], t('player.close')),
+      ]);
     } else if (k == LogicalKeyboardKey.escape) {
       Navigator.maybePop(context);
     } else {
@@ -196,7 +221,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         id: newId(), item: a.id, kind: MarkKind.bookmark, place: {'ms': at}, at: at / max(1, a.durationMs), text: chapterName(p.chapters[ch].title, ch), createdAt: clock());
     app.lib.putSaved(s);
     showNote(t('player.marked', {'time': timer(at)}), action: t('marks.addNote'), onAction: () async {
-      final note = await askText(app.rootContext, t('marks.note'), lines: 4);
+      final note = await writeNote(app.rootContext, quote: '${s.text} · ${timer(at)}', listen: true);
       if (note == null || note.isEmpty) return;
       s.note = note;
       app.lib.putSaved(s);
@@ -219,7 +244,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           goTo(BookStatsScreen(id: i.id));
         }),
         MenuItem(t('player.stop'), A4Icons.x, () => p.close()),
-      ]);
+      ], place: Place.readerMenu);
 
   void _read() {
     final t = p.text!, pair = p.pairing!;
@@ -237,10 +262,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
           if (i == null) return ColoredBox(color: c.canvas);
           final size = MediaQuery.sizeOf(context);
           final wide = size.width >= 900;
-          return Fall(
-            _back(0),
-            _back(1),
-            child: SafeArea(child: wide ? _wide(context, i) : (_along ? _alongView(context, i) : _cover(context, i, size))),
+          return Dusk(
+            p,
+            child: Fall(
+              _back(0),
+              _back(1),
+              child: SafeArea(child: wide ? _wide(context, i) : (_along ? _alongView(context, i) : _cover(context, i, size))),
+            ),
           );
         },
       );
@@ -403,7 +431,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget _words(BuildContext context, Item i) {
     final l = _lyrics;
     if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek, back: _back);
-    if (_loading) return const SizedBox();
+    if (_loading) return LinesSoon(ink: context.c.text, label: t('lyrics.coming'), size: 30, margin: 24, top: 90);
     final m = app.matcher, n = p.chapterIndex;
     void write() {
       i.extra['hear'] = true;
@@ -419,12 +447,54 @@ class _PlayerScreenState extends State<PlayerScreen> {
         listenable: app.packs,
         builder: (context, _) {
           final error = app.packs.error(Pack.ears), all = [for (final k in [Pack.ears, Pack.points]) if (!app.packs.ready(k)) app.packs.offer(k).bytes - app.packs.kept(k)].fold(0, (a, b) => a + b);
-          if (app.packs.progress(Pack.ears) != null) return Empty(A4Icons.audioLines, t('lyrics.gettingReady'), t('lyrics.gettingReadySub'));
+          if (app.packs.progress(Pack.ears) case final now?) {
+            return Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Placed(
+                      Place.setUp,
+                      StepsData([t('setUp.download'), t('setUp.place'), t('setUp.listen')], now.step.index > PackStep.downloading.index ? 1 : 0, role: FxRole.listen),
+                      plain: (context, _) => A4Icon(A4Icons.audioLines, size: 36, color: context.c.text3),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(t('lyrics.gettingReady'), textAlign: TextAlign.center, style: T.titleM.copyWith(color: context.c.text)),
+                    const SizedBox(height: 6),
+                    Text(t('lyrics.gettingReadySub'), textAlign: TextAlign.center, style: T.bodyM.copyWith(color: context.c.text2)),
+                  ]),
+                ),
+              ),
+            );
+          }
           return Empty(A4Icons.audioLines, t('lyrics.noWords'), error ?? t('lyrics.noWordsSub'), action: A4Button(error == null ? t('lyrics.download', {'size': f.bytes(all)}) : t('common.tryAgain'), write));
         },
       );
     }
-    if (m.now(i)?.chapter == n) return Empty(A4Icons.audioLines, t('lyrics.working'), t('lyrics.workingSub'));
+    if (m.now(i) case final now? when now.chapter == n) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Placed(
+                Place.matching,
+                WorkData(now.part <= 0 ? Work.thinking : p.pairing != null ? Work.searching : Work.writing, t('lyrics.working'), part: now.part <= 0 ? null : now.part),
+                plain: (context, d) => Column(children: [
+                  A4Icon(A4Icons.audioLines, size: 36, color: context.c.text3),
+                  const SizedBox(height: 16),
+                  Text(d.label, textAlign: TextAlign.center, style: T.titleM.copyWith(color: context.c.text)),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Text(t('lyrics.workingSub'), textAlign: TextAlign.center, style: T.bodyM.copyWith(color: context.c.text2)),
+            ]),
+          ),
+        ),
+      );
+    }
     if (p.pairing != null) {
       return m.off(i)
           ? Empty(A4Icons.audioLines, t('lyrics.noText'), t('lyrics.matchStopped'), action: A4Button(t('lyrics.goOn'), () {
@@ -640,7 +710,9 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
     }
     final kind = speciesOf(s.buddy), fresh = _walker?.species != kind;
     final w = _walker = fresh ? Walker(kind, listens: true) : _walker!;
-    w.size = 80 * Guide.sizeOf(s.buddySize);
+    w
+      ..size = 80 * Guide.sizeOf(s.buddySize)
+      ..sleepy = widget.p.drowse.depth > .45;
     // Behind the thumb, or in front of it while there is no room behind.
     final behind = _x - w.size * .86, first = behind < w.size * (_leads ? .74 : .60), turned = first != _leads;
     _leads = first;
@@ -658,6 +730,9 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
     final c = context.c, p = widget.p;
     void at(double dx, {bool end = false}) {
       final v = ((dx - 28 - 9) / (_w - 18)).clamp(0.0, 1.0);
+      // A touch for every minute that goes by under the finger.
+      if (_drag != null && (v * p.chapterLengthMs) ~/ 60000 != (_drag! * p.chapterLengthMs) ~/ 60000) Haptic.tick();
+      if (end) Haptic.beat();
       setState(() => _drag = end ? null : v);
       _beat.wake();
       if (end) p.seekInChapter((v * p.chapterLengthMs).round());
@@ -913,23 +988,83 @@ class SleepPill extends StatelessWidget {
   }
 }
 
-class SleepSheet extends StatelessWidget {
+/// How long the voice goes on: a ring to turn, a number to type, or the end of the chapter.
+class SleepSheet extends StatefulWidget {
   const SleepSheet({super.key, required this.value, required this.onPick, this.chapter = true});
   final Sleep? value;
   final ValueChanged<Sleep?> onPick;
   final bool chapter;
   @override
-  Widget build(BuildContext context) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+  State<SleepSheet> createState() => _SleepSheetState();
+}
+
+class _SleepSheetState extends State<SleepSheet> {
+  late int _n = widget.value == null || widget.value!.chapter ? app.settings.raw('sleepLast') as int? ?? 30 : widget.value!.minutes;
+
+  void _pick(Sleep? v) {
+    if (v != null && !v.chapter) app.settings.note('sleepLast', v.minutes);
+    widget.onPick(v);
+    Navigator.pop(context);
+  }
+
+  Future<void> _own() async {
+    final n = await askNumber(context, title: t('sleep.own'), label: t('sleep.minutes'), yes: t('sleep.set'), now: _n, max: 240, listen: true);
+    if (n != null && mounted) setState(() => _n = n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (Motion.of(context).at(Place.sleep) == null) return _plain(context);
+    final on = widget.value;
+    return ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
+      Text(t('player.sleepTimer'), style: T.titleL.copyWith(color: context.c.text)),
+      const SizedBox(height: 4),
+      Text(t('sleep.sub'), style: T.bodyM.copyWith(color: context.c.text2)),
+      const SizedBox(height: 12),
+      Center(
+        child: Placed(
+          Place.sleep,
+          AmountData(_n.toDouble().clamp(5, 90), min: 5, max: 90, steps: 17, usual: 30, label: t('player.sleepTimer'), say: (v) => t('player.sleepAfter', {'n': _n < 5 || _n > 90 ? _n : v.round()}), onChanged: (v) => setState(() => _n = v.round()), onAsk: _own, role: FxRole.listen),
+          plain: (_, _) => const SizedBox(),
+        ),
+      ),
+      const SizedBox(height: 12),
+      A4Button(t('sleep.start', {'n': _n}), () => _pick(Sleep.minutes(_n)), icon: A4Icons.moon, look: Look.listen, expand: true),
+      if (widget.chapter) ...[const SizedBox(height: 8), A4Button(t('player.sleepChapter'), () => _pick(const Sleep.chapterEnd()), icon: on?.chapter ?? false ? A4Icons.check : null, look: Look.outline, expand: true)],
+      const SizedBox(height: 4),
+      A4Button(t(on == null ? 'common.cancel' : 'sleep.off'), () => on == null ? Navigator.pop(context) : _pick(null), look: Look.text, expand: true),
+    ]);
+  }
+
+  Widget _plain(BuildContext context) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
         SheetTitle(t('player.sleepTimer')),
         for (final (name, v) in [
           (t('common.off'), null),
-          if (chapter) (t('player.sleepChapter'), const Sleep.chapterEnd()),
+          if (widget.chapter) (t('player.sleepChapter'), const Sleep.chapterEnd()),
           for (final m in const [5, 10, 15, 30, 45, 60, 90]) (t('player.sleepAfter', {'n': m}), Sleep.minutes(m)),
         ])
-          A4Row(name, onTap: () {
-            onPick(v);
-            Navigator.pop(context);
-          }, trailing: value?.chapter == v?.chapter && value?.minutes == v?.minutes ? A4Icon2(A4Icons.check, context.c.listenText) : null),
+          A4Row(name, onTap: () => _pick(v), trailing: widget.value?.chapter == v?.chapter && widget.value?.minutes == v?.minutes ? A4Icon2(A4Icons.check, context.c.listenText) : null),
+      ]);
+}
+
+/// How fast a voice reads: a dial, and the speeds that most people take.
+class SpeedPick extends StatelessWidget {
+  const SpeedPick(this.speed, this.onChanged, {super.key, this.most = 3, this.usual = const [.8, 1.0, 1.2, 1.5, 1.75, 2.0, 2.5]});
+  final double speed, most;
+  final ValueChanged<double> onChanged;
+  final List<double> usual;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Placed(
+          Place.speed,
+          AmountData(speed, min: .5, max: most, steps: ((most - .5) * 20).round(), usual: 1, label: t('player.speed'), say: f.speed, onChanged: onChanged, role: FxRole.listen),
+          plain: (context, d) => Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: A4Slider(value: speed, min: d.min, max: d.max, steps: d.steps, listen: true, label: d.label, say: d.say, onChanged: onChanged)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+          child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [for (final v in usual) A4Chip(f.speed(v), on: (speed - v).abs() < .01, listen: true, onTap: () => onChanged(v))]),
+        ),
       ]);
 }
 
@@ -940,24 +1075,13 @@ class SoundSheet extends StatelessWidget {
         listenable: app.player,
         builder: (context, _) {
           final c = context.c, p = app.player;
+          final louder = A4Slider(value: p.boost, min: 0, max: 12, steps: 12, listen: true, place: Place.volume, label: t('player.louder'), say: (v) => v == 0 ? t('common.off') : t('player.decibels', {'n': v.round()}), onChanged: p.setBoost);
           return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
             SheetTitle(t('player.sound'), trailing: Text(f.speed(p.speed), style: T.titleL.copyWith(color: c.listenText))),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: A4Slider(value: p.speed, min: .5, max: 3, steps: 50, listen: true, label: t('player.speed'), say: f.speed, onChanged: p.setSpeed),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final v in const [.8, 1.0, 1.2, 1.5, 1.75, 2.0, 2.5]) A4Chip(f.speed(v), on: (p.speed - v).abs() < .01, listen: true, onTap: () => p.setSpeed(v)),
-              ]),
-            ),
+            SpeedPick(p.speed, p.setSpeed),
             A4Row(t('player.skipSilence'), icon: A4Icons.audioLines, listen: true, sub: t('player.skipSilenceSub'), on: p.skipSilence, onTap: () => p.setSkipSilence(!p.skipSilence)),
             A4Row(t('player.louder'), icon: A4Icons.volume2, listen: true, sub: t('player.louderSub'), value: p.boost == 0 ? t('common.off') : '+${p.boost.round()} dB'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(56, 0, 12, 8),
-              child: A4Slider(value: p.boost, min: 0, max: 12, steps: 12, listen: true, label: t('player.louder'), say: (v) => t('player.decibels', {'n': v.round()}), onChanged: p.setBoost),
-            ),
+            Motion.of(context).at(Place.volume) == null ? Padding(padding: const EdgeInsets.fromLTRB(56, 0, 12, 8), child: louder) : Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: SizedBox(height: 147, child: Center(child: louder))),
           ]);
         },
       );
