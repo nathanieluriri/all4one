@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -222,7 +223,9 @@ class PictureView extends StatefulWidget {
 class _PictureViewState extends State<PictureView> {
   late final Future<Uint8List?> _bytes = pictureBytes(widget.book, widget.section, widget.src);
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) => CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context)},
+      child: Focus(autofocus: true, child: ColoredBox(
         color: const Color(0xFF000000),
         child: Stack(children: [
           Positioned.fill(
@@ -233,5 +236,5 @@ class _PictureViewState extends State<PictureView> {
           ),
           SafeArea(child: Padding(padding: const EdgeInsets.all(8), child: IconBtn(A4Icons.x, 'Close', () => Navigator.pop(context), color: A4Colors.night.text, back: A4Colors.scrim))),
         ]),
-      );
+      )));
 }

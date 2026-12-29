@@ -110,6 +110,13 @@ List<ReflowLine> linesOf(String t, Glyph? Function(int) box) {
     }
     out.add(ReflowLine(text, l, top, r, b, from: from, size: size, pace: even && pace > size * .5 && pace < size * .72 ? pace : 0, steps: steps));
   }
+  // A line between two alike, as far from both as they are from the next, was
+  // only measured wrong.
+  for (var i = 1; i + 1 < out.length; i++) {
+    final a = out[i - 1], l = out[i], b = out[i + 1], up = l.top - a.top, down = b.top - l.top;
+    if (l.even || a.even || b.even || (a.size - b.size).abs() > a.size * .04 || l.size > a.size * .96 || l.size < a.size * .6 || up <= 0 || (up - down).abs() > up * .06) continue;
+    out[i] = ReflowLine(l.text, l.left, l.top, l.right, l.bottom, from: l.from, size: a.size, steps: l.steps);
+  }
   return out;
 }
 
@@ -126,6 +133,7 @@ double bodyOf(Iterable<ReflowLine> lines) {
 
 final _ends = RegExp(r'[.!?:;][”"’)\]]*$');
 final _starts = RegExp(r'^["“‘(]?[\p{Lu}\p{N}]', unicode: true);
+final _quote = RegExp('^["“‘«„]');
 final _item = RegExp(r'^([•▪‣·*–]|\(?\d{1,2}[.)]|\(?[a-z][.)])\s');
 
 /// A line of a list of contents: a name, dots, a page.
@@ -155,8 +163,10 @@ List<ReflowBlock> reflow(List<ReflowLine> all, double pageHeight, {double? body}
     }
     final step = last == null ? 0.0 : l.top - last.top;
     // Short bits of code, like a closing brace, say little about their font.
-    final code = l.even && big < 1.3 || out.isNotEmpty && out.last.looks == Looks.code && step > 0 && step < pitch * 2.2 && l.left >= edgeOfCode - 2 && l.keeps(pace);
-    if (l.even) pace = l.pace;
+    // A row that is all code can still belong to the sentence above it.
+    final inline = l.even && last != null && !last.even && out.isNotEmpty && out.last.looks == Looks.text && step > 0 && step < pitch * 1.25 && (l.left - last.left).abs() < size && last.right > lines.map((x) => x.right).reduce(max) - size * 3 && !_ends.hasMatch(last.text.trim());
+    final code = !inline && l.even && big < 1.3 || out.isNotEmpty && out.last.looks == Looks.code && step > 0 && step < pitch * 2.2 && l.left >= edgeOfCode - 2 && l.keeps(pace);
+    if (l.even && !inline) pace = l.pace;
     if (code) {
       if (out.isNotEmpty && out.last.looks == Looks.code && step > 0 && step < pitch * 2.2) {
         final b = out.last, deep = pace > 0 ? ((l.left - edgeOfCode) / pace).round().clamp(0, 40) : 0, lines = step > pitch * 1.6 ? '\n\n' : '\n';
@@ -176,11 +186,13 @@ List<ReflowBlock> reflow(List<ReflowLine> all, double pageHeight, {double? body}
       // The widest line nearby shows where the column ends.
       final near = [for (var k = max(0, i - 4); k < min(lines.length, i + 5); k++) if ((lines[k].left - last.left).abs() < size * 4) lines[k].right];
       final edge = near.isEmpty ? last.right : near.reduce(max), width = edge - last.left;
+      final margin = [for (var k = max(0, i - 8); k < min(lines.length, i + 9); k++) if ((lines[k].left - last.left).abs() < size * 5) lines[k].left].reduce(min);
       final short = last.right < edge - max(size * 2, width * .12), over = _ends.hasMatch(last.text.trim());
       fresh = step.abs() > pitch * 1.45 && step > 0 ||
           (big - before).abs() > .16 ||
           (l.left - last.left > size * .7 && l.left - last.left < size * 5 && over) ||
           short && over && big < 1.16 ||
+          over && l.left - margin > size * .7 && (short || _quote.hasMatch(text)) ||
           big >= 1.16 && step > l.size * 1.75 ||
           big < 1.16 && last.right - last.left < width * .6 && _starts.hasMatch(text) ||
           _item.hasMatch(text) && (over || short || step > pitch * 1.15 || !_starts.hasMatch(text));
@@ -212,4 +224,32 @@ List<ReflowBlock> reflow(List<ReflowLine> all, double pageHeight, {double? body}
     if (b.heading && b.text.length > (b.size > 1.6 ? 220 : 110)) b.looks = Looks.text;
   }
   return out;
+}
+
+/// Breaks long rows of code at [columns]. What is left goes further in, so it
+/// can't be taken for a row of its own.
+ReflowBlock wrapCode(ReflowBlock b, int columns) {
+  final text = StringBuffer(), at = <int>[];
+  var from = 0;
+  for (final row in b.text.split('\n')) {
+    if (from > 0) {
+      text.write('\n');
+      at.add(-1);
+    }
+    final deep = min(row.length - row.trimLeft().length, columns ~/ 3), next = min(deep + 4, columns ~/ 2);
+    var a = 0, room = columns;
+    while (row.length - a > room) {
+      final space = row.lastIndexOf(' ', a + room), z = space > a + max(deep, room ~/ 3) ? space + 1 : a + room;
+      text.write('${row.substring(a, z)}\n${' ' * next}');
+      at
+        ..addAll(b.at.getRange(from + a, from + z))
+        ..addAll(List.filled(next + 1, -1));
+      a = z;
+      room = columns - next;
+    }
+    text.write(row.substring(a));
+    at.addAll(b.at.getRange(from + a, from + row.length));
+    from += row.length + 1;
+  }
+  return ReflowBlock('$text', b.size, at, b.looks)..broken = b.broken;
 }

@@ -8,18 +8,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 enum Species {
-  silk('Silk', 'A fluffy jumping spider', .97),
-  pip('Pip', 'A curious little gecko', 1.0),
-  inko('Inko', 'A bookworm with glasses', .8),
-  tako('Tako', 'An octopus, all arms', .55),
-  lumen('Lumen', 'A firefly that lights the way', 0);
+  silk('Silk', 'A fluffy jumping spider', .97, .27),
+  pip('Pip', 'A curious little gecko', 1.0, .23),
+  inko('Inko', 'A bookworm with glasses', .8, .04),
+  tako('Tako', 'An octopus, all arms', .55, .2),
+  lumen('Lumen', 'A firefly that lights the way', 0, 0);
 
-  const Species(this.title, this.line, this.stride);
+  const Species(this.title, this.line, this.stride, this.sole);
   final String title, line;
 
   /// How far one round of steps goes, in body lengths of the 3D model. The
   /// firefly beats its wings by the clock instead.
   final double stride;
+
+  /// How far the feet nearest to the reader reach below the middle ones.
+  final double sole;
   bool get flies => stride == 0;
 }
 
@@ -155,6 +158,7 @@ class Walker extends ChangeNotifier {
   double _face = 1, _turn = 1;
   Offset _from = Offset.zero, _to = Offset.zero;
   double _hop = 1, _hopLength = .4, _hopHigh = 0;
+  bool _pop = false;
   double _held = 0;
 
   bool get resting => _hop >= 1 && _turn >= 1 && _squash.abs() < .01 && _still > .3;
@@ -163,7 +167,13 @@ class Walker extends ChangeNotifier {
   /// Where a jump started, where it ends and how far it got.
   double get hopFrom => _from.dy;
   double get hopTo => _to.dy;
-  double get hopPart => Curves.easeInOut.transform(_hop);
+  double get hopPart => _pop ? (_hop < _gone ? 0 : 1) : Curves.easeInOut.transform(_hop);
+
+  /// The moment of a jump out of sight when it is at neither end.
+  static const _gone = .40;
+
+  /// How far its nearest feet reach below [at].
+  double get sole => species.sole * (buddyShelf.of(species)?.unit ?? .4) * size;
 
   void place(Offset p) {
     at = p;
@@ -181,13 +191,21 @@ class Walker extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A jump on the spot, for when someone taps it.
-  void cheer() {
-    if (_hop < 1) return;
-    _leap(at, .55, size * .55);
+  /// Comes into sight on the spot.
+  void appear(Offset p) {
+    place(p);
+    _leap(p, .5, size * .16, pop: true);
+    _hop = _gone;
   }
 
-  void _leap(Offset to, double length, double high) {
+  /// A jump on the spot, for when someone taps it.
+  void cheer({double high = .55}) {
+    if (_hop < 1) return;
+    _leap(at, .55, size * high);
+  }
+
+  void _leap(Offset to, double length, double high, {bool pop = false}) {
+    _pop = pop;
     _from = at;
     _to = to;
     _hop = 0;
@@ -195,7 +213,7 @@ class Walker extends ChangeNotifier {
     _hopHigh = high;
     _v = 0;
     if (!species.flies) _squash = 1;
-    if ((to.dx - at.dx).abs() > size) _face = to.dx < at.dx ? -1 : 1;
+    if (!pop && (to.dx - at.dx).abs() > size) _face = to.dx < at.dx ? -1 : 1;
   }
 
   /// [target] is where the feet should be. [dt] is in seconds. [awake] is false
@@ -211,7 +229,13 @@ class Walker extends ChangeNotifier {
       // It lands where it was going, and jumps again if the words moved on.
       _to = Offset(target.dx + (_to.dx - target.dx) * exp(-dt * 16), _to.dy);
       at = Offset.lerp(_from, _to, hopPart)!;
-      _lift = sin(_hop * pi) * _hopHigh;
+      if (_pop) {
+        if (hopPart == 1) _face = 1;
+        final far = _hop < _gone ? _hop / _gone : 1 - (_hop - _gone) / (1 - _gone);
+        _lift = far * far * _hopHigh;
+      } else {
+        _lift = sin(_hop * pi) * _hopHigh;
+      }
       if (_hop >= 1) {
         _lift = 0;
         _still = .1;
@@ -219,8 +243,11 @@ class Walker extends ChangeNotifier {
       }
     } else {
       final far = target - at;
-      if (far.dy.abs() > 3 || far.dx.abs() > size * 9) {
-        // Down to the next line it goes the short way.
+      if (far.dx.abs() > size * (far.dy.abs() > 3 ? 1.6 : 9)) {
+        // Right across the page it would run over the words, so it hops out of
+        // sight at one end and in at the other.
+        _leap(target, .34, size * .3, pop: true);
+      } else if (far.dy.abs() > 3) {
         _leap(target, (.26 + far.distance / 1600).clamp(.28, .42), size * (species.flies ? .08 : far.dy > 3 ? .18 : .42));
       } else {
         final w = pull;
@@ -285,16 +312,28 @@ class Walker extends ChangeNotifier {
     return Rect.fromLTRB(at.dx + b.left * size, at.dy - _lift + b.top * size, at.dx + b.right * size, at.dy - _lift + b.bottom * size);
   }
 
-  void paint(Canvas c) {
+  /// By [day], on a light page, its glow leaves the words black.
+  void paint(Canvas c, {bool day = false}) {
     final sheet = shown ? buddyShelf.of(species) : null;
     if (sheet == null) return;
+    var grown = 1.0;
+    if (_pop && _hop < 1) grown = _hop < _gone ? 1 - Curves.easeIn.transform(_hop / _gone) : Curves.easeOutBack.transform((_hop - _gone) / (1 - _gone));
+    if (grown < .05) return;
     c
       ..save()
       ..translate(at.dx, at.dy - _lift + (species.flies ? size * .15 : 0));
+    if (grown != 1) {
+      c
+        ..translate(0, -size * .3)
+        ..scale(grown)
+        ..translate(0, size * .3);
+    }
     if (species.flies) {
       // Its light falls on whatever is behind it.
       final at = Offset(-size * .42 * _face, -size * .34), far = size * 1.05;
-      c.drawCircle(at, far, Paint()..shader = ui.Gradient.radial(at, far, [Color.fromRGBO(255, 196, 92, .30 + .07 * sin(_clock * 2.2)), const Color(0x00FFC45C)]));
+      c.drawCircle(at, far, Paint()
+        ..blendMode = day ? BlendMode.multiply : BlendMode.srcOver
+        ..shader = ui.Gradient.radial(at, far, [Color.fromRGBO(255, 196, 92, .30 + .07 * sin(_clock * 2.2)), const Color(0x00FFC45C)]));
     }
     if (_turn < 1) {
       final n = sheet.count('turn'), i = (_turn * n * 2).floor().clamp(0, n * 2 - 1);
@@ -305,7 +344,7 @@ class Walker extends ChangeNotifier {
       return;
     }
     // A jump comes a little closer to the reader.
-    final near = 1 + (_hop < 1 && !species.flies ? sin(_hop * pi) * .09 : 0);
+    final near = 1 + (_hop < 1 && !_pop && !species.flies ? sin(_hop * pi) * .09 : 0);
     c.scale(size * near * _face * (1 + _squash * .10), size * near * (1 - _squash * .15));
     // Wings beat too fast to melt one picture into the next.
     sheet.draw(c, _kind, _phase, blend: _kind != 'air' && !species.flies);
@@ -384,20 +423,23 @@ class BuddyPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final still = Image.asset('assets/buddies/${species.name}_big.webp',
-        width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium, cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1, 640), excludeFromSemantics: true, gaplessPlayback: true);
-    if (!live) return Transform.scale(scale: even && species == Species.pip ? 1.2 : 1, child: Padding(padding: EdgeInsets.all(size * .06), child: still));
+        width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium, cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1, 900), excludeFromSemantics: true, gaplessPlayback: true);
+    if (!live) return Transform.scale(scale: even && species == Species.pip ? 1.06 : 1, child: Padding(padding: EdgeInsets.all(size * .06), child: still));
     return SizedBox.square(dimension: size, child: LiveBuddy(species, listens: listens, still: Padding(padding: EdgeInsets.all(size * .06), child: still)));
   }
 }
 
 class LiveBuddy extends StatefulWidget {
-  const LiveBuddy(this.species, {super.key, this.listens = false, this.still, this.fill = .62});
+  const LiveBuddy(this.species, {super.key, this.listens = false, this.still, this.fill = .62, this.day = false});
   final Species species;
   final bool listens;
   final Widget? still;
 
   /// How much of the box the body takes.
   final double fill;
+
+  /// Whether it stands on a light page.
+  final bool day;
   @override
   State<LiveBuddy> createState() => _LiveBuddyState();
 }
@@ -422,7 +464,7 @@ class _LiveBuddyState extends State<LiveBuddy> with SingleTickerProviderStateMix
   @override
   void didUpdateWidget(LiveBuddy old) {
     super.didUpdateWidget(old);
-    if (old.species != widget.species || old.listens != widget.listens) _walker = _new()..cheer();
+    if (old.species != widget.species || old.listens != widget.listens) _walker = _new()..appear(Offset.zero);
   }
 
   @override
@@ -440,20 +482,21 @@ class _LiveBuddyState extends State<LiveBuddy> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: () {
-          _walker.cheer();
+          _walker.cheer(high: .22);
           _beat.wake();
         },
         excludeFromSemantics: true,
         child: buddyShelf.of(widget.species) == null
             ? widget.still ?? const SizedBox.expand()
-            : RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _LivePainter(_walker, widget.fill))),
+            : RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _LivePainter(_walker, widget.fill, widget.day))),
       );
 }
 
 class _LivePainter extends CustomPainter {
-  _LivePainter(this.walker, this.fill) : super(repaint: walker);
+  _LivePainter(this.walker, this.fill, this.day) : super(repaint: walker);
   final Walker walker;
   final double fill;
+  final bool day;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -461,9 +504,9 @@ class _LivePainter extends CustomPainter {
     if (b == null) return;
     walker.size = min(size.width * fill * 1.42 / b.width, size.height * fill * 1.42 / b.height);
     canvas.translate(size.width / 2 - b.center.dx * walker.size, size.height * .54 - b.center.dy * walker.size);
-    walker.paint(canvas);
+    walker.paint(canvas, day: day);
   }
 
   @override
-  bool shouldRepaint(_LivePainter old) => old.walker != walker || old.fill != fill;
+  bool shouldRepaint(_LivePainter old) => old.walker != walker || old.fill != fill || old.day != day;
 }

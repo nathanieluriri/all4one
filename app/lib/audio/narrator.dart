@@ -84,8 +84,11 @@ class Narrator extends Sound {
   int get sentenceMs => min(_length, _base + (_clock.isRunning ? (_clock.elapsedMicroseconds * speed / 1000).round() : 0));
   int get sentenceLength => _length;
 
-  Spoken? get word {
-    final now = sentenceMs;
+  Spoken? get word => wordIn(0);
+
+  /// The word that will be said in [ahead] milliseconds.
+  Spoken? wordIn(int ahead) {
+    final now = sentenceMs + ahead;
     Spoken? hit;
     for (final w in words) {
       if (w.start > now) break;

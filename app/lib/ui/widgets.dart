@@ -839,7 +839,9 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
   return showDialog<String>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: .6),
-    builder: (context) => A4Theme(
+    builder: (context) => ListenableBuilder(listenable: field, builder: (context, child) => PopScope(
+      // A tap beside it doesn't throw away what was written.
+      canPop: field.text == text, child: child!), child: A4Theme(
       colors: c,
       child: Padding(
         padding: MediaQuery.viewInsetsOf(context),
@@ -889,7 +891,7 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
           ),
         ),
       ),
-    ),
+    )),
   );
 }
 

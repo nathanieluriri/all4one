@@ -150,9 +150,9 @@ class LibrarySettings extends StatelessWidget {
     (context, s) => [
       A4Row('Tabs', icon: A4Icons.tag, sub: many(app.lib.tabs.length, 'tab'), chevron: true, onTap: () => goTo(const TabsScreen())),
       A4Row(
-        'Sort new imports for me',
+        'Sort new books for me',
         icon: A4Icons.folderInput,
-        sub: 'Audiobooks go to Listening. Everything else waits in Unsorted.',
+        sub: 'Audiobooks go to Listening, and other books to Reading once you open them',
         on: s.sortImports,
         onTap: () => s.set('sortImports', !s.sortImports),
       ),

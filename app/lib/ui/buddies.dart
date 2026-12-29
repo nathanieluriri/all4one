@@ -35,7 +35,7 @@ class BuddyPicker extends StatelessWidget {
                   gradient: RadialGradient(center: const Alignment(0, -.1), radius: 1.1, colors: [Color.lerp(c.surface2, c.listen, c.dark ? .16 : .22)!, c.surface2]),
                 ),
                 child: Stack(children: [
-                  Positioned.fill(bottom: 30, child: LiveBuddy(now, listens: true, still: Padding(padding: const EdgeInsets.all(18), child: BuddyPicture(now, size: 110)))),
+                  Positioned.fill(bottom: 30, child: LiveBuddy(now, listens: true, day: !context.c.dark, still: Padding(padding: const EdgeInsets.all(18), child: BuddyPicture(now, size: 110)))),
                   Positioned(
                     left: 16,
                     right: 16,

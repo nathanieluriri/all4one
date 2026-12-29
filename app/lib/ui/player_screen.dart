@@ -244,7 +244,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         child: LayoutBuilder(builder: (context, box) {
           final linked = p.pairing != null;
           final g = grow(context), room = box.maxHeight - 394 - 130 * (g - 1) - (linked ? 12 : 0) - (t.title.length * g > 26 ? 32 * g : 0);
-          final cover = min(room / 1.5, min(size.width * .62, 206.5));
+          final cover = min(room / 1.5, min(size.width * .72, 300.0));
           return SingleChildScrollView(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: box.maxHeight),
@@ -670,7 +670,7 @@ class _StepsPainter extends CustomPainter {
     canvas
       ..save()
       ..translate(28, _railAt - 1);
-    s._walker?.paint(canvas);
+    s._walker?.paint(canvas, day: !c.dark);
     canvas.restore();
     // The thumb stays in front, also where the two meet at the start.
     final at = Offset(28 + 9 + (s._w - 18) * s._part, _railAt);
@@ -802,7 +802,7 @@ class Controls extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c, s = app.settings;
     // Narrow phones and large text get the same row, a little smaller.
-    final need = 240 + 114 * MediaQuery.textScalerOf(context).scale(12) / 12;
+    final need = 212 + 150 * MediaQuery.textScalerOf(context).scale(12) / 12;
     return SizedBox(
       height: 80,
       child: LayoutBuilder(
@@ -811,12 +811,15 @@ class Controls extends StatelessWidget {
           child: SizedBox(
             width: max(box.maxWidth, need),
             height: 80,
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        SpeedPill(p.speed, () => openSheet<void>(context, (_) => const SoundSheet())),
+            // The two ends are never the same width, and play stays in the middle.
+            child: Row(children: [
+        Expanded(child: Align(alignment: Alignment.centerLeft, child: SpeedPill(p.speed, () => openSheet<void>(context, (_) => const SoundSheet())))),
         Skip(A4Icons.rotateCcw, s.skipBack, 'Back ${s.skipBack} seconds', p.back),
+        SizedBox(width: big * .16),
         IconBtn(p.playing ? A4Icons.pause : A4Icons.play, p.playing ? 'Pause' : 'Play', p.toggle, size: big * .42, box: big, color: A4Colors.night.inverse, back: c.listen),
+        SizedBox(width: big * .16),
         Skip(A4Icons.rotateCw, s.skipForward, 'Forward ${s.skipForward} seconds', p.forward),
-        SleepPill(label: p.sleepLabel, onTap: () => openSheet<void>(context, (_) => SleepSheet(value: p.sleep, onPick: p.setSleep, chapter: true))),
+        Expanded(child: Align(alignment: Alignment.centerRight, child: SleepPill(label: p.sleepLabel, onTap: () => openSheet<void>(context, (_) => SleepSheet(value: p.sleep, onPick: p.setSleep, chapter: true))))),
       ]),
           ),
         ),

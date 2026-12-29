@@ -15,7 +15,7 @@ import 'widgets.dart';
 
 /// The words of the file set again at the reader's own size.
 class Reflow extends StatefulWidget {
-  const Reflow({super.key, required this.file, required this.start, required this.onReady, required this.onPage, required this.onTap, this.onDrag, this.voice, this.low = 0});
+  const Reflow({super.key, required this.file, required this.start, required this.onReady, required this.onPage, required this.onTap, this.onDrag, this.voice, this.low = 0, this.below = 0});
   final PdfDocumentRef file;
   final int start;
   final ValueChanged<int> onReady, onPage;
@@ -29,6 +29,9 @@ class Reflow extends StatefulWidget {
 
   /// Room to keep free at the bottom.
   final double low;
+
+  /// How much of the top is covered at the start.
+  final double below;
   @override
   State<Reflow> createState() => ReflowState();
 }
@@ -41,7 +44,7 @@ class ReflowState extends State<Reflow> {
   final _paras = <_ParaState>{};
   late int _from = widget.start;
   int _epoch = 0;
-  ScrollController scroll = ScrollController();
+  late ScrollController scroll = _from == 0 ? ScrollController() : ScrollController(initialScrollOffset: -widget.below);
   Timer? _settle;
   Offset _down = Offset.zero;
 
@@ -52,12 +55,13 @@ class ReflowState extends State<Reflow> {
     super.dispose();
   }
 
-  void jump(int p) {
+  /// Puts page [p] right [below] the bar at the top.
+  void jump(int p, {double below = 0}) {
     final old = scroll;
     setState(() {
       _from = p;
       _epoch++;
-      scroll = ScrollController();
+      scroll = ScrollController(initialScrollOffset: p == 0 ? 0 : -below);
       _keys.clear();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
@@ -81,6 +85,15 @@ class ReflowState extends State<Reflow> {
   }
 
   Offset get origin => Offset(0, scroll.hasClients ? -scroll.position.pixels : 0);
+
+  final _narrow = <ReflowBlock, (int, ReflowBlock)>{};
+  ReflowBlock _wrapped(ReflowBlock b, int columns) {
+    final old = _narrow[b];
+    if (old != null && old.$1 == columns) return old.$2;
+    final now = wrapCode(b, columns);
+    _narrow[b] = (columns, now);
+    return now;
+  }
 
   Future<List<ReflowBlock>> _text(PdfDocument doc, int i) =>
       _texts[i] ??= blocksOf(i, doc.pages.length, (p) => _sheets[p] ??= doc.pages[p].ensureLoaded().then(PdfSheet.read));
@@ -133,10 +146,12 @@ class ReflowState extends State<Reflow> {
       builder: (context, doc) {
         if (doc == null) return const SizedBox();
         widget.onReady(doc.pages.length);
+        final code = style.copyWith(fontFamily: 'monospace', fontFamilyFallback: codeFonts, fontSize: style.fontSize! * .80, height: 1.45), wide = min(720.0, size.width - max(s.readerMargin, 20) * 2);
+        final letter = (TextPainter(text: TextSpan(text: 'mmmmmmmmmm', style: code), textDirection: TextDirection.ltr)..layout()).width / 10, columns = max(12, ((wide - 25) / letter).floor());
         Widget page(int i) => Center(
               child: SizedBox(
                 key: _keys[i] ??= GlobalKey(),
-                width: min(720, size.width - max(s.readerMargin, 20) * 2),
+                width: wide,
                 child: FutureBuilder(
                   future: _text(doc, i),
                   builder: (context, t) => Padding(
@@ -155,7 +170,7 @@ class ReflowState extends State<Reflow> {
                       else if (t.data!.isEmpty)
                         AspectRatio(aspectRatio: doc.pages[i].width / doc.pages[i].height, child: PdfPageView(document: doc, pageNumber: i + 1, decoration: const BoxDecoration()))
                       else
-                        for (final b in t.data!)
+                        for (final b in t.data!.map((b) => b.looks == Looks.code ? _wrapped(b, columns) : b))
                           Padding(
                             padding: EdgeInsets.only(bottom: style.fontSize! * (b.looks == Looks.row ? .1 : .55 * s.readerGap), top: b.heading ? style.fontSize! * .5 : 0),
                             child: _Para(
@@ -165,7 +180,7 @@ class ReflowState extends State<Reflow> {
                               align: s.readerJustify && b.looks == Looks.text ? TextAlign.justify : TextAlign.start,
                               style: switch (b.looks) {
                                 Looks.heading => style.copyWith(fontSize: style.fontSize! * min(1.6, b.size), fontWeight: FontWeight.w700, height: 1.3),
-                                Looks.code => style.copyWith(fontFamily: 'monospace', fontFamilyFallback: codeFonts, fontSize: style.fontSize! * .80, height: 1.45),
+                                Looks.code => code,
                                 _ => style,
                               },
                               dark: ink.dark,

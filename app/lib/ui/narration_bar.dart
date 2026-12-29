@@ -21,11 +21,11 @@ class NarrationBar extends StatelessWidget {
           final c = context.c, n = app.narrator;
           final state = n.problem != null
               ? 'STOPPED'
-              : n.waiting
-                  ? 'GETTING READY'
-                  : n.playing
-                      ? 'NARRATING · ON DEVICE'
-                      : 'PAUSED';
+              : !n.playing
+                  ? 'PAUSED'
+                  : n.waiting
+                      ? 'GETTING READY'
+                      : 'NARRATING · ON DEVICE';
           return Container(
             decoration: BoxDecoration(color: c.surface2, borderRadius: const BorderRadius.vertical(top: Radius.circular(20))),
             clipBehavior: Clip.antiAlias,
@@ -94,6 +94,18 @@ class NarrationBar extends StatelessWidget {
           );
         },
       );
+}
+
+/// Shows when the page was moved away from the words being said.
+class VoiceAway extends StatelessWidget {
+  const VoiceAway({super.key, required this.onBack, required this.onHere});
+  final VoidCallback onBack, onHere;
+
+  @override
+  Widget build(BuildContext context) => Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+        A4Button('Back to the voice', onBack, icon: A4Icons.headphones, look: Look.listen),
+        A4Button('Listen from here', onHere, icon: A4Icons.play, look: Look.listenTonal),
+      ]);
 }
 
 class _Sleep extends StatelessWidget {

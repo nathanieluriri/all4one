@@ -134,16 +134,16 @@ class HelpScreen extends StatelessWidget {
       children: [
         qa(
           'How do I add books?',
-          desk ? 'Drop files or folders anywhere in the window, or use Add files. They are copied, so the originals stay where they are.' : 'Tap the three dots in Library, then Add files or Add a folder. You can also share a file to all4one, or open it with all4one from your files app.',
+          desk ? 'Drop files or folders anywhere in the window, or use Add files. They are copied, so the originals stay where they are.' : 'Tap + in Library, or the three dots for a whole folder. You can also share a file to all4one, or open it with all4one from your files app.',
         ),
         qa('Why won\'t a book open?', 'Books bought from Kindle, Audible or Adobe stores are locked. Only files without DRM can be opened here.'),
         qa(
           'How do I read and listen in the same book?',
-          'Add the ebook and the audiobook. When title and author match they are linked for you. Otherwise open the book, tap the three dots and choose Link an audiobook.',
+          'Add the ebook and the audiobook. When title and author match they are linked for you. Otherwise hold the book in Library, open its page, tap the three dots there and choose Link an audiobook.',
         ),
         qa('How do I put books in a tab?', '${desk ? 'Right-click or long-press' : 'Long-press'} a book, pick more if you like, then use the folder button.'),
         qa('How do I save a sentence?', 'Select it while you read, then pick a colour. Add a note, look a word up or copy it from the same bar.'),
-        qa('Where are my notes?', 'Open the book, tap the three dots, then Highlights and bookmarks. Export saves them as Markdown or CSV.'),
+        qa('Where are my notes?', 'Tap Saved while you read, or the three dots on the page about the book. Export saves them as Markdown or CSV.'),
         if (desk) ...[
           const Heading('KEYS'),
           key('Right, Space, Page Down', 'Next page'),

@@ -5,7 +5,6 @@ import '../data/models.dart';
 import '../data/pairing.dart';
 import '../formats/book.dart';
 import '../reader/document.dart';
-import 'phrases.dart';
 
 class SungWord {
   const SungWord(this.para, this.from, this.to, this.start, this.end);
@@ -27,18 +26,7 @@ class Lyrics {
   /// of the text.
   final bool exact, fromEbook;
 
-  late final List<Phrase> phrases = phrasesOf(this);
   late final String whole = paras.join('\n');
-
-  /// The line being said at [ms]. It stays until the next one starts.
-  int phraseAt(int ms) {
-    var lo = 0, hi = phrases.length - 1;
-    while (lo < hi) {
-      final mid = (lo + hi + 1) ~/ 2;
-      phrases[mid].start <= ms ? lo = mid : hi = mid - 1;
-    }
-    return max(0, lo);
-  }
 
   int wordAt(int ms) {
     var lo = 0, hi = words.length - 1;

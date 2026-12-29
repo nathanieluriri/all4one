@@ -58,7 +58,7 @@ class ReaderChrome extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c, pad = MediaQuery.paddingOf(context);
     final wide = MediaQuery.sizeOf(context).width >= Gap.wide;
-    final glass = c.surface2.withValues(alpha: .97);
+    final glass = c.surface2;
     final still = MediaQuery.disableAnimationsOf(context);
     Widget slide(Widget w, double dy) => IgnorePointer(
           ignoring: !show,

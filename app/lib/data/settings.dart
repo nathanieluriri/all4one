@@ -51,7 +51,7 @@ class Settings extends ChangeNotifier {
   String get dateFormat => _get('dateFormat', 'd MMM y');
   bool get incognito => _get('incognito', false);
   bool get hideUnsortedTip => _get('hideUnsortedTip', false);
-  bool get sortImports => _get('sortImports', false);
+  bool get sortImports => _get('sortImports', true);
   String get librarySort => _get('librarySort', 'opened');
   Set<String> get libraryFilter => Set.of((_get<List<dynamic>>('libraryFilter', const [])).cast<String>());
   bool get finishedNotice => _get('finishedNotice', true);

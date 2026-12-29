@@ -224,6 +224,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
           () => openSheet<void>(context, (_) => const FilterSheet()),
           color: app.settings.libraryFilter.isEmpty ? null : c.accent,
         ),
+        if (!isWide(context)) IconBtn(A4Icons.plus, 'Add files', addBooks),
         MoreBtn(
           () => [
             MenuItem('Add files', A4Icons.plus, addBooks),

@@ -30,18 +30,21 @@ class Guide extends ChangeNotifier implements Companion {
     if (_walker?.species != species) _walker = Walker(species, listens: true);
     _piece = piece;
     final w = _walker!..size = standing(em) * scale;
-    // It follows right behind the word, on words that were said, so the one being
-    // said can be read.
-    final x = boxes.first.left - w.size * .42 + (still ? 0 : boxes.first.width * done * .5), side = piece.side;
-    final target = Offset(max(w.half - side.$1 + 4, min(side.$2 - w.half - 4, x)), base - em * .74);
-    if (fresh || still) w.place(target);
-    w.step(dt, target, awake: awake);
+    // It stands on the word, over the line above, which was read already.
+    final x = boxes.first.left + boxes.first.width * (still ? .5 : done), side = piece.side;
+    final target = Offset(max(w.half - side.$1 + 4, min(side.$2 - w.half - 4, x)), base - em * .74 - w.sole);
+    if (still) {
+      w.place(target);
+    } else if (fresh) {
+      w.appear(target);
+    }
+    w.step(dt, target, awake: awake, pull: 17);
     notifyListeners();
   }
 
   @override
   void paint(Canvas canvas, PieceState piece) {
-    if (piece == _piece) _walker?.paint(canvas);
+    if (piece == _piece) _walker?.paint(canvas, day: piece.widget.marks.paper.computeLuminance() > .4);
   }
 
   /// How big a buddy is next to letters of size [em].

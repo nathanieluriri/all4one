@@ -146,6 +146,15 @@ class _ItemScreenState extends State<ItemScreen> {
     },
   );
 
+  /// "Letter 2 · 2 of 28"
+  String _spot(Item i) {
+    if (i.kind != Kind.ebook && i.kind != Kind.audio) return i.place$;
+    final list = app.lib.store.chapters(i.id);
+    if (i.unit >= list.length) return i.place$;
+    final name = chapterName(list[i.unit].title, i.unit);
+    return name.length > 28 || name == 'Chapter ${i.unit + 1}' ? i.place$ : '$name · ${i.unit + 1} of ${list.length}';
+  }
+
   Widget _head(BuildContext context, Item i, bool wide) {
     final c = context.c;
     final audio = app.lib.audioOf(i);
@@ -154,7 +163,7 @@ class _ItemScreenState extends State<ItemScreen> {
     final status = i.finished
         ? 'Finished'
         : started
-        ? '${i.isAudio ? 'Listening' : 'Reading'} · ${i.place$}'
+        ? '${i.isAudio ? 'Listening' : 'Reading'} · ${_spot(i)}'
         : 'Not started';
     final narrating = app.sound.value?.item?.id == i.id && (app.sound.value?.playing ?? false);
     return Column(

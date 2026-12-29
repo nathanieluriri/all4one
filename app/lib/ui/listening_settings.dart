@@ -3,6 +3,7 @@ import 'dart:io';
 import '../audio/packs.dart';
 import '../audio/voices.dart';
 import '../data/fmt.dart';
+import '../data/settings.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -92,10 +93,18 @@ class ListeningSettings extends StatelessWidget {
           }),
           A4Row('Skip silence', icon: A4Icons.volume2, sub: 'Runs through long pauses in audiobooks', on: s.skipSilence, onTap: () => app.player.item != null ? openSheet<void>(context, (_) => const SoundSheet()) : s.set('skipSilence', !s.skipSilence)),
           const Heading('Reading buddy'),
+          ...buddyRows(context, s),
+          const Heading('Read along'),
+          pack(Pack.ears, A4Icons.bookOpenText, 'Word matching', 'Speech model', 'Listens to an audiobook to time each word for Read along, or to write the words down when there is no ebook. English only.', () => app.packs.download(Pack.ears)),
+        ];
+      });
+}
+
+List<Widget> buddyRows(BuildContext context, Settings s) => [
           const BuddyPicker(),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-            child: Text('Silk, Inko and Lumen are free. Pip and Tako come with Pro.', style: T.bodyS.copyWith(color: c.text2)),
+            child: Text('Silk, Inko and Lumen are free. Pip and Tako come with Pro.', style: T.bodyS.copyWith(color: context.c.text2)),
           ),
           A4Row('Show the buddy', on: s.buddyOn, onTap: () => s.set('buddyOn', !s.buddyOn)),
           A4Row('Size', value: _sizes[s.buddySize], onTap: () async {
@@ -103,8 +112,10 @@ class ListeningSettings extends StatelessWidget {
             if (v != null) s.set('buddySize', v);
           }),
           A4Row('Follow Reduce motion', sub: 'Buddy rests at the line start', on: s.buddyReduceMotion, onTap: () => s.set('buddyReduceMotion', !s.buddyReduceMotion)),
-          const Heading('Read along'),
-          pack(Pack.ears, A4Icons.bookOpenText, 'Word matching', 'Speech model', 'Listens to an audiobook to time each word for Read along, or to write the words down when there is no ebook. English only.', () => app.packs.download(Pack.ears)),
         ];
-      });
+
+class BuddySettings extends StatelessWidget {
+  const BuddySettings({super.key});
+  @override
+  Widget build(BuildContext context) => SettingsPage('Reading buddy', (context, s) => [const SizedBox(height: 8), ...buddyRows(context, s)]);
 }

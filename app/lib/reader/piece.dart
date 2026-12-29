@@ -167,6 +167,9 @@ class PieceState extends State<Piece> {
     return l.picture != null && Rect.fromLTWH(l.x + l.pictureX, x.y, l.pictureSize.width, l.pictureSize.height).contains(p) ? l.block : null;
   }
 
+  /// Whether there is nothing on it but a picture.
+  bool get bare => widget.slices.every((x) => s.laid[x.index].tp == null || s.laid[x.index].block.text.trim().isEmpty);
+
   /// Boxes of the words between two offsets, in this piece's coordinates.
   List<Rect> boxes(int from, int to) {
     final out = <Rect>[];

@@ -119,11 +119,15 @@ class PageVoice extends ChangeNotifier {
     }
     final kind = speciesOf(s.buddy);
     if (walker?.species != kind) walker = Walker(kind, listens: true);
-    final w = walker!..size = (box.height * 2.2).clamp(28.0, 60.0) * Guide.sizeOf(s.buddySize);
-    final x = box.left - w.size * .42 + (still ? 0 : box.width * done * .5);
-    final target = Offset(max(left + w.half + 4, min(right - w.half - 4, x)), box.top + box.height * .02);
-    if (fresh || still) w.place(target);
-    w.step(dt, target, awake: narrator.playing);
+    final w = walker!..size = (box.height * 2.2).clamp(22.0, 60.0) * Guide.sizeOf(s.buddySize);
+    final x = box.left + box.width * (still ? .5 : done);
+    final target = Offset(max(left + w.half + 4, min(right - w.half - 4, x)), box.top - w.sole);
+    if (still || fresh && w.shown) {
+      w.place(target);
+    } else if (!w.shown) {
+      w.appear(target);
+    }
+    w.step(dt, target, awake: narrator.playing, pull: 17);
     notifyListeners();
   }
 
@@ -181,11 +185,12 @@ class VoiceMarks extends CustomPainter {
 }
 
 class VoiceBuddy extends CustomPainter {
-  VoiceBuddy(this.voice, this.origin, {required Listenable moves}) : super(repaint: Listenable.merge([voice, moves]));
+  VoiceBuddy(this.voice, this.origin, {required this.day, required Listenable moves}) : super(repaint: Listenable.merge([voice, moves]));
   final PageVoice voice;
 
   /// Where the first page starts on the screen.
   final Offset Function() origin;
+  final bool day;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -195,11 +200,11 @@ class VoiceBuddy extends CustomPainter {
     canvas
       ..clipRect(Offset.zero & size)
       ..translate(o.dx, o.dy);
-    w.paint(canvas);
+    w.paint(canvas, day: day);
   }
 
   @override
-  bool shouldRepaint(VoiceBuddy old) => old.voice != voice;
+  bool shouldRepaint(VoiceBuddy old) => old.voice != voice || old.day != day;
 }
 
 /// Colours for lit words on a page of the reader's own.

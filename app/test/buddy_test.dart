@@ -45,7 +45,7 @@ void main() {
   });
 
   test('lines break where a reader breathes', () {
-    List<String> cut(Lyrics l) => [for (final p in l.phrases) p.text];
+    List<String> cut(Lyrics l) => [for (final p in phrasesOf(l)) p.text];
     expect(cut(_lyrics('Call me Ishmael. Some years ago, never mind how long precisely, having little or no money in my purse, I thought I would sail about a little.')), [
       'Call me Ishmael.',
       'Some years ago, never mind how long precisely,',
@@ -57,5 +57,8 @@ void main() {
       expect(p.text.length, lessThan(73));
       expect(p.text.substring(p.spots.first.$1, p.spots.first.$2), isNot(contains(' ')));
     }
+    final narrow = phrasesOf(_lyrics('However little known the feelings or views of such a man may be on his first entering a neighbourhood'), most: 260, wide: (t) => t.length * 10);
+    expect([for (final p in narrow) p.text], everyElement(hasLength(lessThan(27))));
+    expect(narrow.length, lessThan(7));
   });
 }

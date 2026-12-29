@@ -85,14 +85,17 @@ class Library extends ChangeNotifier {
       if (tracks.isNotEmpty) store.setTracks(i.id, tracks);
     });
     _items[i.id] = i;
-    if (settings.sortImports && i.isAudio) {
-      final t = tabs.where((t) => t.id == 'listening').firstOrNull;
-      if (t != null) {
-        t.items.add(i.id);
-        store.setTabs(tabs);
-      }
-    }
+    if (i.isAudio) _sort(i, 'listening');
     notifyListeners();
+  }
+
+  /// Puts a book that is in no tab yet into one of its own accord.
+  void _sort(Item i, String tab) {
+    if (!settings.sortImports || tabs.any((t) => t.items.contains(i.id))) return;
+    final t = tabs.where((t) => t.id == tab).firstOrNull;
+    if (t == null) return;
+    t.items.add(i.id);
+    store.setTabs(tabs);
   }
 
   Future<void> remove(Iterable<String> ids) async {
@@ -185,6 +188,7 @@ class Library extends ChangeNotifier {
 
   void moveTo(Item i, {required Map<String, dynamic> place, required double progress, required int unit, bool quiet = false}) {
     final now = clock(), opened = i.openedAt;
+    if (i.startedAt == null && !settings.incognito) _sort(i, i.isAudio ? 'listening' : 'reading');
     i
       ..place = place
       ..progress = progress.clamp(0, 1)

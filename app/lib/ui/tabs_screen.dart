@@ -248,9 +248,9 @@ class TabsScreen extends StatelessWidget {
           ),
           const Rule(),
           A4Row(
-            'Sort new imports for me',
+            'Sort new books for me',
             icon: A4Icons.folderInput,
-            sub: 'Audiobooks go to Listening. Everything else waits in Unsorted.',
+            sub: 'Audiobooks go to Listening, and other books to Reading once you open them',
             on: app.settings.sortImports,
             onTap: () => app.settings.set('sortImports', !app.settings.sortImports),
           ),
