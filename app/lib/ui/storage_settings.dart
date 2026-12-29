@@ -42,7 +42,7 @@ class _StorageSettingsState extends State<StorageSettings> {
   /// Said once in each run of the app.
   static bool _heard = false;
   _Space? _space;
-  bool _clearing = false, _leaving = false;
+  bool _clearing = false, _leaving = false, _freed = false;
   Timer? _gone;
 
   @override
@@ -78,7 +78,7 @@ class _StorageSettingsState extends State<StorageSettings> {
 
   Future<void> _free() async {
     final size = _space!.speech;
-    setState(() => _clearing = true);
+    setState(() => _clearing = _freed = true);
     await app.narrator.clearCache();
     await _measure();
     if (!mounted) return;
@@ -176,7 +176,7 @@ class _StorageSettingsState extends State<StorageSettings> {
             Text(t('settings.storage.speechTitle'), style: T.titleM.copyWith(color: c.text)),
             const SizedBox(height: 4),
             Text(t('settings.storage.speechWhy'), style: T.bodyM.copyWith(color: c.text2)),
-            if (now != null && now.speech > 0) ...[
+            if (now != null && (now.speech > 0 || _freed)) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(0, 46, 0, 20),
                 child: Placed(
@@ -186,8 +186,10 @@ class _StorageSettingsState extends State<StorageSettings> {
                 ),
               ),
               Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 10, children: [
-                Text(t('settings.storage.speechOf', {'size': bytes(now.speech), 'most': roomName(s.speechRoom)}), style: T.bodyM.copyWith(color: c.text)),
-                A4Button(t('settings.storage.free', {'size': bytes(now.speech)}), _clearing ? null : _free, look: Look.listen, say: t('settings.storage.clearSay')),
+                if (now.speech == 0) Text(t('settings.storage.speechNone', {'most': roomName(s.speechRoom)}), style: T.bodyM.copyWith(color: c.text)) else ...[
+                  Text(t('settings.storage.speechOf', {'size': bytes(now.speech), 'most': roomName(s.speechRoom)}), style: T.bodyM.copyWith(color: c.text)),
+                  A4Button(t('settings.storage.free', {'size': bytes(now.speech)}), _clearing ? null : _free, look: Look.listen, say: t('settings.storage.clearSay')),
+                ],
               ]),
             ] else ...[
               const SizedBox(height: 10),

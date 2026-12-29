@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/rendering.dart' show RenderClipRect;
+
 import '../data/lang.dart';
 import '../data/settings.dart';
 import '../motion/control.dart';
@@ -163,7 +165,7 @@ class _StripState extends State<_Strip> {
 }
 
 /// One control that says what a family is like.
-const _faces = {Style.manga: 'manga.checkbox', Style.cartoon: 'cartoon.toggle', Style.pixel: 'pixel.sigil', Style.cockpit: 'cockpit.lock', Style.soap: 'soap.dial'};
+const _faces = {Style.manga: 'manga.checkbox', Style.cartoon: 'cartoon.checkbox', Style.pixel: 'pixel.raven', Style.cockpit: 'cockpit.lock', Style.soap: 'soap.dial'};
 
 class _Face extends StatelessWidget {
   const _Face(this.family, this.on);
@@ -249,10 +251,13 @@ class _PlaceCard extends StatelessWidget {
           film == null
               ? SizedBox(height: 64, child: Center(child: Text(t('motion.noDrawing'), style: T.bodyM.copyWith(color: c.text3))))
               : Preview(ControlLive(now!, key: ValueKey(now.id))),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final f in _fit(place)) _Choice(_name(f), f == now, () => wearAt(place, f.id), ControlPicture(f)),
-            _Choice(t('motion.family.plain'), now == null || chosen, () => wearAt(place, Place.none), PlainPicture(place)),
-          ]),
+          LayoutBuilder(builder: (context, room) {
+            final fit = _fit(place).toList(), n = fit.length + 1, wide = max(64 * min(1.6, grow(context)), min(96.0, (room.maxWidth - 8 * (n - 1)) / n)).floorToDouble();
+            return Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final f in fit) _Choice(_name(f), f == now, wide, () => wearAt(place, f.id), ControlPicture(f)),
+              _Choice(t('motion.family.plain'), now == null || chosen, wide, () => wearAt(place, Place.none), PlainPicture(place)),
+            ]);
+          }),
         ]),
       ),
     );
@@ -261,9 +266,10 @@ class _PlaceCard extends StatelessWidget {
 
 /// A style to pick, with a small picture of it.
 class _Choice extends StatelessWidget {
-  const _Choice(this.name, this.on, this.onTap, this.picture);
+  const _Choice(this.name, this.on, this.wide, this.onTap, this.picture);
   final String name;
   final bool on;
+  final double wide;
   final VoidCallback onTap;
   final Widget picture;
 
@@ -275,8 +281,8 @@ class _Choice extends StatelessWidget {
       selected: on,
       onTap: onTap,
       child: Container(
-        width: 90 * min(1.35, grow(context)),
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+        width: wide,
+        padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(color: on ? c.accentBox : c.surface2, borderRadius: BorderRadius.circular(14), border: Border.all(color: on ? c.accent : c.surface2, width: 2)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(height: 44, child: Center(child: picture)),
@@ -317,18 +323,28 @@ class _ControlPictureState extends State<ControlPicture> {
   @override
   Widget build(BuildContext context) {
     final control = widget.control, film = control.film!;
-    final Widget? w = film.show == null
-        ? control.wear(film.data(_toy))
-        : control.wear(NoteData(t('motion.film.linked'), leaving: _stays, close: () {})) ?? control.wear(NotesData([NoteData(t('motion.film.linked'), leaving: _stays, close: () {})]));
-    if (w == null) return A4Icon2(control.takes(TipData) ? A4Icons.circleHelp : control.takes(DialogData) ? A4Icons.stickyNote : A4Icons.ellipsisVertical, context.c.text2);
-    return _still(context, w, film.width ?? film.size.width - 24, (film.size.height * .7).clamp(120, 210));
+    // What only opens for a while is shown open.
+    final note = NoteData(t('motion.film.linked'), leaving: _stays, close: () {}), items = [MenuItem(t('common.open'), A4Icons.bookOpen, () {}), MenuItem(t('common.save'), A4Icons.bookmark, () {})];
+    final open = <(Object, double, double)>[
+      (note, 270, 90), (NotesData([note]), 270, 90), (const WaitData(.4, ready: 240), 250, 130), (DropData(over: true, label: t('motion.film.drop')), 190, 130), (AddData(t('common.add'), const []), 90, 90), //
+      (MenuData(items: items, from: const Rect.fromLTWH(150, 4, 30, 10), leaving: _stays, onPick: (_) {}, close: () {}), 210, 150),
+      (DialogData(Padding(padding: const EdgeInsets.all(20), child: Text(t('motion.film.deleteAsk'), style: T.titleL.copyWith(color: context.c.text))), leaving: _stays, width: 200), 240, 130),
+      (TipData(t('common.markPage'), from: const Rect.fromLTWH(105, 118, 30, 20), leaving: _stays), 240, 140),
+    ];
+    // The pile of notes would wait for its flight.
+    final own = control.id == 'manga.notify-stack' ? controls['manga.toast']! : control;
+    final (w, wide, high) = film.show == null
+        ? (control.wear(film.data(_toy)), film.width ?? film.size.width - 24, (film.size.height * .7).clamp(120.0, 210.0))
+        : [for (final (data, w, h) in open) if (own.wear(data) case final it?) (SizedBox(width: w, height: h, child: it) as Widget?, w, h)].firstOrNull ?? (null, 0.0, 0.0);
+    if (w == null) return A4Icon2(A4Icons.ellipsisVertical, context.c.text2);
+    return _still(context, w, wide, high);
   }
 }
 
 Widget _still(BuildContext context, Widget child, double wide, double high) => ExcludeSemantics(
       child: ExcludeFocus(
         child: IgnorePointer(
-          child: ClipRect(
+          child: _Hushed(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: MediaQuery.withNoTextScaling(
@@ -343,6 +359,18 @@ Widget _still(BuildContext context, Widget child, double wide, double high) => E
         ),
       ),
     );
+
+/// Says of what is in it that it can't be seen, so nothing is thrown or shouted from a small picture.
+class _Hushed extends SingleChildRenderObjectWidget {
+  const _Hushed({super.child});
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHushed();
+}
+
+class _RenderHushed extends RenderClipRect {
+  @override
+  bool paintsChild(RenderBox child) => false;
+}
 
 /// The same place without a drawing.
 class PlainPicture extends StatelessWidget {

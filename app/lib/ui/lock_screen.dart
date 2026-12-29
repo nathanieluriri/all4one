@@ -121,19 +121,18 @@ class _LockScreenState extends State<LockScreen> {
     final c = context.c, media = MediaQuery.of(context), high = media.size.height - media.viewInsets.bottom - media.padding.vertical;
     // Name, boxes, button and the air between them. With a keyboard on a small phone only the lever of the lock is left.
     final wide = media.size.width, left = high - 300 * grow(context), side = high < 420 && wide > 640, lock = min(208.0, max(76.0, side ? high - 40 : left));
-    final panel = Center(
-      child: SizedBox(
-        height: Motion.of(context).at(Place.unlock) == null ? null : lock,
-        width: min(340, wide - 40),
-        child: Center(child: Placed(Place.unlock, UnlockData(open: _open, onOpened: _enter), plain: (context, d) => A4Icon2(A4Icons.lock, d.open ? c.success : c.text2))),
-      ),
+    final worn = Motion.of(context).at(Place.unlock) != null;
+    final panel = SizedBox(
+      height: worn ? lock : null,
+      width: side && !worn ? 80 : min(340, wide - 40),
+      child: Center(child: Placed(Place.unlock, UnlockData(open: _open, onOpened: _enter), plain: (context, d) => A4Icon2(A4Icons.lock, d.open ? c.success : c.text2))),
     );
     final form = SizedBox(
       width: 300,
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Center(child: Nook(scale: .6, home: 3)),
         SizedBox(height: side ? 12 : 20),
-        if (!side) ...[panel, const SizedBox(height: 16)],
+        if (!side) ...[Center(child: panel), const SizedBox(height: 16)],
         if ((_long ?? 0) > 0)
           PinEntry(PinData(_pin, state: _state, label: t('lock.pin'), auto: !_opening, onChanged: _typed, onSubmit: _try), key: ValueKey(_opening))
         else

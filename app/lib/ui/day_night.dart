@@ -74,10 +74,10 @@ class _Hole extends CustomPainter {
         ..addOval(Rect.fromCircle(center: w.from, radius: r)))
       ..drawImageRect(w.image, Offset.zero & Size(w.image.width.toDouble(), w.image.height.toDouble()), w.at, Paint())
       ..restore()
-      ..drawCircle(w.from, r, Paint()
-        ..color = w.rim
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 14 * (1 - k));
+      ..drawPath(Path()
+        ..fillType = PathFillType.evenOdd
+        ..addOval(Rect.fromCircle(center: w.from, radius: r + 12 * (1 - k)))
+        ..addOval(Rect.fromCircle(center: w.from, radius: r)), Paint()..color = w.rim);
   }
 
   @override

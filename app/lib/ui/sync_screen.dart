@@ -38,7 +38,7 @@ class SyncScreen extends StatefulWidget {
 class _SyncScreenState extends State<SyncScreen> {
   late final _name = TextEditingController(text: _device(app.sync.name));
   final _focus = FocusNode(), _stays = ValueNotifier(false);
-  bool _sending = false;
+  bool _sending = false, _wrong = app.sync.problem != null;
 
   @override
   void initState() {
@@ -90,8 +90,9 @@ class _SyncScreenState extends State<SyncScreen> {
   }
 
   Widget _now(BuildContext context, Settings s, Sync sync) {
-    final c = context.c, busy = _sending || sync.busy, wrong = !busy && sync.problem != null;
-    final line = busy ? t('sync.busy') : wrong ? t('sync.unreachable') : (s.syncedAt == 0 ? t('sync.never') : t('sync.last', {'when': ago(DateTime.fromMillisecondsSinceEpoch(s.syncedAt))}));
+    final c = context.c, busy = _sending || sync.busy, wrong = busy ? _wrong : sync.problem != null;
+    _wrong = wrong;
+    final line = wrong ? t('sync.unreachable') : busy ? t('sync.busy') : (s.syncedAt == 0 ? t('sync.never') : t('sync.last', {'when': ago(DateTime.fromMillisecondsSinceEpoch(s.syncedAt))}));
     void go() => unawaited(_send(context));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Box(

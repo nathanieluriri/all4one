@@ -16,8 +16,7 @@ Future<void> holdTo(BuildContext context, Place place, {required String title, r
     return showNote(done);
   }
   // It keeps what it wears while the settings that say so may go.
-  final gone = await openCard<bool>(context, (_) => Motion(look: look, child: _HoldCard(place, title, body, label, done, run)));
-  if (gone ?? false) showNote(done);
+  await openCard<void>(context, (_) => Motion(look: look, child: _HoldCard(place, title, body, label, done, run)));
 }
 
 class _HoldCard extends StatefulWidget {
@@ -38,7 +37,7 @@ class _HoldCardState extends State<_HoldCard> {
     widget.run();
     setState(() => _done = true);
     final long = Motion.read(context).reduced ? 1200 : (Motion.read(context).at(widget.place)?.name == 'launch' ? 3300 : 1500);
-    _end = Timer(Duration(milliseconds: long), () => mounted ? Navigator.pop(context, true) : null);
+    _end = Timer(Duration(milliseconds: long), () => mounted ? Navigator.pop(context) : null);
   }
 
   @override
@@ -55,6 +54,6 @@ class _HoldCardState extends State<_HoldCard> {
         const SizedBox(height: 26),
         Center(child: Placed(widget.place, HoldData(widget.label, _run, done: widget.done), plain: (_, _) => const SizedBox())),
         const SizedBox(height: 14),
-        Center(child: A4Button(t(_done ? 'common.done' : 'common.cancel'), () => Navigator.pop(context, _done), look: Look.text)),
+        Center(child: A4Button(t(_done ? 'common.done' : 'common.cancel'), () => Navigator.pop(context), look: Look.text)),
       ]);
 }
