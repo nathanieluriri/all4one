@@ -25,6 +25,7 @@ final pixelSage = Control(
     pose: (toy) => toy.index = 3,
     shots: const [.6, 2.6, 3.13, 4.2, 7, 8.75, 10.2, 13.6, 15.4, 19, 22.55, 23.4],
     size: const Size(330, 130),
+    most: 240,
   ),
 );
 
@@ -156,7 +157,7 @@ class _PixelSageState extends State<PixelSage> with FxControl, Pixels {
 
   _Plan _lay(BuildContext context, double width) {
     final wide = min(width, 360.0), px = artSize(wide, least: 160), w = (wide / px).floor() - 4, x = w < 184 ? 84 : 96, size = letters(context, 15, px), small = letters(context, 13, px), room = (w - x - 7).toDouble(), below = d.part != null || _busy.contains(_act);
-    return _Plan(px, w, x, wrapped(d.label, size, room, most: 3), size, small, below: below);
+    return _Plan(px, w, x, wrapped(d.label, size, room, most: 4), size, small, below: below);
   }
 
   void _paint(Canvas c, _Plan p) {

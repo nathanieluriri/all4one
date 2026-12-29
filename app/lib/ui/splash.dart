@@ -183,7 +183,7 @@ double _io(double t) => t < .5 ? 4 * inn(t) : 1 - pow(-2 * t + 2, 3) / 2;
 
 /// The two films of docs/specs/art/splash, moment by moment. Its clock is [step], and it draws everything itself.
 class SplashFilm {
-  SplashFilm({required this.short, required this.colors, this.buddy, this.lang = 'en', this.window = 0}) : _fx = _Fx(_sheet, FxRole.read.colors(colors));
+  SplashFilm({required this.short, required this.colors, this.buddy, this.lang = 'en', this.window = 0, this.dusk = false}) : _fx = _Fx(_sheet, FxRole.read.colors(colors));
   final bool short;
   final A4Colors colors;
   final Species? buddy;
@@ -191,6 +191,9 @@ class SplashFilm {
 
   /// The height in which the system centred its own splash, or 0 when it had none.
   final double window;
+
+  /// The system's splash was the dark one on a light page, so the film begins in its colours.
+  final bool dusk;
 
   static final Sheet _sheet = Sheet.own();
   final _Fx _fx;
@@ -201,6 +204,10 @@ class SplashFilm {
     final p => _Fx(_sheet, FxColors(p.fill, p.shade, p.deep, p.shade, p.accent, p.deep, p.word, p.edge)),
   };
   Size size = Size.zero;
+
+  /// Points for each unit of the film, which was made for a window of 390 by 844: it is that much larger on a wide one,
+  /// and smaller where the word above the mark would not find its place.
+  double get _k => min(size.width / 390, size.height * .46 / 288).clamp(.45, 1.7);
 
   /// Finds where the name goes. Asked again for each frame, as the window may change.
   ({Offset at, double scale, bool word})? Function()? landing;
@@ -220,6 +227,11 @@ class SplashFilm {
   final _sy = Spring(1, 520, 15), _sx = Spring(1, 520, 15), _zoom = Spring(start, 260, 24), _letters = Spring(0, 300, 20), _aside = Spring(0, 300, 21), _lift = Spring(0, 340, 20);
   double _flash = 0, _pop = -1, _sat = -1;
   Offset _buddy = Offset.zero;
+
+  /// The first picture is that of the system, whose mark is as large on every screen.
+  void _fit() {
+    if (t == 0 && window > 0 && !size.isEmpty) _zoom.x = _zoom.to = start / _k;
+  }
 
   double get cx => size.width / 2;
 
@@ -242,7 +254,10 @@ class SplashFilm {
   }
 
   void _step(double dt) {
-    if (t == 0) _sheet.clear();
+    if (t == 0) {
+      _sheet.clear();
+      _fit();
+    }
     t += dt;
     if (!_skipped) short ? _everyDay() : _first();
     if (home > 0) home = min(1, home + dt / (_skipped ? .28 : _flight));
@@ -254,7 +269,7 @@ class SplashFilm {
       _pop += dt;
       if (_pop >= _lands && _sat < 0) {
         _sat = 0;
-        final at = Offset(cx, cy) + _buddy + Offset(0, buddy!.flies ? -12 : 8);
+        final at = Offset(0, (cy - _middle.dy) / _k) + _buddy + Offset(0, buddy!.flies ? -12 : 8);
         _fx
           ..ring(at, rx: 30, ry: 8)
           ..puff(at - const Offset(18, 0), size: 8, n: 3)
@@ -275,19 +290,21 @@ class SplashFilm {
     _once('pop', .26, _hop);
     _once('brake', .40, () {
       _brake();
-      _fx.kira(_middle + const Offset(46, -44), r: 18);
+      _fx.kira(const Offset(46, -44), r: 18);
     });
     _once('home', .74, _leave);
   }
 
   void _first() {
-    final m = _middle;
+    const m = Offset.zero;
+    final low = (cy - _middle.dy) / _k;
     _once('crouch', .26, () {
       _press(.74, 1.16);
-      _dim.focusLines(Offset(cx, cy), rx: 150, ry: 150, outer: max(560, size.longestSide * .7), n: 44, life: .4);
+      _zoom.to = start;
+      _dim.focusLines(Offset(0, low), rx: 150, ry: 150, outer: max(560, size.longestSide * .7 / _k), n: 44, life: .4);
     });
     _once('leap', .42, () {
-      final from = Offset(cx, cy + 72);
+      final from = Offset(0, low + 72);
       _press(1, 1);
       _sy.v = 5;
       _lift.to = -46;
@@ -307,8 +324,8 @@ class SplashFilm {
       _fx
         ..impactFlash(m, r: 150)
         ..burst(m, r: 118, spikes: 19, life: .42)
-        ..yutaponCubes(m, n: 16, speed: 420, size: 20)
-        ..sfx('don', m + const Offset(6, -190), size: 270, life: .78, lang: lang);
+        ..yutaponCubes(m, n: 16, speed: 420, size: 20);
+      _boom();
       for (final (x, y) in const [(-1.0, -.4), (1.0, -.4), (-1.0, .6), (1.0, .6)]) {
         _fx.puff(m + Offset(x * 100, y * 90), size: 24, v: Offset(x * 60, -14), life: .9);
       }
@@ -325,6 +342,25 @@ class SplashFilm {
     _once('home', 2.02, _leave);
   }
 
+  /// The word stands free above the mark, and keeps inside the screen.
+  void _boom() {
+    final word = Words.of('don', lang), k = _k;
+    if (word == null) return;
+    final lean = -.12 + rnd(-.035, .035);
+    final (wide, mid) = word.fit(270 * k, _middle + const Offset(6, -190) * k, lean);
+    final from = (mid - _middle) / k;
+    word.warm(wide, _fx.p);
+    _sheet.say(.78, (c, q, t) {
+      final s = Word.pop.x(t) * fall(q, .85);
+      if (s < .01) return;
+      c
+        ..translate(from.dx + sin(t * 31) * .8, from.dy + cos(t * 27) * .8)
+        ..rotate(lean + sin(t * 6) * .03)
+        ..scale(1 / k);
+      word.paint(c, wide, s, _fx.p);
+    });
+  }
+
   void _press(double y, double x) {
     _sy.to = y;
     _sx.to = x;
@@ -336,26 +372,24 @@ class SplashFilm {
   void _zip() {
     _spread();
     for (final way in const [-1.0, 1.0]) {
-      _fx.smearTrail(_middle + Offset(way * 97, 10), const Size(70, 44), dir: way, tail: 150, travel: 70);
+      _fx.smearTrail(Offset(way * 97, 10), const Size(70, 44), dir: way, tail: 150, travel: 70);
     }
   }
 
   void _spread() {
-    _zoom.to = min(1.28, (size.width - 16) / Mark.wide);
+    _zoom.to = 1.28;
     _aside.to = 1;
     _letters.to = 1;
   }
 
   void _brake() => _fx
-    ..brakeDust(_middle + const Offset(-150, 38), dir: -1, size: .7)
-    ..brakeDust(_middle + const Offset(158, 38), size: .7);
+    ..brakeDust(const Offset(-150, 38), dir: -1, size: .7)
+    ..brakeDust(const Offset(158, 38), size: .7);
 
   double _from = 1;
-  Offset _off = Offset.zero;
   void _leave() {
     home = 1e-6;
     _from = _zoom.x;
-    _off = _middle;
   }
 
   /// A tap: the name sets off for its place now.
@@ -405,6 +439,7 @@ class SplashFilm {
   /// A picture of the first frame alone.
   void still(Canvas c, Size s) {
     size = s;
+    final colors = dusk ? A4Colors.night : this.colors;
     c
       ..drawColor(colors.canvas, BlendMode.src)
       ..translate(cx, window == 0 ? s.height * .46 : window / 2)
@@ -415,16 +450,17 @@ class SplashFilm {
 
   void paint(Canvas c, Size s) {
     size = s;
+    _fit();
     final flash = _flash > 0, h = _io(home), night = colors.dark, to = home > 0 ? landing?.call() : null;
     // The bright frame of an impact, which is the dark one on a light page.
     final light = night ? _fx.p.fill : Mark.ink, body = night ? Mark.ink : _fx.p.fill;
     c.drawRect(Offset.zero & s, flat(flash ? light : colors.canvas.withValues(alpha: 1 - clamp01((home - .22) / .28))));
     if (!short && t > .30 && t < _hit && home == 0) _flyIn(c);
 
-    final z = lerp(_zoom.x, to?.scale ?? _zoom.x, h), aside = home > 0 ? 1.0 : clamp01(_aside.x);
+    final own = _zoom.x * _k, z = lerp(own, to?.scale ?? own, h), aside = home > 0 ? 1.0 : clamp01(_aside.x);
     final letters = to?.word == false ? _letters.x * (1 - out(clamp01(home * 1.6))) : _letters.x;
     // The corner of the square in which the mark lies.
-    final stands = Offset(lerp(cx - Mark.mid.dx * _zoom.x, cx - Mark.wide * _zoom.x / 2 + Mark.four * _zoom.x, aside), cy - Mark.mid.dy * _zoom.x + _lift.x);
+    final stands = Offset(lerp(cx - Mark.mid.dx * own, cx - Mark.wide * own / 2 + Mark.four * own, aside), cy - Mark.mid.dy * own + _lift.x * _k);
     final at = to == null ? stands : Offset.lerp(stands, to.at, h)!;
 
     // What is still in the air goes along with the name.
@@ -433,8 +469,11 @@ class SplashFilm {
       final k = z / _from, mid = at + Offset((Mark.wide / 2 - Mark.four) * z, Mark.mid.dy * z);
       c
         ..translate(mid.dx, mid.dy)
-        ..scale(k * (1 - h * .4))
-        ..translate(-_off.dx, -_off.dy);
+        ..scale(k * (1 - h * .4));
+    } else {
+      c
+        ..translate(_middle.dx, _middle.dy)
+        ..scale(_k);
     }
     if (home < .9) _sheet.paint(c);
     c.restore();
@@ -451,6 +490,18 @@ class SplashFilm {
     c.restore();
     if (_pop >= 0 && home < .55) _sitter(c, at, z);
     if (!short && t > 1.5 && home < .3 && !_skipped) _welcome(c);
+    if (dusk && t < .1) _dusk(c, at, z);
+  }
+
+  /// The night of the system's splash goes, and the page is light.
+  void _dusk(Canvas c, Offset at, double z) {
+    c
+      ..saveLayer(Offset.zero & size, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - t / .1))
+      ..drawColor(A4Colors.night.canvas, BlendMode.src)
+      ..translate(at.dx, at.dy)
+      ..scale(z);
+    Mark.paint(c, A4Colors.night, look: look, open: _open);
+    c.restore();
   }
 
   void _word(Canvas c, Offset at, double left, double z, double l, Size s) {
@@ -473,13 +524,14 @@ class SplashFilm {
   void _sitter(Canvas c, Offset at, double z) {
     final sheet = buddyShelf.of(buddy!);
     if (sheet == null) return;
-    final k = clamp01(_pop / _lands), land = _sat >= 0, seat = at + Offset(Mark.top.dx * z, Mark.top.dy * z + (buddy!.flies ? 18 : -2)) - Offset(cx, cy);
+    final k = clamp01(_pop / _lands), land = _sat >= 0, seat = at + Offset(Mark.top.dx * z, Mark.top.dy * z + (buddy!.flies ? 18 : -2) * _k) - Offset(cx, cy);
     final fell = clamp01((k - .5) / .5), high = lerp(-6, -104, out(clamp01(k / .55)));
-    _buddy = land ? seat : Offset(lerp(-14, seat.dx, k * k), lerp(high, seat.dy, fell * fell));
-    final squash = land ? 1 - .28 * exp(-_sat * 9) * cos(_sat * 26) : 1.12, grown = 100 * lerp(.5, 1, clamp01(k * 2)) * (1 - home * 1.8);
+    final sits = seat / _k;
+    _buddy = land ? sits : Offset(lerp(-14, sits.dx, k * k), lerp(high, sits.dy, fell * fell));
+    final squash = land ? 1 - .28 * exp(-_sat * 9) * cos(_sat * 26) : 1.12, grown = 100 * _k * lerp(.5, 1, clamp01(k * 2)) * (1 - home * 1.8);
     c
       ..save()
-      ..translate(cx + _buddy.dx, cy + _buddy.dy)
+      ..translate(cx + _buddy.dx * _k, cy + _buddy.dy * _k)
       ..rotate(land ? 0 : (k - .5) * .7)
       ..scale(grown * (2 - squash), grown * squash);
     final kind = !land ? 'air' : _sat > .9 ? 'listen' : 'idle';
@@ -494,7 +546,7 @@ class SplashFilm {
 
   void _welcome(Canvas c) {
     final k = clamp01((t - 1.5) / .25), seen = k * (1 - home / .3);
-    final at = Offset(cx - _text.width / 2, size.height * .46 + 82 + (1 - out(k)) * 14);
+    final at = Offset(cx - _text.width / 2, size.height * .46 + 82 * _k + (1 - out(k)) * 14);
     if (seen >= 1) return _text.paint(c, at);
     c.saveLayer((at & _text.size).inflate(4), Paint()..color = Color.fromRGBO(0, 0, 0, seen));
     _text.paint(c, at);
@@ -510,6 +562,7 @@ class SplashFilm {
       c
         ..save()
         ..translate(m.dx + from.dx * (1 - e), m.dy + from.dy * (1 - e))
+        ..scale(_k)
         ..rotate(way);
       final tail = flat(draw == _sound ? const Color(0xFFC47F17) : const Color(0xFF6E48DB));
       for (final o in const [-20.0, -6.0, 9.0, 22.0]) {
@@ -575,11 +628,14 @@ class SplashFilm {
 
 /// Lies over the app while it opens. The app is built and used below it all the while.
 class Splash extends StatefulWidget {
-  const Splash(this.opening, {super.key, this.window = 0, this.hold = const [], this.held, required this.settings, required this.onEnd});
+  const Splash(this.opening, {super.key, this.window = 0, this.dusk = false, this.hold = const [], this.held, required this.settings, required this.onEnd});
   final Opening opening;
 
   /// See [SplashFilm.window], in pixels.
   final int window;
+
+  /// See [SplashFilm.dusk].
+  final bool dusk;
 
   /// Stands still at each of these moments until its picture is taken, and stays at the last one.
   final List<double> hold;
@@ -606,7 +662,7 @@ class SplashState extends State<Splash> with SingleTickerProviderStateMixin, Wid
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    HardwareKeyboard.instance.addHandler(_key);
+    FocusManager.instance.addEarlyKeyEventHandler(_key);
     arrival.addListener(_heard);
     unawaited(_begin());
   }
@@ -623,6 +679,7 @@ class SplashState extends State<Splash> with SingleTickerProviderStateMixin, Wid
       buddy: s.buddyOn ? speciesOf(s.buddy) : null,
       lang: splashLang(s),
       window: widget.window / MediaQuery.devicePixelRatioOf(context),
+      dusk: widget.dusk && !c.dark,
     )..landing = () {
         final box = context.findRenderObject();
         return box is RenderBox && box.hasSize ? Nook.landing(box) : null;
@@ -663,7 +720,8 @@ class SplashState extends State<Splash> with SingleTickerProviderStateMixin, Wid
   void _tick(Duration now) {
     final dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
-    _move(min(.1, dt));
+    // Even where every frame takes long, the film is not much longer.
+    _move(min(.25, dt));
   }
 
   void _move(double dt) {
@@ -697,9 +755,13 @@ class SplashState extends State<Splash> with SingleTickerProviderStateMixin, Wid
     if (!_fade) film.skip();
   }
 
-  bool _key(KeyEvent e) {
-    if (e is KeyDownEvent) _skip();
-    return false;
+  static final _with = {for (final k in [LogicalKeyboardKey.control, LogicalKeyboardKey.shift, LogicalKeyboardKey.alt, LogicalKeyboardKey.meta]) ...LogicalKeyboardKey.expandSynonyms({k})};
+
+  /// Like a tap, a key only ends the film. What it does in the app below can't be seen yet.
+  KeyEventResult _key(KeyEvent e) {
+    if (_fade || film.home > 0) return KeyEventResult.ignored;
+    if (e is KeyDownEvent && !_with.contains(e.logicalKey)) _skip();
+    return KeyEventResult.handled;
   }
 
   @override
@@ -710,7 +772,7 @@ class SplashState extends State<Splash> with SingleTickerProviderStateMixin, Wid
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    HardwareKeyboard.instance.removeHandler(_key);
+    FocusManager.instance.removeEarlyKeyEventHandler(_key);
     arrival.removeListener(_heard);
     _ticker.dispose();
     _frame.dispose();

@@ -29,6 +29,9 @@ abstract final class Start {
     if (Platform.isAndroid) await _channel.invokeMethod<void>('theme', name);
   }
 
+  /// True where the system can only show its dark splash, whatever the theme is.
+  static Future<bool> dusk() async => Platform.isAndroid && (await _channel.invokeMethod<bool>('dusk').catchError((_) => false) ?? false);
+
   static const _window = MethodChannel('all4one/window');
 
   /// Gives the hidden window of a computer its size before the first frame is drawn for it.

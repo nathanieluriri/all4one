@@ -21,6 +21,7 @@ final pixelHoard = Control(
     acts: [...tap(.9, y: .82, hold: 1), ...tap(3.2, y: .82, hold: 2.1)],
     shots: const [0, 1.05, 1.4, 1.8, 2.05, 2.5, 3.6, 4.2, 4.8, 5.05, 5.3, 5.7, 6.4, 11.5],
     size: const Size(360, 280),
+    most: 380,
   ),
 );
 

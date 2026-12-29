@@ -17,6 +17,7 @@ final pixelRaven = Control(
     acts: [...tap(.9, hold: .25), ...tap(9.2), (9.6, (f) => f.toy.index = Work.writing.index), (12.6, (f) => f.toy.index = Work.failed.index)],
     shots: const [0, 1.1, 1.3, 1.5, 1.8, 2.5, 3.2, 3.45, 3.62, 4.2, 7.3, 8, 12.4, 13.2, 14, 15],
     size: const Size(330, 130),
+    most: 240,
   ),
 );
 
