@@ -9,7 +9,7 @@ const loudness = -18.0, _top = .89;
 Float32List levelled(Float32List x, int rate) {
   final now = loudnessOf(x, rate);
   if (now == null) return x;
-  final gain = pow(10, (loudness - now).clamp(-24, 18) / 20).toDouble(), out = Float32List(x.length);
+  final gain = pow(10, (loudness - now).clamp(-24, 24) / 20).toDouble(), out = Float32List(x.length);
   // Each peak is known this much before it comes.
   final ahead = max(1, rate ~/ 200), back = exp(-1 / (rate * .06));
   final need = Float64List(x.length + ahead)..fillRange(0, x.length + ahead, 1);

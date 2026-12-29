@@ -363,7 +363,7 @@ class Narrator extends Sound {
     final clip = await speech.head();
     if (round != _round) return;
     if (clip == null) return _stay();
-    final x = _list[_at], d = doc!, m = _engine(), loud = playing;
+    final x = _list[_at], m = _engine(), loud = playing;
     _stopClock(0);
     _length = clip.ms;
     words = timeWords(x.text, clip.ms, clip.quiet, clip.weights);
@@ -377,10 +377,16 @@ class Narrator extends Sound {
     if (round != _round) return;
     if (playing != loud) unawaited(playing ? m.play() : m.pause());
     if (playing) _clock.start();
-    lib.moveTo(item!, place: d.placeAt(section, x.from), progress: min(.99, d.readAt(section, x.from)), unit: d.unitAt(section, x.from), quiet: true);
+    _keep();
     _open = true;
     notifyListeners();
     _queue();
+  }
+
+  /// The book opens here the next time.
+  void _keep() {
+    final d = doc!, o = _list[_at].from;
+    lib.moveTo(item!, place: d.placeAt(section, o), progress: min(.99, d.readAt(section, o)), unit: d.unitAt(section, o), quiet: true);
   }
 
   /// Lets the player go on into the next sentence by itself, unless something stops there.
@@ -435,6 +441,8 @@ class Narrator extends Sound {
       playing = speech.playing = false;
       _sitting?.rest();
       setSleep(null);
+      _take(next);
+      _keep();
     } else if (_deck!.ended && _rests(next.sentence)) {
       await Future<void>.delayed(breath);
       if (round != _round) return;
