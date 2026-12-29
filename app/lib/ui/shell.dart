@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 
 import '../audio/sound.dart';
 import '../data/fmt.dart';
-import '../data/importer.dart';
 import '../data/models.dart';
 import '../platform/files.dart';
 import '../theme/icon.dart';
@@ -21,6 +20,7 @@ import 'more_screen.dart';
 import 'open.dart';
 import 'stats_screen.dart';
 import 'widgets.dart';
+import 'work_strip.dart';
 
 final shellNav = GlobalKey<NavigatorState>();
 final shellTab = ValueNotifier(0);
@@ -42,7 +42,7 @@ Future<void> addBooks({bool folder = false}) async {
 /// With [open], a single book goes straight to its page.
 Future<void> importPaths(List<String> paths, {bool move = false, bool open = false}) async {
   final r = await app.importer.add(paths, move: move);
-  if (open && r.failed.isEmpty && r.added.length + r.already.length == 1) {
+  if (open && r.left == 0 && r.failed.isEmpty && r.added.length + r.already.length == 1) {
     await WidgetsBinding.instance.endOfFrame;
     app.navigator.currentState!.popUntil((r) => r.isFirst);
     return openBook(app.rootContext, [...r.added, ...r.already].first);
@@ -78,7 +78,9 @@ Future<void> importPaths(List<String> paths, {bool move = false, bool open = fal
       ),
     );
   }
-  if (r.added.isEmpty && r.failed.isEmpty && r.already.isEmpty) {
+  if (r.left > 0) {
+    showNote(r.added.isEmpty ? 'Stopped. No book was added' : 'Stopped. ${many(r.added.length, 'book')} added, ${r.left} left out');
+  } else if (r.added.isEmpty && r.failed.isEmpty && r.already.isEmpty) {
     showNote('No books, comics or audio in there');
   } else if (r.added.isEmpty && r.already.isNotEmpty) {
     final i = r.already.first;
@@ -143,11 +145,11 @@ class _ShellState extends State<Shell> {
       ),
     );
     Widget body = ListenableBuilder(
-      listenable: Listenable.merge([_depth, shellBusy, app.sound, shellTab]),
+      listenable: Listenable.merge([_depth, shellBusy, app.sound, shellTab, stripHeight]),
       builder: (context, _) {
         final top = _depth.value == 0 && !shellBusy.value;
-        final sound = app.sound.value;
-        WidgetsBinding.instance.addPostFrameCallback((_) => liftNotes(wide ? (sound == null ? 16 : 88) : (top ? 76 + (sound == null ? 12 : 88) : sound == null || shellBusy.value ? 16 : 88)));
+        final sound = app.sound.value, strip = shellBusy.value ? 0.0 : stripHeight.value;
+        WidgetsBinding.instance.addPostFrameCallback((_) => liftNotes(strip + (wide ? (sound == null ? 16 : 88) : (top ? 76 + (sound == null ? 12 : 88) : sound == null || shellBusy.value ? 16 : 88))));
         if (wide) {
           return Row(
             children: [
@@ -156,6 +158,7 @@ class _ShellState extends State<Shell> {
                 child: Column(
                   children: [
                     Expanded(child: nav),
+                    if (!shellBusy.value) WorkStrip(safe: sound == null),
                     if (sound != null) _WideBar(sound),
                   ],
                 ),
@@ -168,11 +171,12 @@ class _ShellState extends State<Shell> {
             Expanded(
               child: Stack(
                 children: [
-                  MediaQuery.removePadding(context: context, removeBottom: !top && sound != null && !shellBusy.value, child: nav),
+                  MediaQuery.removePadding(context: context, removeBottom: !top && (sound != null || strip > 0) && !shellBusy.value, child: nav),
                   if (top && sound != null) Positioned(left: 8, right: 8, bottom: 12, child: MiniPlayer(sound)),
                 ],
               ),
             ),
+            if (!shellBusy.value) WorkStrip(safe: !top && sound == null),
             if (top)
               _NavBar()
             else if (sound != null && !shellBusy.value)
@@ -233,6 +237,7 @@ class _ShellState extends State<Shell> {
   }
 }
 
+void goToTab(int i) => _go(i);
 void _go(int i) {
   shellNav.currentState?.popUntil((r) => r.isFirst);
   shellTab.value = i;
@@ -524,7 +529,7 @@ class _WideBar extends StatelessWidget {
                 Expanded(
                   flex: 3,
                   child: Tap(
-                    label: 'Open the player',
+                    label: 'Open the player: ${sound.heading}, ${sound.line}',
                     onTap: () => openSound(context, sound),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -609,48 +614,5 @@ class _WideBar extends StatelessWidget {
         ),
       );
     },
-  );
-}
-
-/// The strip that shows what is being added.
-class ImportStrip extends StatelessWidget {
-  const ImportStrip({super.key});
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<ImportState?>(
-    valueListenable: app.importer.state,
-    builder: (context, s, _) => AnimatedSize(
-      duration: const Duration(milliseconds: 180),
-      child: s == null
-          ? const SizedBox(width: double.infinity)
-          : Semantics(
-              liveRegion: true,
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                decoration: BoxDecoration(color: context.c.surface2, borderRadius: BorderRadius.circular(12)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            s.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: T.bodyS.copyWith(color: context.c.text2),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text('Adding ${s.done + 1} of ${s.total}', style: T.labelM.copyWith(color: context.c.accent)),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Bar((s.done + .5) / s.total, height: 4),
-                  ],
-                ),
-              ),
-            ),
-    ),
   );
 }

@@ -25,6 +25,9 @@ class ImportReport {
 
   /// File name and what went wrong, in words the reader can act on.
   final failed = <(String, String)>[];
+
+  /// How many books a Stop left out.
+  int left = 0;
 }
 
 /// What is happening right now, for the progress strip in the library.
@@ -46,6 +49,10 @@ class Importer {
   final Library lib;
   final state = ValueNotifier<ImportState?>(null);
   Future<void> _queue = Future.value();
+  bool _halt = false;
+
+  /// Leaves out the books that are not in yet.
+  void stop() => _halt = true;
 
   /// Files that are already copies, such as ones Android handed over, can be
   /// moved into the library instead of copied again.
@@ -53,18 +60,22 @@ class Importer {
     final done = Completer<ImportReport>();
     _queue = _queue.then((_) async {
       final report = ImportReport();
+      _halt = false;
       try {
         final jobs = await _plan(paths);
         Future<void> all([Progress? progress]) async {
           for (final (i, j) in jobs.indexed) {
-            if (progress?.stopped ?? false) return;
+            if (_halt) {
+              report.left = jobs.length - i;
+              return;
+            }
             state.value = ImportState(i, jobs.length, j.name);
             progress?.call(i / jobs.length, 'Book ${i + 1} of ${jobs.length}');
             await _one(j, move, report);
           }
         }
 
-        await (_big(jobs) ? Work.run('Adding books', all) : all());
+        await (_big(jobs) ? Work.run('Adding books', all, about: this, onStop: (_) => stop()) : all());
       } finally {
         state.value = null;
         done.complete(report);

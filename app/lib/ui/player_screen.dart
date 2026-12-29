@@ -30,6 +30,7 @@ import 'open.dart';
 import 'pack_sheet.dart';
 import 'shell.dart';
 import 'widgets.dart';
+import 'work_strip.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, this.along = false});
@@ -37,6 +38,11 @@ class PlayerScreen extends StatefulWidget {
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
+
+_PlayerScreenState? _open;
+
+/// Whether the words of [audio] are on the screen.
+bool alongShows(Item audio) => _open != null && _open!._along && _open!.p.item?.id == audio.id;
 
 class _PlayerScreenState extends State<PlayerScreen> {
   Player get p => app.player;
@@ -64,6 +70,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    _open = this;
     p.addListener(_follow);
     app.lib.addListener(_follow);
     app.matcher.addListener(_pointed);
@@ -75,6 +82,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     _job++;
+    if (_open == this) _open = null;
     p.removeListener(_follow);
     app.lib.removeListener(_follow);
     app.matcher.removeListener(_pointed);
@@ -281,10 +289,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         child: Row(children: [
                           A4Icon2(A4Icons.link, c.accent, size: 16),
                           const SizedBox(width: 6),
-                          Expanded(child: Text('${p.text!.badge} linked · ${app.matcher.lineFor(i, p.chapterIndex)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelM.copyWith(color: c.accent))),
+                          Expanded(child: Text('${p.text!.badge} linked · text ready', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelM.copyWith(color: c.accent))),
                         ]),
                       ),
                     if (p.problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(p.problem!, style: T.bodyS.copyWith(color: c.error))),
+                    BookWork(i, pad: const EdgeInsets.only(top: 12)),
                   ]),
                 ),
                 SizedBox(height: linked ? 0 : 20),
@@ -365,39 +374,28 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  Widget _source(BuildContext context, Item i) {
-    final c = context.c, l = _lyrics;
-    final busy = app.matcher.busy(i, p.chapterIndex);
-    final text = busy != null
-        ? busy
-        : l == null
-            ? ''
-            : l.fromEbook
-                ? 'Text from your linked ${p.text?.badge ?? 'ebook'}${l.exact ? '' : ' · timing estimated'}'
-                : 'Written from the audio, may have mistakes';
-    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      A4Icon2(l?.fromEbook ?? true ? A4Icons.link : A4Icons.audioLines, l?.fromEbook ?? true ? c.accent : c.listenText, size: 16),
-      const SizedBox(width: 8),
-      Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text2))),
-      if (l != null && !l.fromEbook && busy == null && _plain)
-        ListenableBuilder(
-          listenable: app.packs,
-          builder: (context, _) => Tap(
-            radius: 8,
-            onTap: () async {
-              if (await needPack(context, Pack.points, title: 'Add punctuation', body: 'Puts capital letters, commas and full stops into the text, so each line reads as one thought. It is downloaded once and works offline.')) await _load();
-            },
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Text(app.packs.progress(Pack.points) != null ? 'Getting ready' : 'Add punctuation', style: T.labelM.copyWith(color: c.listenText))),
-          ),
-        ),
-      if (l != null && l.fromEbook && !l.exact && busy == null)
-        Tap(
-          radius: 8,
-          onTap: () => startMatching(context, i),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Text('Match', style: T.labelM.copyWith(color: c.accent))),
-        ),
-    ]);
-  }
+  /// Where the words come from, or what is done about them now.
+  Widget _source(BuildContext context, Item i) => ListenableBuilder(
+        listenable: app.packs,
+        builder: (context, _) {
+          final c = context.c, l = _lyrics;
+          if (runningFor(i) != null) return BookWork(i);
+          if (l == null) return const SizedBox(width: double.infinity);
+          Widget link(String text, Color color, VoidCallback go) => Tap(radius: 8, onTap: go, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10), child: Text(text, style: T.labelM.copyWith(color: color))));
+          return Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              A4Icon2(l.fromEbook ? A4Icons.link : A4Icons.audioLines, l.fromEbook ? c.accent : c.listenText, size: 16),
+              const SizedBox(width: 8),
+              Flexible(child: Text(l.fromEbook ? 'Text from your linked ${p.text?.badge ?? 'ebook'}${l.exact ? '' : ' · timing estimated'}' : 'Written from the audio, may have mistakes', style: T.bodyS.copyWith(color: c.text2))),
+            ]),
+            if (!l.fromEbook && _plain)
+              link('Add punctuation', c.listenText, () async {
+                if (await needPack(context, Pack.points, title: 'Add punctuation', body: 'Puts capital letters, commas and full stops into the text, so each line reads as one thought. It is downloaded once and works offline.')) await _load();
+              }),
+            if (l.fromEbook && !l.exact) link('Match', c.accent, () => startMatching(context, i)),
+          ]);
+        },
+      );
 
   Color _back(double at) => backAt(_hue, context.c, at);
 
@@ -405,41 +403,58 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final l = _lyrics;
     if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek, back: _back);
     if (_loading) return const SizedBox();
-    if (p.pairing == null && app.matcher.wants(i) && !app.packs.ready(Pack.ears)) {
+    final m = app.matcher, n = p.chapterIndex;
+    void write() {
+      i.extra['hear'] = true;
+      app.lib.store.putItem(i);
+      m.wish(i, n);
+      if (app.packs.ready(Pack.ears)) return unawaited(_load());
+      unawaited(getPack(Pack.ears));
+      unawaited(getPack(Pack.points));
+    }
+
+    if (p.pairing == null && !app.packs.ready(Pack.ears)) {
       return ListenableBuilder(
         listenable: app.packs,
         builder: (context, _) {
-          final s = app.packs.progress(Pack.ears), error = app.packs.error(Pack.ears);
-          if (s != null) return Empty(A4Icons.audioLines, 'Getting the speech model', packLine(Pack.ears, s));
-          return Empty(A4Icons.audioLines, 'The speech model isn\'t here yet', error ?? 'It writes down what is said in this audiobook.',
-              action: A4Button(error == null ? 'Download ${f.bytes(Pack.ears.bytes)}' : 'Try again', () => app.packs.download(Pack.ears)));
+          final error = app.packs.error(Pack.ears), all = [for (final k in [Pack.ears, Pack.points]) if (!app.packs.ready(k)) app.packs.offer(k).bytes - app.packs.kept(k)].fold(0, (a, b) => a + b);
+          if (app.packs.progress(Pack.ears) != null) return const Empty(A4Icons.audioLines, 'Getting ready to listen', 'The words of this chapter come here by themselves. You can leave this page.');
+          return Empty(A4Icons.audioLines, 'No words yet', error ?? 'all4one can write down what is said in this audiobook.', action: A4Button(error == null ? 'Download ${f.bytes(all)}' : 'Try again', write));
         },
       );
     }
-    final busy = app.matcher.busy(i, p.chapterIndex);
-    return Empty(A4Icons.audioLines, busy != null ? 'Listening to this chapter' : 'No text for this chapter', busy ?? 'The linked ebook has no matching part here. The audio keeps playing.');
+    if (m.now(i)?.chapter == n) return const Empty(A4Icons.audioLines, 'Listening to this chapter', 'Its words come here when it is done. The audio keeps playing.');
+    if (p.pairing != null) {
+      return m.off(i)
+          ? Empty(A4Icons.audioLines, 'No text for this chapter', 'The matching was stopped.', action: A4Button('Go on', () {
+              m.on(i);
+              _load();
+            }))
+          : const Empty(A4Icons.audioLines, 'No text for this chapter', 'The linked ebook has no matching part here. The audio keeps playing.');
+    }
+    final failed = m.failed(i, n);
+    return Empty(A4Icons.audioLines, failed ? 'Nothing could be written down here' : 'This chapter has no words yet', failed ? 'It may be music, or not in English.' : 'all4one can write down what is said in it.', action: A4Button(failed ? 'Try again' : 'Write it down', write));
   }
 
   Widget _alongView(BuildContext context, Item i) {
     final c = context.c;
     return Column(children: [
-      SizedBox(
-        height: 56,
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
         child: Row(children: [
           const SizedBox(width: 4),
           _close(context),
           Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(app.lib.titleOf(i).title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
-              Text('Chapter ${p.chapterIndex + 1} · Read along', style: T.bodyS.copyWith(color: c.text2)),
+              Text('Chapter ${p.chapterIndex + 1} · Read along', textAlign: TextAlign.center, style: T.bodyS.copyWith(color: c.text2)),
             ]),
           ),
           _dots(),
           const SizedBox(width: 4),
         ]),
       ),
-      SizedBox(height: 28, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: _source(context, i))),
-      const SizedBox(height: 18),
+      Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 12), child: _source(context, i)),
       Expanded(child: _words(context, i)),
       Container(height: 1, color: c.line),
       Padding(
@@ -488,6 +503,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         const SizedBox(height: 4),
                         Text(_sub(i), style: T.bodyM.copyWith(color: c.text2)),
                         if (p.problem != null) Text(p.problem!, style: T.bodyS.copyWith(color: c.error)),
+                        BookWork(i, pad: const EdgeInsets.only(top: 12)),
                       ]),
                     ),
                   ),
@@ -510,7 +526,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           Expanded(
             child: _along
                 ? Column(children: [
-                    SizedBox(height: 32, child: _source(context, i)),
+                    Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 8), child: _source(context, i)),
                     Expanded(child: _words(context, i)),
                   ])
                 : Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: ChaptersSheet(p, panel: true)),

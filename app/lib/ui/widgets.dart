@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/fmt.dart' show percent;
 import '../motion/control.dart';
 import '../motion/data.dart';
 import '../motion/fx.dart' show FxRole;
@@ -43,8 +44,9 @@ class Tap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
-    Widget w = Motion.of(context).taps ? LiveTap(onTap: onTap, onLongPress: onLongPress, onSecondary: onSecondary, radius: radius, circle: circle, role: listen ? FxRole.listen : FxRole.read, child: child) : Material(
+    // With a label of its own, the words in it would be read a second time.
+    final c = context.c, inside = ExcludeSemantics(excluding: label != null, child: child);
+    Widget w = Motion.of(context).taps ? LiveTap(onTap: onTap, onLongPress: onLongPress, onSecondary: onSecondary, radius: radius, circle: circle, role: listen ? FxRole.listen : FxRole.read, child: inside) : Material(
       type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
@@ -55,7 +57,7 @@ class Tap extends StatelessWidget {
         hoverColor: c.text.withValues(alpha: .05),
         highlightColor: c.text.withValues(alpha: .06),
         splashColor: c.text.withValues(alpha: .08),
-        child: child,
+        child: inside,
       ),
     );
     if (tip != null) w = Hint(tip!, child: w);
@@ -91,8 +93,11 @@ class IconBtn extends StatelessWidget {
 }
 
 class A4Button extends StatelessWidget {
-  const A4Button(this.label, this.onTap, {super.key, this.icon, this.look = Look.filled, this.expand = false, this.place = Place.button});
+  const A4Button(this.label, this.onTap, {super.key, this.icon, this.look = Look.filled, this.expand = false, this.place = Place.button, this.say});
   final String label;
+
+  /// For screen readers, where [label] alone doesn't say what it is about.
+  final String? say;
   final VoidCallback? onTap;
   final IconPaths? icon;
   final Look look;
@@ -100,7 +105,10 @@ class A4Button extends StatelessWidget {
   final Place place;
 
   @override
-  Widget build(BuildContext context) => Placed(place, ButtonData(label, onTap, icon: icon, look: look, expand: expand), plain: _plain);
+  Widget build(BuildContext context) {
+    final w = Placed(place, ButtonData(label, onTap, icon: icon, look: look, expand: expand), plain: _plain);
+    return say == null ? w : Semantics(button: true, container: true, enabled: onTap != null, label: say, onTap: onTap, excludeSemantics: true, child: w);
+  }
 
   static Widget _plain(BuildContext context, ButtonData d) {
     final c = context.c;
@@ -1188,7 +1196,9 @@ class Bar extends StatelessWidget {
   final String? label, done;
   final bool failed;
   @override
-  Widget build(BuildContext context) => place == null
+  Widget build(BuildContext context) => Semantics(container: true, label: label, value: percent((read + listen).clamp(0, 1).toDouble()), child: ExcludeSemantics(child: _bar(context)));
+
+  Widget _bar(BuildContext context) => place == null
       ? _plain(context)
       : Placed(place!, ProgressData((read + listen).clamp(0, 1).toDouble(), label: label, done: done, height: height, failed: failed, role: listen > 0 || read == 0 ? FxRole.listen : FxRole.read), plain: (context, _) => _plain(context));
 

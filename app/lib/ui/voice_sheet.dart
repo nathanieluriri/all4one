@@ -189,17 +189,17 @@ class _VoiceCardState extends State<VoiceCard> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(e.title, style: T.titleM.copyWith(color: c.text)),
-                      Text(ready ? 'Downloaded · works offline' : f.bytes(packs.offer(pack).bytes), style: T.bodyS.copyWith(color: c.text2)),
+                      Text(ready ? 'Downloaded · works offline' : packSize(pack), style: T.bodyS.copyWith(color: c.text2)),
                     ]),
                   ),
                   const SizedBox(width: 8),
                   if (!ready || widget.onRemove != null)
-                    A4Button(ready ? 'Remove' : busy ? 'Stop' : error != null ? 'Try again' : 'Get', () => ready ? widget.onRemove!() : busy ? packs.cancel(pack) : error != null ? packs.download(pack) : getVoices(context, e), look: Look.outline),
+                    PackButton(pack, onRemove: widget.onRemove, onGet: () => getVoices(context, e)),
                 ]),
                 if (busy) Padding(padding: const EdgeInsets.only(top: 12), child: PackBar(pack)),
-                if (fitting) Padding(padding: const EdgeInsets.only(top: 12), child: Bar(0, listen: speech.fitted)),
+                if (fitting) Padding(padding: const EdgeInsets.only(top: 12), child: Bar(0, listen: speech.fitted, label: 'Fitting the voice')),
                 const SizedBox(height: 10),
-                Text(error ?? (fitting ? 'Fitting the voice to this $device' : '${_what[e]} ${speedLine(e)}'), style: T.bodyS.copyWith(color: error != null ? c.error : c.text2)),
+                if (error != null) Said(error, child: Text(error, style: T.bodyS.copyWith(color: c.error))) else Text(fitting ? 'Fitting the voice to this $device' : '${_what[e]} ${speedLine(e)}', style: T.bodyS.copyWith(color: c.text2)),
                 if (!ready) ...[
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [

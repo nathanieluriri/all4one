@@ -145,7 +145,6 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
                   Expanded(child: _results())
                 else ...[
                   TabStrip(controller: _tabs, tabs: [for (final t in lib.tabs) (t.name, lib.inTab(t).length)], onEdit: () => goTo(const TabsScreen())),
-                  const ImportStrip(),
                   Expanded(
                     child: TabBarView(
                       controller: _tabs,
@@ -524,7 +523,6 @@ class _EmptyLibrary extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 40),
       children: [
-        const ImportStrip(),
         const SizedBox(height: 72),
         Center(
           child: SizedBox(

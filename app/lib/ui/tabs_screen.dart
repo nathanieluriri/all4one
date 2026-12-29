@@ -41,7 +41,7 @@ class _AddSheetState extends State<_AddSheet> {
               for (final t in list)
                 Tap(
                   onTap: have.contains(t.id) ? null : () => setState(() => _on.contains(t.id) ? _on.remove(t.id) : _on.add(t.id)),
-                  label: t.name,
+                  label: have.contains(t.id) ? '${t.name}, already here' : t.name,
                   selected: _on.contains(t.id) || have.contains(t.id),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 56),

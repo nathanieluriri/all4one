@@ -24,6 +24,7 @@ import '../platform/files.dart';
 import '../platform/work.dart';
 import 'open.dart';
 import 'widgets.dart' show showNote;
+import 'work_strip.dart' show packEnded, wordsEnded;
 
 /// Everything that lives as long as the app does.
 class App {
@@ -33,7 +34,10 @@ class App {
     player.addListener(_follow);
     narrator.addListener(_follow);
     narrator.speech.onReady = _ready;
-    this.packs.addListener(_fit);
+    this.packs
+      ..addListener(_fit)
+      ..onEnd = packEnded;
+    matcher.onEnd = wordsEnded;
     _here.addAll(_voices.where((e) => this.packs.ready(e.pack!)));
     narrator.choice.upgrade();
   }
@@ -116,7 +120,7 @@ class App {
   /// Ends what the last run left half done.
   Future<void> tidy() async {
     await packs.tidy();
-    await matcher.polishAll();
+    await matcher.goOn();
   }
 
   /// What the device can have back when it runs out of memory.

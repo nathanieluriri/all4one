@@ -1,0 +1,276 @@
+import 'dart:async';
+
+import '../audio/packs.dart';
+import '../audio/voices.dart' show Engine;
+import '../data/fmt.dart';
+import '../data/importer.dart';
+import '../data/models.dart';
+import '../platform/work.dart';
+import '../theme/tokens.dart';
+import 'app.dart';
+import 'listening_settings.dart';
+import 'open.dart';
+import 'pack_sheet.dart';
+import 'player_screen.dart';
+import 'shell.dart';
+import 'widgets.dart';
+
+/// Something that goes on right now, as it is shown to the reader.
+typedef Running = ({String what, String how, double? part, VoidCallback stop, Object? about});
+
+/// Everything that goes on, the newest last.
+List<Running> running() {
+  final books = app.importer.state.value, jobs = Work.jobs.where((j) => !j.stopped).toList();
+  return [
+    if (books != null && !jobs.any((j) => j.about is Importer))
+      (what: 'Adding ${books.name}', how: books.total > 1 ? 'Book ${books.done + 1} of ${books.total}' : '', part: (books.done + .5) / books.total, stop: app.importer.stop, about: app.importer),
+    for (final j in jobs)
+      (
+        what: j.label,
+        how: [if (j.text.isNotEmpty) j.text, if (j.part != null && j.about is! Pack && j.about is! Importer) percent(j.part!)].join(' · '),
+        part: j.part,
+        // The second half of a double tap on "Download" stops nothing.
+        stop: j.about is Pack ? () => stopPack(j.about! as Pack) : j.stop,
+        about: j.about,
+      ),
+  ];
+}
+
+/// Takes the reader to where [r] belongs.
+void showRunning(Running r) {
+  final context = shellNav.currentContext, about = r.about;
+  if (context == null) return;
+  switch (about) {
+    case Pack() || Engine():
+      var here = false;
+      shellNav.currentState!.popUntil((r) {
+        here = r.settings.name == 'listening';
+        return true;
+      });
+      if (!here) shellNav.currentState!.push(MaterialPageRoute<void>(settings: const RouteSettings(name: 'listening'), builder: (_) => const ListeningSettings()));
+    case Item() when about.isAudio:
+      openAlong(about);
+    case Item():
+      app.narrator.item?.id == about.id ? openSound(context, app.narrator) : openBook(context, about);
+    case Importer():
+      goToTab(0);
+  }
+}
+
+/// Opens Read along of [audio], unless that would take another book away that plays.
+void openAlong(Item audio) {
+  final now = app.sound.value;
+  if (now?.item != null && now!.item!.id != audio.id) return goToItem(audio);
+  app.use(app.player);
+  unawaited(app.player.open(audio, play: false));
+  unawaited(openSound(shellNav.currentContext!, app.player, along: true));
+}
+
+/// What a job is, how far it is, and Stop.
+class RunningLine extends StatelessWidget {
+  const RunningLine(this.run, {super.key, this.onTap, this.pad = const EdgeInsets.fromLTRB(16, 8, 4, 8)});
+  final Running run;
+  final VoidCallback? onTap;
+  final EdgeInsets pad;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, r = run;
+    final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+      Text(r.what, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
+      if (r.how.isNotEmpty) Text(r.how, style: T.bodyS.copyWith(color: c.text2)),
+    ]);
+    return Row(children: [
+      Expanded(
+        child: Semantics(
+          liveRegion: true,
+          container: true,
+          // Every new number would be read out loud. The bar has them.
+          label: [r.what, ...r.how.split(' · ').where((s) => s.isNotEmpty && !s.contains(RegExp(r'\d')))].join('. '),
+          button: onTap != null,
+          onTap: onTap,
+          excludeSemantics: true,
+          child: Tap(onTap: onTap, child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Padding(padding: pad, child: words))),
+        ),
+      ),
+      A4Button('Stop', r.stop, look: Look.text, say: 'Stop: ${r.what}'),
+      const SizedBox(width: 4),
+    ]);
+  }
+}
+
+/// How much room the strip takes, for what floats above it.
+final stripHeight = ValueNotifier<double>(0);
+
+/// One slim strip on every main screen for all that goes on. Work of a moment never shows.
+class WorkStrip extends StatefulWidget {
+  const WorkStrip({super.key, this.safe = false});
+
+  /// Whether nothing lies under it that keeps clear of the edge of the screen.
+  final bool safe;
+  @override
+  State<WorkStrip> createState() => _WorkStripState();
+}
+
+class _WorkStripState extends State<WorkStrip> {
+  late final _all = Listenable.merge([Work.steps, app.importer.state]);
+  List<Running> _shown = const [];
+  Timer? _turn;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = running();
+    _all.addListener(_look);
+  }
+
+  @override
+  void dispose() {
+    _all.removeListener(_look);
+    _turn?.cancel();
+    super.dispose();
+  }
+
+  void _look() {
+    final now = running();
+    if (now.isEmpty == _shown.isEmpty) {
+      _turn?.cancel();
+      _turn = null;
+      if (now.isNotEmpty) setState(() => _shown = now);
+      return;
+    }
+    // It comes late, and stays a moment for the next chapter that follows at once.
+    _turn ??= Timer(Duration(milliseconds: now.isEmpty ? 300 : 500), () {
+      _turn = null;
+      setState(() => _shown = running());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) stripHeight.value = _shown.isEmpty ? 0 : (context.size?.height ?? 0) - (widget.safe ? MediaQuery.paddingOf(context).bottom : 0);
+    });
+    if (_shown.isEmpty) return const SizedBox(width: double.infinity);
+    final c = context.c, one = _shown.length == 1 ? _shown.single : null;
+    final part = _shown.map((r) => r.part ?? 0).reduce((a, b) => a + b) / _shown.length;
+    void open() => openSheet<void>(context, (_) => const _All());
+    return Container(
+      color: c.surface2,
+      padding: EdgeInsets.only(bottom: widget.safe ? MediaQuery.paddingOf(context).bottom : 0),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Bar(0, listen: part, height: 3, label: one?.what ?? 'All together'),
+        one != null
+            ? RunningLine(one, onTap: () => showRunning(one))
+            : Row(children: [
+                Expanded(
+                  child: Tap(
+                    onTap: open,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${_shown.length} things are getting ready', style: T.titleS.copyWith(color: c.text)),
+                        Text([_shown.last.what, if (_shown.last.how.isNotEmpty) _shown.last.how].join(' · '), style: T.bodyS.copyWith(color: c.text2)),
+                      ]),
+                    ),
+                  ),
+                ),
+                A4Button('Show', open, look: Look.text, say: 'Show what is getting ready'),
+                const SizedBox(width: 4),
+              ]),
+      ]),
+    );
+  }
+}
+
+/// All of it, each with its own Stop.
+class _All extends StatelessWidget {
+  const _All();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([Work.steps, app.importer.state]),
+        builder: (context, _) {
+          final all = running();
+          return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+            SheetTitle(all.isEmpty ? 'All of it is done' : 'Getting ready', sub: all.isEmpty ? null : 'It goes on when you leave the app.'),
+            for (final r in all) ...[
+              RunningLine(r, pad: const EdgeInsets.fromLTRB(20, 8, 4, 8), onTap: () {
+                Navigator.pop(context);
+                showRunning(r);
+              }),
+              Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Bar(0, listen: r.part ?? 0, height: 4, label: r.what)),
+            ],
+            if (all.isEmpty) A4Button('Close', () => Navigator.pop(context), look: Look.text, expand: true),
+          ]);
+        },
+      );
+}
+
+/// What goes on for the audiobook in the player: the words it listens for, or what has to come first.
+Running? runningFor(Item audio) {
+  final m = app.matcher, p = app.packs;
+  if (m.now(audio) case final b?) return (what: b.what, how: 'Chapter ${b.chapter + 1} · ${percent(b.part)}', part: b.part, stop: () => m.rest(audio), about: audio);
+  for (final k in [if (m.wishes(audio)) Pack.ears, if (m.wants(audio)) Pack.points]) {
+    if (p.progress(k) case final s?) return (what: 'Getting ${k.what}', how: packLine(p.offer(k), s), part: s.whole, stop: () => stopPack(k), about: k);
+  }
+  return null;
+}
+
+/// The same on the pages of that book.
+class BookWork extends StatelessWidget {
+  const BookWork(this.audio, {super.key, this.pad = EdgeInsets.zero});
+  final Item audio;
+  final EdgeInsets pad;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([app.matcher, app.packs]),
+        builder: (context, _) {
+          final r = runningFor(audio);
+          if (r == null) return const SizedBox(width: double.infinity);
+          return Padding(
+            padding: pad,
+            child: Container(
+              decoration: BoxDecoration(color: context.c.surface2, borderRadius: BorderRadius.circular(12)),
+              clipBehavior: Clip.antiAlias,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                RunningLine(r),
+                Bar(0, listen: r.part ?? 0, height: 4, label: r.what),
+              ]),
+            ),
+          );
+        },
+      );
+}
+
+/// Tells once how a download ended. Its own sheet does that by itself.
+void packEnded(Pack k, bool ok) {
+  if (openPacks.contains(k.id)) return;
+  if (ok) {
+    // The strip goes on with what was waiting for it.
+    if (k == Pack.ears && app.matcher.busyNow) return;
+    return tell('${k.brief} is ready', action: 'Show', onAction: () => showRunning((what: '', how: '', part: null, stop: () {}, about: k)));
+  }
+  app.packs.worthRetry(k)
+      ? tell('${k.brief} didn\'t arrive', action: 'Try again', onAction: () => getPack(k))
+      : tell('${k.brief} didn\'t arrive', action: 'See why', onAction: () => showRunning((what: '', how: '', part: null, stop: () {}, about: k)));
+}
+
+/// Tells how the words of a chapter turned out, unless the reader looks at them.
+void wordsEnded(Item audio, int chapter, bool ok) {
+  if (alongShows(audio)) return;
+  final title = app.lib.titleOf(audio).title, n = chapter + 1;
+  tell(ok ? 'The words of chapter $n are ready' : audio.pair == null ? 'Nothing could be written down in chapter $n' : 'Chapter $n and the ebook don\'t match', text: title, action: ok ? 'Read along' : null, onAction: () => openAlong(audio));
+}
+
+/// A short note in the app, or a notification while the reader is somewhere else.
+void tell(String what, {String text = '', String? action, VoidCallback? onAction}) {
+  final here = WidgetsBinding.instance.lifecycleState;
+  if (app.live.canTell && here != null && here != AppLifecycleState.resumed) {
+    unawaited(app.live.tell(what, text));
+  } else {
+    showNote(what, action: action, onAction: () {
+      app.navigator.currentState!.popUntil((r) => r.isFirst);
+      onAction?.call();
+    });
+  }
+}

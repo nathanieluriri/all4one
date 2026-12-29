@@ -258,6 +258,16 @@ class _StorageSettingsState extends State<StorageSettings> {
     return n;
   }
 
+  Future<void> _clear(BuildContext context, int size) async {
+    if (!await confirm(context, title: 'Clear cached narration?', body: 'This frees about ${bytes(size)}. Speech is made again when you listen.', yes: 'Clear')) return;
+    await app.narrator.clearCache();
+    if (!mounted) return;
+    setState(() {
+      _speech = _size('speech');
+    });
+    showNote('Cached narration is cleared');
+  }
+
   @override
   Widget build(BuildContext context) => SettingsPage('Storage', (context, s) {
     final all = app.lib.everything.toList()..sort((a, b) => b.size - a.size);
@@ -268,18 +278,11 @@ class _StorageSettingsState extends State<StorageSettings> {
         builder: (context, f) => A4Row(
           'Cached narration',
           icon: A4Icons.audioLines,
-          sub: 'Speech made on this device, kept so it can play again. Up to ${s.speechRoom < 1000 ? '${s.speechRoom} MB' : '${s.speechRoom ~/ 1000} GB'}',
-          value: f.data == null ? '' : bytes(f.data!),
-          onTap: (f.data ?? 0) == 0
-              ? null
-              : () async {
-                  if (!await confirm(context, title: 'Clear cached narration?', body: 'It is made again when you listen.', yes: 'Clear')) return;
-                  await app.narrator.clearCache();
-                  if (mounted) setState(() => _speech = _size('speech'));
-                },
+          sub: '${f.data == null ? '' : f.data == 0 ? 'Nothing yet. ' : '${bytes(f.data!)}. '}Speech made on this device, kept so it can play again. Up to ${s.speechRoom < 1000 ? '${s.speechRoom} MB' : '${s.speechRoom ~/ 1000} GB'}',
+          trailing: (f.data ?? 0) == 0 ? null : A4Button('Clear', () => _clear(context, f.data!), look: Look.outline, say: 'Clear cached narration'),
         ),
       ),
-      foot(context, 'Voices and the speech model are under Listening.'),
+      foot(context, 'Voices, word matching and punctuation are under Listening.'),
       if (all.isNotEmpty) const Heading('BIGGEST FILES'),
       for (final i in all.take(12))
         A4Row(i.title, sub: '${i.badge}${i.author.isEmpty ? '' : ' · ${i.author}'}', value: bytes(i.size), onTap: () => goToItem(i)),

@@ -79,6 +79,12 @@ class Matcher extends ChangeNotifier {
 
   String? busy(Item audio, int n) => switch (now(audio)) { final b? when b.chapter == n => '${b.what} · ${(b.part * 100).floor()}%', _ => null };
 
+  /// Whether it works on any book.
+  bool get busyNow => _now != null;
+
+  /// Whether [audio] waits for the recogniser to come.
+  bool wishes(Item audio) => (lib.settings.raw(_wish) as String?)?.startsWith('${audio.id}/') ?? false;
+
   bool off(Item audio) => _off.contains(audio.id);
 
   /// Stops the work for [audio] until [on].
@@ -294,6 +300,12 @@ class Matcher extends ChangeNotifier {
     final has = packs.ready(Pack.points);
     if (has && !_pointed) unawaited(polishAll());
     _pointed = has;
+  }
+
+  /// Goes on with what the last run of the app left.
+  Future<void> goOn() {
+    _grant();
+    return polishAll();
   }
 
   /// Transcripts from before the punctuation pack came get theirs now.

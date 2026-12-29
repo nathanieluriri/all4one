@@ -528,7 +528,7 @@ class Speech extends ChangeNotifier {
       } finally {
         removeListener(tell);
       }
-    }, onStop: (_) => halt()));
+    }, about: item, onStop: (_) => halt()));
   }
 
   static String _spoken(int ms) => ms < _minute ? '${ms ~/ _second} s' : '${ms ~/ _minute} min';
@@ -796,7 +796,7 @@ class Speech extends ChangeNotifier {
       } finally {
         removeListener(tell);
       }
-    }, onStop: (_) {
+    }, about: e, onStop: (_) {
       _fits.remove(e);
       _told();
     });
@@ -892,7 +892,7 @@ class Speech extends ChangeNotifier {
         } finally {
           removeListener(tell);
         }
-      }, onStop: (_) => stopMore());
+      }, about: e.script.item, onStop: (_) => stopMore());
     } finally {
       await s.drop();
       notifyListeners();

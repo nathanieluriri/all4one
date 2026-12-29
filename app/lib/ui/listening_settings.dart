@@ -23,7 +23,10 @@ class ListeningSettings extends StatelessWidget {
   const ListeningSettings({super.key});
 
   Future<void> _remove(BuildContext context, Pack p, String what) async {
-    if (!await confirm(context, title: 'Remove $what?', body: 'This frees ${bytes(p.bytes)}. You can download it again.', yes: 'Remove')) return;
+    final size = await app.packs.size(p);
+    if (!context.mounted) return;
+    final stays = p == Pack.points ? ' Text that has its capitals and full stops keeps them.' : p == Pack.ears ? ' Text that is finished stays.' : '';
+    if (!await confirm(context, title: 'Remove $what?', body: 'This frees ${bytes(size)}.$stays You can download it again.', yes: 'Remove')) return;
     if (p == Pack.ears) {
       app.matcher.stopAll();
       await app.matcher.ears.free();
@@ -37,7 +40,7 @@ class ListeningSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingsPage('Listening', (context, s) {
         final c = context.c, android = Platform.isAndroid;
-        Widget pack(Pack p, IconPaths icon, String kind, String body) => Padding(
+        Widget pack(Pack p, IconPaths icon, String body) => Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -53,15 +56,15 @@ class ListeningSettings extends StatelessWidget {
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(p.name, style: T.titleM.copyWith(color: c.text)),
-                            Text('$kind · ${ready ? 'downloaded · ' : ''}${bytes(p.bytes)}', style: T.bodyS.copyWith(color: c.text2)),
+                            Text(ready ? 'Downloaded · works offline' : packSize(p), style: T.bodyS.copyWith(color: c.text2)),
                           ]),
                         ),
                         const SizedBox(width: 8),
-                        A4Button(ready ? 'Remove' : busy ? 'Stop' : error != null ? 'Try again' : 'Get', () => ready ? _remove(context, p, p.name.toLowerCase()) : busy ? app.packs.cancel(p) : app.packs.download(p), look: Look.outline),
+                        PackButton(p, onRemove: () => _remove(context, p, p.what)),
                       ]),
                       if (busy) Padding(padding: const EdgeInsets.only(top: 12), child: PackBar(p)),
                       const SizedBox(height: 10),
-                      Text(error ?? body, style: T.bodyS.copyWith(color: error != null ? c.error : c.text2)),
+                      if (error != null) Said(error, child: Text(error, style: T.bodyS.copyWith(color: c.error))) else Text(body, style: T.bodyS.copyWith(color: c.text2)),
                     ]);
                   },
                 ),
@@ -111,8 +114,8 @@ class ListeningSettings extends StatelessWidget {
           const Heading('Reading buddy'),
           ...buddyRows(context, s),
           const Heading('Read along'),
-          pack(Pack.ears, A4Icons.bookOpenText, 'Speech model', 'Listens to an audiobook to time each word for Read along, or to write the words down when there is no ebook. English only.'),
-          pack(Pack.points, A4Icons.type, 'Text model', 'Puts capital letters, commas and full stops into the text that was written from a recording. English only.'),
+          pack(Pack.ears, A4Icons.bookOpenText, 'Listens to an audiobook to time each word for Read along, or to write the words down when there is no ebook. English only.'),
+          pack(Pack.points, A4Icons.type, 'Puts capital letters, commas and full stops into the text that was written from a recording. English only.'),
         ];
       });
 }

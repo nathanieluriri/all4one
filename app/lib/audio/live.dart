@@ -84,6 +84,12 @@ class Live {
     });
   }
 
+  /// One notification that something is ready or didn't work out. [text] is about a book.
+  Future<void> tell(String title, String text) async {
+    if (!canTell) return;
+    await _call<void>('ready', {'title': title, 'text': settings.pinHash != null ? '' : text, 'channel': 'Ready to listen', 'colour': 0xFFF5A524.toSigned(32)});
+  }
+
   Species? get _buddy => settings.buddyOn ? speciesOf(settings.buddy) : null;
 
   final _making = <String, Future<String>>{};
