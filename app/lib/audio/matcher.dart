@@ -79,8 +79,8 @@ class Matcher extends ChangeNotifier {
 
   String? busy(Item audio, int n) => switch (now(audio)) { final b? when b.chapter == n => '${b.what} · ${(b.part * 100).floor()}%', _ => null };
 
-  /// Whether it works on any book.
-  bool get busyNow => _now != null;
+  /// Whether it works on a book, or one waits for it.
+  bool get wanted => _now != null || lib.settings.raw(_wish) != null;
 
   /// Whether [audio] waits for the recogniser to come.
   bool wishes(Item audio) => (lib.settings.raw(_wish) as String?)?.startsWith('${audio.id}/') ?? false;

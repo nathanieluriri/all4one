@@ -582,7 +582,7 @@ class _NeedsText extends StatelessWidget {
       const SizedBox(height: 12),
       option(A4Icons.link, c.accent, 'Link the ebook', 'Pick the EPUB from your library or files. Its text is matched to the audio on this device.', 'link'),
       const SizedBox(height: 12),
-      option(A4Icons.audioLines, c.listenText, 'Transcribe the audio', 'Turns the audiobook’s speech into text with the on-device speech model. English only. Expect a few mistakes.', 'transcribe'),
+      option(A4Icons.audioLines, c.listenText, 'Transcribe the audio', 'Writes down what the audiobook says, on this device. English only. Expect a few mistakes.', 'transcribe'),
       const SizedBox(height: 12),
       A4Button('Not now', () => Navigator.pop(context), look: Look.text, expand: true),
     ]);

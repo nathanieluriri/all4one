@@ -183,19 +183,7 @@ class _VoiceCardState extends State<VoiceCard> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  A4Icon2(A4Icons.audioLines, c.listenText),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(e.title, style: T.titleM.copyWith(color: c.text)),
-                      Text(ready ? 'Downloaded · works offline' : packSize(pack), style: T.bodyS.copyWith(color: c.text2)),
-                    ]),
-                  ),
-                  const SizedBox(width: 8),
-                  if (!ready || widget.onRemove != null)
-                    PackButton(pack, onRemove: widget.onRemove, onGet: () => getVoices(context, e)),
-                ]),
+                PackHead(A4Icons.audioLines, e.title, ready ? 'Downloaded · works offline' : packSize(pack), button: ready && widget.onRemove == null ? null : PackButton(pack, onRemove: widget.onRemove, onGet: () => getVoices(context, e))),
                 if (busy) Padding(padding: const EdgeInsets.only(top: 12), child: PackBar(pack)),
                 if (fitting) Padding(padding: const EdgeInsets.only(top: 12), child: Bar(0, listen: speech.fitted, label: 'Fitting the voice')),
                 const SizedBox(height: 10),

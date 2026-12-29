@@ -430,7 +430,7 @@ void main() {
     final k = pack(tar(['model-1'])), s = store(k, free: (_) => 100 << 10);
     expect(await s.download(k), isFalse);
     final need = (k.bytes * 3 / 1024).ceil(), more = ((k.bytes * 3 - (100 << 10)) / 1024).ceil();
-    expect(s.error(k), 'There isn\'t enough space. It needs $need KB free, because the ${(k.bytes / 1024).ceil()} KB it gets grow when they are unpacked. There is 100 KB, so free $more KB more, then try again.');
+    expect(s.error(k), 'There isn\'t enough space. It needs $need KB free: the download is ${(k.bytes / 1024).ceil()} KB, and grows when it is put in place. There is 100 KB, so free $more KB more, then try again.');
     expect(s.worthRetry(k), isFalse);
     expect(server.asked, isEmpty);
   });

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../audio/packs.dart';
 import '../data/fmt.dart';
+import '../theme/icon.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'widgets.dart';
@@ -39,6 +40,33 @@ String tight(int n) => bytes(n).replaceAll(' ', '\u00a0');
 String packSize(Pack k) {
   final of = app.packs.offer(k), kept = app.packs.kept(k);
   return kept == 0 ? tight(of.bytes) : '${tight(kept)} of ${tight(of.bytes)} are here';
+}
+
+/// The top of a card: what it is, and its button. With large text on a narrow screen the button goes below, so that
+/// no word has to break.
+class PackHead extends StatelessWidget {
+  const PackHead(this.icon, this.name, this.sub, {super.key, this.button});
+  final IconPaths icon;
+  final String name, sub;
+  final Widget? button;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final c = context.c, under = box.maxWidth < 330 * grow(context) - 60;
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            A4Icon2(icon, c.listenText),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, style: T.titleM.copyWith(color: c.text)),
+                Text(sub, style: T.bodyS.copyWith(color: c.text2)),
+              ]),
+            ),
+            if (button != null && !under) ...[const SizedBox(width: 8), button!],
+          ]),
+          if (button != null && under) Padding(padding: const EdgeInsets.only(top: 12), child: button),
+        ]);
+      });
 }
 
 /// What the one button of a pack does now.
@@ -87,7 +115,7 @@ class PackBar extends StatelessWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Bar(0, listen: v.whole, place: Place.packs, label: 'Getting ${pack.what}'),
             const SizedBox(height: 8),
-            _Steady(packLine(app.packs.offer(pack), v), _step(pack, v), T.bodyS.copyWith(color: context.c.text2)),
+            Said(_step(pack, v), child: Text(packLine(app.packs.offer(pack), v), style: T.bodyS.copyWith(color: context.c.text2))),
           ]);
         },
       );
@@ -166,14 +194,14 @@ class _PackSheetState extends State<_PackSheet> {
               : widget.all.length > 1 && state.step == PackStep.downloading ? '${bytes(here)} of ${bytes(all)}' : packLine(p.offer(now), state);
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Flexible(
-              child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 16), children: [
+              child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
                 Text(widget.title, style: T.titleL.copyWith(color: c.text)),
                 const SizedBox(height: 12),
                 Text('${widget.body} You can close this while it downloads.', style: T.bodyM.copyWith(color: c.text2)),
               ]),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Bar(0, listen: min(1, bar / all), place: Place.packs, label: 'Getting ${pack.what}'),
                 const SizedBox(height: 8),

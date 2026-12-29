@@ -30,7 +30,17 @@ final shellBusy = ValueNotifier(false);
 
 bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= Gap.wide;
 
-void goTo(Widget page) => shellNav.currentState?.push(MaterialPageRoute<void>(builder: (_) => page));
+void goTo(Widget page) => shellNav.currentState?.push(MaterialPageRoute<void>(settings: RouteSettings(arguments: page.runtimeType), builder: (_) => page));
+
+/// Whether the page on top is of this kind.
+bool isAt(Type page) {
+  var here = false;
+  shellNav.currentState?.popUntil((r) {
+    here = r.settings.arguments == page;
+    return true;
+  });
+  return here;
+}
 
 void goToItem(Item i) => goTo(ItemScreen(id: app.lib.titleOf(i).id));
 

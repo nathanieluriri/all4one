@@ -297,6 +297,8 @@ Future<void> goDemo() async {
       goTo(const SettingsScreen());
     case 'listening':
       goTo(const ListeningSettings());
+    case 'storage':
+      goTo(const StorageSettings());
     case 'voice':
       await openSheet<void>(context, (_) => const VoiceSheet(), tall: true);
     case 'pack':

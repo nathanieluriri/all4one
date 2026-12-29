@@ -50,18 +50,7 @@ class ListeningSettings extends StatelessWidget {
                   builder: (context, _) {
                     final ready = app.packs.ready(p), busy = app.packs.progress(p) != null, error = app.packs.error(p);
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        A4Icon2(icon, c.listenText, size: 24),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(p.name, style: T.titleM.copyWith(color: c.text)),
-                            Text(ready ? 'Downloaded · works offline' : packSize(p), style: T.bodyS.copyWith(color: c.text2)),
-                          ]),
-                        ),
-                        const SizedBox(width: 8),
-                        PackButton(p, onRemove: () => _remove(context, p, p.what)),
-                      ]),
+                      PackHead(icon, p.name, ready ? 'Downloaded · works offline' : packSize(p), button: PackButton(p, onRemove: () => _remove(context, p, p.what))),
                       if (busy) Padding(padding: const EdgeInsets.only(top: 12), child: PackBar(p)),
                       const SizedBox(height: 10),
                       if (error != null) Said(error, child: Text(error, style: T.bodyS.copyWith(color: c.error))) else Text(body, style: T.bodyS.copyWith(color: c.text2)),

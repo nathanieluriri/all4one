@@ -42,12 +42,7 @@ void showRunning(Running r) {
   if (context == null) return;
   switch (about) {
     case Pack() || Engine():
-      var here = false;
-      shellNav.currentState!.popUntil((r) {
-        here = r.settings.name == 'listening';
-        return true;
-      });
-      if (!here) shellNav.currentState!.push(MaterialPageRoute<void>(settings: const RouteSettings(name: 'listening'), builder: (_) => const ListeningSettings()));
+      if (!isAt(ListeningSettings)) goTo(const ListeningSettings());
     case Item() when about.isAudio:
       openAlong(about);
     case Item():
@@ -170,7 +165,7 @@ class _WorkStripState extends State<WorkStrip> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${_shown.length} things are getting ready', style: T.titleS.copyWith(color: c.text)),
-                        Text([_shown.last.what, if (_shown.last.how.isNotEmpty) _shown.last.how].join(' · '), style: T.bodyS.copyWith(color: c.text2)),
+                        Text(_shown.last.what, style: T.bodyS.copyWith(color: c.text2)),
                       ]),
                     ),
                   ),
@@ -245,11 +240,14 @@ class BookWork extends StatelessWidget {
 /// Tells once how a download ended. Its own sheet does that by itself.
 void packEnded(Pack k, bool ok) {
   if (openPacks.contains(k.id)) return;
+  final seen = isAt(ListeningSettings) && const {null, AppLifecycleState.resumed}.contains(WidgetsBinding.instance.lifecycleState);
   if (ok) {
     // The strip goes on with what was waiting for it.
-    if (k == Pack.ears && app.matcher.busyNow) return;
-    return tell('${k.brief} is ready', action: 'Show', onAction: () => showRunning((what: '', how: '', part: null, stop: () {}, about: k)));
+    if (const [Pack.ears, Pack.points].contains(k) && app.matcher.wanted) return;
+    return tell('${k.brief} is ready', action: seen ? null : 'Show', onAction: () => showRunning((what: '', how: '', part: null, stop: () {}, about: k)));
   }
+  // That page says why, with the button for another try.
+  if (seen) return;
   app.packs.worthRetry(k)
       ? tell('${k.brief} didn\'t arrive', action: 'Try again', onAction: () => getPack(k))
       : tell('${k.brief} didn\'t arrive', action: 'See why', onAction: () => showRunning((what: '', how: '', part: null, stop: () {}, about: k)));

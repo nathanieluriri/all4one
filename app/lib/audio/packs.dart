@@ -384,7 +384,7 @@ class PackStore extends ChangeNotifier {
 
   String _full(int need, int size) {
     final room = free(root), short = room == null || room >= need ? null : need - room;
-    return 'There isn\'t enough space. It needs ${fmt.bytes(need)} free, because the ${fmt.bytes(size)} it gets grow when they are unpacked. '
+    return 'There isn\'t enough space. It needs ${fmt.bytes(need)} free: the download is ${fmt.bytes(size)}, and grows when it is put in place. '
         '${short == null ? 'Free some space' : 'There is ${fmt.bytes(room!)}, so free ${fmt.bytes(short)} more'}, then try again.';
   }
 
