@@ -177,13 +177,15 @@ On a dark page this runs twice, first for the cream sticker under everything, th
 | `hose` `reach` `arm` `hand` `leg` | a limb of ink; an arm without its hand (it answers the angle for it); both; a glove (`palm`, `glove`, `fist`, `knuckle`); a leg with its shoe |
 | `ticks` `burst` `blots` `snore` | strokes round a point; pictures thrown out (`spark`, `puff`, `drop`); blots of ink; z z z (`still: true` at rest) |
 | `beat(t)` `ringing(k)` `easeInOut` `hash` | the beat that all share, a spring let go `k` drawings ago, and so on |
+| `eyes` with a `Gaze` | turns the eyes of a layer that was just put down with `place`, same numbers: `watch(face, finger)`, `rest()`, `blink()`; step it in `move` like a spring. For the faces listed in `_faces` (`bop-0` `box-0` `radio-0` `tab-0` `toaster-0` `trombone` `bulb-1`) |
+| `toonSize` | how a page fits into the room that `LayoutBuilder` found |
 | `toonInk` `t.mark` | the brown of the lines; what stands on the page by itself, cream when it is dark |
 
 The colours of the theme are for what lies behind (`p.shade` for a disc of light) and never for limbs or outlines.
 
 | Control | Layers, back to front | Slots and places |
 |---|---|---|
-| button | arms `palm`; one of `bop-0`, `bop-1` (hit) and `bop-2` (dazed); `bird-0` `bird-1` in turns round his head; the hitting `fist`; `spark` | no slot: the label is a `Text` of yours |
+| button | he sits on a pill with the label; arms `palm`; one of `bop-0`, `bop-1` (hit) and `bop-2` (dazed); `bird-0` `bird-1` in turns round his head; the hitting `fist`; `spark` | no slot: the label is a `Text` of yours |
 | toggle | light, rail `track-0` (on) or `track-1` (off), arms `fist`, `bulb-1` (awake) or `bulb-0` (asleep). Finished | `on` in `track-0`, `off` in `track-1` |
 | slider | legs `shoe`; `trombone`; the slide, drawn with `line` and `shape`; arm; `trombone` again, clipped to cheek and mouth; `fist`; `note` | places in `trombone`: `top` and `low`, where the two tubes come out; `bell`, `cheek`, `mouth` |
 | checkbox | legs `shoe`, arms with `reach`, `box-0` (off) or `box-1` (on, from the third drawing), `check`, `knuckle` or `fist`, `puff` when the tick goes | none; `check` is held in its middle |
@@ -191,9 +193,9 @@ The colours of the theme are for what lies behind (`p.shade` for a disc of light
 | input | the line under the text, arm `palm`, `pen`, held at its nib | none, the field is a real one |
 | tabs | legs `shoe` of the picked one, `tab-1` for the others, arms `fist`, `tab-0` (the one with a face) for the picked one, `puff` | `label` in both |
 | progress | arms `glove`, at the end `fist`; `thermo-0` (straining) or `thermo-1` (glad, at 0 and when done); what fills the tube; `drop`; `puff` | places in both: `tube` (a rectangle, fill it as a `RRect`), `head` (a point, where arms and drops come from). The number is yours, under it |
-| rating | asleep `star-1` with `snore`; awake legs `shoe`, arms `fist`, `star-0`, ticks | none |
-| toast | arms `fist` (winding up) or `palm`; `toaster-1` (winding up) or `toaster-0`; `toast` over it, clipped at the front edge of the slot, so it seems to stand in it | `message` in `toast`, two lines; place `slot` in both toasters, a point |
-| tooltip | the string, with `line`; `balloon`; `bird-0` `bird-1` in turns | `hint` in `balloon`, three lines |
+| rating | asleep `star-1`, nearly grey, with `snore`; awake legs `shoe`, arms `fist`, `star-0`, ticks | none |
+| toast | arms `fist` (winding up) or `palm`; `toaster-1` (winding up) or `toaster-0`; `toast` over it, cut into three so that it is as wide as its words, clipped at the front edge of the slot | the words are a `Text`; place `slot` in both toasters, a point |
+| tooltip | the string; a balloon drawn as a path, so that it is only as large as its words (`balloon` is the painted one, for large pages); `bird-0` `bird-1` in turns | the hint is a `Text` |
 
 ### Drawing the cockpit
 
@@ -254,7 +256,7 @@ In a row or a bar there is no room for a whole panel. Take one part of it, as `l
 
 ### Films, tests, new pictures
 
-Films wait for the pictures by themselves. In a test they come only in real time:
+Films wait for the pictures by themselves, also for those that something brings when it opens. In a test they come only in real time:
 
 ```dart
 await t.runAsync(ArtBook.settled);   // after the first pump, and after a change of role

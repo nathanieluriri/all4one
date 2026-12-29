@@ -122,7 +122,7 @@ class _CartoonCheckboxState extends State<CartoonCheckbox> with FxControl, Paint
     shout(at);
     // In a row there is a name to read on one side and other rows above and below.
     if (small && stage.strength != Strength.wild || !freshWord() && _big <= 1) return;
-    front.sfx('splat', at + (small ? const Offset(0, -34) : Offset(-88 * s, -80 * s)), or: at + (small ? const Offset(0, 36) : Offset(-60 * s, 100 * s)), size: small ? 58 : 122 * s, rot: -.1, life: .6);
+    front.sfx('splat', at + (small ? const Offset(0, -34) : Offset(-92 * s, -92 * s)), or: at + (small ? const Offset(0, 36) : Offset(-60 * s, 100 * s)), size: small ? 58 : 122 * s, rot: -.1, life: .6);
   }
 
   @override
