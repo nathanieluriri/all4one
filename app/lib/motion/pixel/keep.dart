@@ -366,9 +366,11 @@ class _PixelKeepState extends State<PixelKeep> with FxControl, Pixels {
               ),
           ]),
         );
+        // In the small windows of the settings it is shown smaller.
+        Widget fit(Widget child) => room.hasBoundedHeight ? FittedBox(fit: BoxFit.scaleDown, child: child) : child;
         return Center(
           heightFactor: 1,
-          child: SizedBox(
+          child: fit(SizedBox(
             width: wide,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               RepaintBoundary(child: card),
@@ -397,7 +399,7 @@ class _PixelKeepState extends State<PixelKeep> with FxControl, Pixels {
                 ),
               ),
             ]),
-          ),
+          )),
         );
       });
 }
