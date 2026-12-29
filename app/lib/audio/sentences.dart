@@ -12,18 +12,38 @@ class Sentence {
   final bool heading;
 }
 
-const _short = {'mr', 'mrs', 'ms', 'dr', 'st', 'prof', 'sr', 'jr', 'vs', 'etc', 'no', 'vol', 'fig', 'gen', 'col', 'capt', 'lt', 'rev', 'hon', 'messrs', 'mme', 'mlle', 'esq', 'cf', 'viz'};
+const _short = {
+  'mr', 'mrs', 'ms', 'dr', 'st', 'prof', 'sr', 'jr', 'vs', 'etc', 'vol', 'fig', 'gen', 'col', 'capt', 'lt', 'rev', 'hon', 'messrs', 'mme', 'mlle', 'esq', 'cf', 'viz', //
+  'nr', 'hr', 'bzw', 'ca', 'vgl', 'abs', 'str', 'sra', 'srta', 'ud', 'uds', 'pág', 'sig', 'dott',
+};
 
-/// Splits a section into sentences, keeping where each one sits.
-List<Sentence> sentencesOf(SectionDoc doc) {
+/// Languages that write "3." for "third".
+const _nth = {'de', 'da', 'no', 'fi', 'et', 'lv', 'cs', 'sk', 'sl', 'hr', 'sr', 'hu', 'pl', 'tr'};
+
+/// Signs that end a sentence before a space, and those that need none.
+final _end = RegExp(r'''[.!?…؟\u037e]+["'”’“»«)\]]*(?:\s»)?(?=\s|$)|[。！？｡।॥۔።]+[」』）】〉》”’"')\]]*|\n''');
+final _quoted = RegExp(r'''^[。！？｡].*[」』）】〉》”’"')\]]$'''), _fresh = RegExp(r'''^[\s「『（【〈《“‘"'(\[]''');
+
+/// Where a long sentence can be cut: at its commas, or where a reader would take a breath.
+final _comma = RegExp(r'[;:,—،؛][”"’]?\s|—|[、，；：][」』”’]?');
+final _breath = RegExp(r'\s(?=(?:and|but|or|nor|which|who|whom|whose|that|when|where|while|because|until|than|as|if|to whom|in which|of which|for which)\s)');
+
+/// Letters that take about three times as long to say, and the end of a word among them, as far as that can be seen.
+final _slow = RegExp(r'[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]'), _kana = RegExp(r'[\u3040-\u309f](?=[\u30a0-\u30ff\u3400-\u9fff])');
+final _spoken = RegExp(r'[\p{L}\p{N}]', unicode: true), _sign = RegExp(r'[^\p{L}\p{N}\p{M}]', unicode: true), _space = RegExp(r'\s');
+final _low = RegExp(r'^\p{Ll}', unicode: true), _high = RegExp(r'^\p{Lu}', unicode: true), _tail = RegExp(r'[\p{L}\p{N}]+$', unicode: true);
+
+/// Splits a section into sentences, keeping where each one sits. [lang] is the code of its language, if that is known.
+List<Sentence> sentencesOf(SectionDoc doc, [String? lang]) {
   final out = <Sentence>[];
   for (final b in doc.blocks) {
     if (b.text.trim().isEmpty || b.kind == BlockKind.image || b.kind == BlockKind.rule) continue;
     final t = b.text;
     if (b.kind == BlockKind.heading) {
-      out.add(Sentence(b.start, b.end, t.trim(), heading: true));
+      if (_spoken.hasMatch(t)) out.add(Sentence(b.start, b.end, t.trim(), heading: true));
       continue;
     }
+    final k = _slow.allMatches(t).length * 3 > t.length ? 3 : 1;
     var from = 0;
     void cut(int to) {
       var a = from, z = to;
@@ -34,42 +54,52 @@ List<Sentence> sentencesOf(SectionDoc doc) {
         z--;
       }
       from = to;
-      if (z <= a || !RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(t.substring(a, z))) return;
+      if (z <= a || !_spoken.hasMatch(t.substring(a, z))) return;
       // The voice starts sooner when a long sentence is cut at its commas.
       final start = b.start + a, end = b.start + z;
-      while (z - a > 190) {
-        final room = min(z, a + 190);
+      int last(RegExp where, int within, {int before = 80, int after = 0}) {
         var at = -1;
-        for (final m in RegExp(r'[;:,—][”"’]?\s|—').allMatches(t.substring(a, room))) {
-          if (m.end > 50 && z - a - m.end > 25) at = m.end;
+        for (final m in where.allMatches(t.substring(a, min(z, a + within ~/ k)))) {
+          if (m.end > before ~/ k && z - a - m.end > after ~/ k) at = m.end;
         }
-        if (at < 0 && z - a <= 320) break;
-        if (at < 0) {
-          // Where a reader would take a breath.
-          for (final m in RegExp(r'\s(?=(?:and|but|or|nor|which|who|whom|whose|that|when|where|while|because|until|than|as|if|to whom|in which|of which|for which)\s)').allMatches(t.substring(a, min(z, a + 250)))) {
-            if (m.end > 80 && z - a - m.end > 40) at = m.end;
-          }
-        }
-        if (at < 0) at = max(120, t.substring(a, min(z, a + 260)).lastIndexOf(' '));
+        return at;
+      }
+
+      while (z - a > 190 ~/ k) {
+        var at = last(_comma, 190, before: 50, after: 25);
+        if (at < 0 && z - a <= 320 ~/ k) break;
+        if (at < 0) at = last(_breath, 250, after: 40);
+        if (at < 0) at = last(_space, 260);
+        if (at < 0) at = last(k > 1 ? _kana : _sign, 260);
+        // Better too long than in the middle of a word.
+        if (at < 0) at = t.substring(a, z).indexOf(k > 1 ? _kana : _space, min(z - a, 260 ~/ k)) + 1;
+        if (at <= 0) break;
         out.add(Sentence(b.start + a, b.start + a + at, t.substring(a, a + at).trim(), start: start, end: end));
         a += at;
         while (a < z && t[a].trim().isEmpty) {
           a++;
         }
       }
-      out.add(Sentence(b.start + a, b.start + z, t.substring(a, z), start: start, end: end));
+      if (a < z) out.add(Sentence(b.start + a, b.start + z, t.substring(a, z), start: start, end: end));
     }
 
-    for (final m in RegExp(r'''[.!?…]+["'”’»)\]]*(?=\s|$)|\n''').allMatches(t)) {
-      if (m[0] != '\n') {
-        final rest = t.substring(m.end).trimLeft();
-        if (rest.isNotEmpty && RegExp(r'^\p{Ll}', unicode: true).hasMatch(rest)) continue;
-        if (m[0] == '.') {
-          final word = RegExp(r'([\p{L}]+)$', unicode: true).firstMatch(t.substring(from, m.start))?[1];
-          if (word != null && rest.isNotEmpty && (_short.contains(word.toLowerCase()) || (word.length == 1 && word != 'I'))) continue;
-        }
-      }
-      cut(m.end);
+    /// Whether the sentence goes on after the sign that [m] found.
+    bool on(Match m) {
+      final sign = m[0]!, after = t.substring(m.end), rest = after.trimLeft();
+      if (sign == '\n' || rest.isEmpty) return false;
+      // 「行く！」と言った
+      if (_quoted.hasMatch(sign)) return !_fresh.hasMatch(after);
+      if ('。！？｡।॥۔።'.contains(sign[0])) return false;
+      if (_low.hasMatch(rest)) return true;
+      if (sign != '.') return false;
+      final before = t.substring(from, m.start), word = _tail.firstMatch(before)?[0] ?? '', digits = int.tryParse(word) != null;
+      if (_short.contains(word.toLowerCase()) || word.length == 1 && word != 'I' && !digits) return true;
+      if (word.toLowerCase() == 'no' && RegExp(r'^\d').hasMatch(rest)) return true;
+      return _nth.contains(lang) && (digits && word.length < 3 || RegExp(r'^[IVX]{2,}$').hasMatch(word)) && _high.hasMatch(rest) && before.trim().length > word.length;
+    }
+
+    for (final m in _end.allMatches(t)) {
+      if (!on(m)) cut(m.end);
     }
     cut(t.length);
   }

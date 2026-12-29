@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import '../data/roman.dart';
 import 'sentences.dart' show wordsOf;
@@ -39,13 +40,15 @@ class Lexicon {
     var at = 0;
     void between(int from, int to, {required bool first}) {
       if (!first) out.write('\u0000');
-      final gap = text.substring(from, to).replaceAll('--', '—').replaceAll(RegExp(r'\.\s?\.\s?\.'), '…');
+      final gap = _colon.hasMatch(text.substring(max(0, from - 1), min(text.length, to + 1))) ? '' : text.substring(from, to).replaceAll('--', '—').replaceAll(RegExp(r'\.\s?\.\s?\.'), '…');
       for (final (i, c) in gap.split('').indexed) {
         if (c == '"') {
           final open = i == gap.length - 1 ? to < text.length : (i == 0 ? first : gap[i - 1] == ' ' || gap[i - 1] == '—');
           out.write(open && !(gap.length == 1 && !first) ? '“' : '”');
         } else if (c == '.' && i == 0 && !first && to < text.length && _shortened(text, from)) {
           continue;
+        } else if (gap == '–' && _range.hasMatch(text.substring(max(0, from - 1), min(text.length, to + 1)))) {
+          out.write(' ');
         } else if (_marks[c] case final m?) {
           out.write(m);
         } else if (c == ' ') {
@@ -56,6 +59,11 @@ class Lexicon {
 
     final spoken = [for (final (i, w) in spans.indexed) _span(text, spans, i, w)];
     for (final (i, (a, b)) in spans.indexed) {
+      final (after, before) = _signs(text, at, a);
+      if (i > 0 && after.isNotEmpty) {
+        out.write(' $after');
+        weights.last += _weigh(after);
+      }
       between(at, a, first: i == 0);
       var s = spoken[i];
       final plain = text.substring(a, b).toLowerCase();
@@ -63,9 +71,14 @@ class Lexicon {
         final open = RegExp('^[ˈˌ]?[$_vowels]').hasMatch(spoken[i + 1]);
         s = switch (plain) { 'the' => open ? 'ði' : 'ðə', 'to' => open ? 'tʊ' : 'tə', _ => 'ɐ' };
       }
+      if (before.isNotEmpty) s = '$before $s';
       out.write(s);
       weights.add(_weigh(s));
       at = b;
+    }
+    if (_signs(text, at, text.length) case (final after, final before) when spans.isNotEmpty && '$after$before'.isNotEmpty) {
+      out.write(' ${'$after $before'.trim()}');
+      weights.last += _weigh(after + before);
     }
     between(at, text.length, first: spans.isEmpty);
     final sounds = out
@@ -77,6 +90,44 @@ class Lexicon {
         .replaceAll(RegExp(' (?=[,;:.!?…”)])'), '')
         .trim();
     return Said(sounds, weights);
+  }
+
+  static final _colon = RegExp(r'^\d:\d$'), _range = RegExp(r'^\d–\d$');
+
+  /// The signs between two words that are read out: with the word before them, and with the one after.
+  (String, String) _signs(String text, int from, int to) {
+    final after = <String>[], before = <String>[], gap = text.substring(from, to);
+    bool digit(int i) => i >= 0 && i < text.length && RegExp(r'\d').hasMatch(text[i]);
+    bool blank(int i) => i < 0 || i >= text.length || RegExp(r'[\s(]').hasMatch(text[i]);
+    final sum = text.contains('=');
+    for (final (k, c) in gap.split('').indexed) {
+      final i = from + k;
+      switch (c) {
+        case '°':
+          after.add('degrees');
+        case '+':
+          before.add('plus');
+        case '=':
+          before.add('equals');
+        case '&':
+          before.add('and');
+        case '×':
+          before.add('times');
+        case '÷':
+          before.addAll(['divided', 'by']);
+        case '@':
+          before.add('at');
+        case '§':
+          before.add('section');
+        case '#' when digit(i + 1):
+          before.add('number');
+        case '−' || '-' when digit(i + 1) && blank(i - 1) || blank(i + 1) && sum && blank(i - 1):
+          before.add('minus');
+        case '–' when digit(i - 1) && digit(i + 1):
+          before.add(_to);
+      }
+    }
+    return (_join(after), _join(before));
   }
 
   static bool _shortened(String text, int stop) {
@@ -95,8 +146,25 @@ class Lexicon {
   String _span(String text, List<(int, int)> spans, int i, (int, int) at) {
     final raw = text.substring(at.$1, at.$2);
     final before = at.$1 > 0 ? text[at.$1 - 1] : ' ', after = at.$2 < text.length ? text[at.$2] : ' ';
-    if (RegExp(r'\d').hasMatch(raw)) return _join(_number(raw, before, after));
     final last = i == 0 ? '' : text.substring(spans[i - 1].$1, spans[i - 1].$2).toLowerCase();
+    if (RegExp(r'\d').hasMatch(raw)) {
+      final next = i + 1 < spans.length ? text.substring(spans[i + 1].$1, spans[i + 1].$2).toLowerCase() : '', joined = i > 0 && at.$1 - spans[i - 1].$2 == 1 && RegExp(r'^\d+$').hasMatch(last);
+      // 7:05, 10:00 and 10:00 a.m.
+      if (joined && before == ':' && RegExp(r'^[0-5]\d$').hasMatch(raw) && int.parse(last) < 25) {
+        if (raw == '00') return const {'am', 'pm', 'a.m', 'p.m'}.contains(next) ? '' : _join(["o'clock"]);
+        return _join([if (raw[0] == '0') 'oh', ..._cardinal(int.parse(raw))]);
+      }
+      if (joined && before == '/' && after != '/') {
+        if (_parts['$last/$raw'] case final part?) return _join([part]);
+      }
+      return _join(_number(raw, _scales.contains(next) ? ' ' : before, after));
+    }
+    if (_scales.contains(raw.toLowerCase()) && i > 0 && spans[i - 1].$1 > 0) {
+      if (_money[text[spans[i - 1].$1 - 1]] case final m? when RegExp(r'^\d').hasMatch(last)) return _join([raw, _many(m)]);
+    }
+    if (before == '°' && const {'C', 'F'}.contains(raw)) return _join([raw == 'C' ? 'celsius' : 'fahrenheit']);
+    if (_odd[raw] case final odd?) return _join(odd.split(' '));
+    if (RegExp('^\\p{L}+[²³]\$', unicode: true).hasMatch(raw)) return _join([raw.substring(0, raw.length - 1), raw.endsWith('²') ? 'squared' : 'cubed']);
     if (raw.length <= 6 && RegExp(r'^[IVXLC]+$').hasMatch(raw) && (raw != 'I' || _titled.contains(last)) && (raw.length > 1 || _titled.contains(last))) {
       final n = romanNumber(raw.toLowerCase());
       if (n != null) return _join(_cardinal(n));
@@ -114,9 +182,17 @@ class Lexicon {
     return _join(raw.split(RegExp('[-.]')));
   }
 
+  static const _scales = {'hundred', 'thousand', 'million', 'billion', 'trillion'};
+  static const _parts = {'1/2': 'half', '1/3': 'third', '1/4': 'quarter', '2/3': 'thirds', '3/4': 'quarters'};
+  static const _odd = {'½': 'one half', '¼': 'one quarter', '¾': 'three quarters', '⅓': 'one third', '⅔': 'two thirds'};
+  static const _money = {r'$': 'dollar', '£': 'pound', '€': 'euro', '₦': 'naira', '¥': 'yen', '₹': 'rupee'};
+  static String _many(String money) => const {'naira', 'yen'}.contains(money) ? money : '${money}s';
+
   static const _titled = {'chapter', 'book', 'part', 'volume', 'letter', 'act', 'scene', 'canto', 'section', 'king', 'henry', 'louis', 'george', 'edward', 'charles', 'james', 'richard', 'william'};
 
-  String _join(List<String> parts) => [for (final p in parts) if (p.isNotEmpty) word(p)].join(' ');
+  /// As in "from three to five", already a sound.
+  static const _to = 'tə';
+  String _join(List<String> parts) => [for (final p in parts) if (p.isNotEmpty) p == _to ? p : word(p)].join(' ');
 
   // Numbers
 
@@ -150,19 +226,19 @@ class Lexicon {
     final digits = m[1]!.replaceAll(',', ''), tail = m[3]!.toLowerCase();
     final n = int.tryParse(digits);
     if (n == null || digits.length > 12) return [for (final c in digits.split('')) _ones[int.parse(c)]];
-    final money = const {r'$': 'dollar', '£': 'pound', '€': 'euro'}[before];
+    final money = _money[before];
     List<String> out;
     if (m[2] != null) {
       out = money != null && m[2]!.length == 2
-          ? [..._cardinal(n), '${money}s', 'and', ..._cardinal(int.parse(m[2]!)), money == 'pound' ? 'pence' : 'cents']
-          : [..._cardinal(n), 'point', for (final c in m[2]!.split('')) _ones[int.parse(c)], if (money != null) '${money}s'];
+          ? [..._cardinal(n), _many(money), 'and', ..._cardinal(int.parse(m[2]!)), money == 'pound' ? 'pence' : 'cents']
+          : [..._cardinal(n), 'point', for (final c in m[2]!.split('')) _ones[int.parse(c)], if (money != null) _many(money)];
     } else if (tail.startsWith(RegExp('(st|nd|rd|th)')) && tail.length == 2) {
       out = _cardinal(n);
       final end = out.last;
       out.last = _nth[end] ?? (end.endsWith('y') ? '${end.substring(0, end.length - 1)}ieth' : '${end}th');
       return out;
     } else if (money != null) {
-      out = [..._cardinal(n), n == 1 ? money : '${money}s'];
+      out = [..._cardinal(n), n == 1 ? money : _many(money)];
     } else if (digits.length == 4 && !m[1]!.contains(',') && n >= 1100 && n < 2100) {
       out = _year(n);
       if (tail == 's') out.last = out.last.endsWith('y') ? '${out.last.substring(0, out.last.length - 1)}ies' : '${out.last}s';
@@ -171,7 +247,13 @@ class Lexicon {
       out = _cardinal(n);
     }
     if (after == '%') out.add('percent');
-    if (tail.isNotEmpty) out.addAll(tail.split(RegExp('[-.,]')));
+    if (RegExp(r'^-\d+$').hasMatch(tail)) {
+      // Pages 3-5, but a phone number is only told.
+      return [...out, if (digits.length < 4 && tail.length < 5) _to, ..._cardinal(int.parse(tail.substring(1)))];
+    }
+    for (final x in RegExp(r'\d+|[^-.,\d]+').allMatches(tail)) {
+      out.addAll(RegExp(r'^\d').hasMatch(x[0]!) ? (x[0]!.length < 10 ? _cardinal(int.parse(x[0]!)) : [for (final c in x[0]!.split('')) _ones[int.parse(c)]]) : [x[0]!]);
+    }
     return out;
   }
 

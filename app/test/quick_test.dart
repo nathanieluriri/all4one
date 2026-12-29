@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:all4one/audio/say.dart';
+import 'package:all4one/audio/sentences.dart';
 import 'package:all4one/audio/voices.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,6 +23,20 @@ void main() {
     expect(text, hasLength(sounds.length));
     for (final (i, t) in text.indexed) {
       expect(words.say(t).sounds, sounds[i]);
+    }
+  });
+
+  test('signs and numbers are read the way people say them, with a length for every word', () {
+    final words = Lexicon.parse(utf8.decode(gzip.decode(File('assets/voices/words-us.txt.gz').readAsBytesSync())));
+    for (final (text, said) in const [
+      ('2 + 2 = 4', 'two plus two equals four'), ('9 - 4 = 5', 'nine minus four equals five'), ('It is -5 °C now.', 'It is minus five degrees celsius now.'), ('An angle of 90° is right.', 'An angle of ninety degrees is right.'), //
+      ('Tom & Ann', 'Tom and Ann'), ('Come at 7:05 today', 'Come at seven oh five today'), ('Come at 10:30 today', 'Come at ten thirty today'), ('Come at 10:00 today', "Come at ten o'clock today"), ('Pages 3–5 and 7-9', 'Pages three to five and seven to nine'), //
+      (r'He paid $5 million.', 'He paid five million dollars.'), ('It cost ₦5,000.', 'It cost five thousand naira.'), ('Room #12', 'Room number twelve'), ('Half is ½ or 1/2.', 'Half is one half or one half.'), ('25% of them', 'twenty five percent of them'), //
+      ('m² and well-known', 'm squared and well known'), ('She was 5 - no, 6.', 'She was five - no, six.'), //
+    ]) {
+      final s = words.say(text);
+      expect(s.sounds, words.say(said).sounds, reason: text);
+      expect(s.weights, hasLength(wordsOf(text).length), reason: text);
     }
   });
 

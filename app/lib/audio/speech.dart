@@ -15,6 +15,7 @@ import '../platform/work.dart';
 import '../reader/document.dart';
 import '../reader/pdf_script.dart';
 import 'kept.dart';
+import 'language.dart';
 import 'packs.dart';
 import 'sentences.dart';
 import 'voices.dart';
@@ -82,7 +83,7 @@ class Script {
 
   Future<List<Sentence>> list(int s) {
     if (_lists.length > 40) _lists.remove(_lists.keys.first);
-    return _lists[s] ??= doc.doc(s).then(sentencesOf).catchError((Object e) {
+    return _lists[s] ??= doc.doc(s).then((d) => sentencesOf(d, languageCode(item.language) ?? item.extra['guessed'] as String?)).catchError((Object e) {
       debugPrint('speech: section $s: $e');
       return const <Sentence>[];
     });
