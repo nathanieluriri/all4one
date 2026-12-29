@@ -96,7 +96,7 @@ class Said extends StatelessWidget {
 }
 
 String _step(Pack k, PackState s) => switch (s.step) {
-      PackStep.starting => s.again ? 'It arrived damaged. Getting it again' : 'Getting ${k.what}',
+      PackStep.starting => s.again ? 'It arrived damaged, getting it again' : 'Getting ${k.what}',
       PackStep.waiting => holdLines[s.hold]!,
       PackStep.downloading => 'Getting ${k.what}',
       PackStep.checking => 'Making sure it arrived whole',
@@ -190,7 +190,7 @@ class _PackSheetState extends State<_PackSheet> {
           final now = [for (final k in widget.all) if (p.progress(k)?.step == PackStep.waiting) k, pack].first, state = p.progress(now);
           final soft = T.bodyS.copyWith(color: c.text2);
           final line = state == null
-              ? here > 0 ? '${bytes(here)} of ${bytes(all)} are here already' : '${bytes(all)} to get. It needs ${bytes(all * 3)} free until it is in place'
+              ? here > 0 ? '${bytes(here)} of ${bytes(all)} are here already' : '${bytes(all)} to get. It needs ${bytes(all * 3)} free until it is in place.'
               : widget.all.length > 1 && state.step == PackStep.downloading ? '${bytes(here)} of ${bytes(all)}' : packLine(p.offer(now), state);
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Flexible(

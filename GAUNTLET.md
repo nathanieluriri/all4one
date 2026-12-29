@@ -42,7 +42,9 @@ Started 29 December 2026. Status: in progress. Work branch: `feel-at-home`.
 - The critic on the specs found 30 gaps. All are answered in the spec files themselves.
 - `Work.run` jobs run side by side under one notification, so an import never waits for a download.
 - Imports count as big from 10 books or 50 MB.
-- Stop deletes a half download; an Android timeout keeps it for later.
+- Stop keeps a half download for two weeks, or until something else needs the space. The same button offers to go on. An Android timeout goes on by itself when the reader is back.
+- A lost connection never ends a download. Only a Stop does.
+- Back on the first page leaves the app like Home does, and work holds the player's service so that a swipe from the recent apps doesn't end it.
 
 ## Round history
 
@@ -54,7 +56,7 @@ Found in the old app on the way: every .txt book is titled "book", the finished 
 
 ## Durable checks added
 
-- `packs_test`, `kept_test`, `work_test`, `pack_sheet_test`, `real_packs_test`, `integration_test/work_test`: archives of every odd shape, downloads that stop, arrive damaged or find no space, models that are freed.
+- `packs_test`, `kept_test`, `work_test`, `pack_sheet_test`, `real_packs_test`, `integration_test/work_test`, `integration_test/leave_test`, `work_strip_test`: archives of every odd shape, downloads that stop, arrive damaged or find no space, models that are freed.
 
 ## Pictures and scripts outside the repo
 

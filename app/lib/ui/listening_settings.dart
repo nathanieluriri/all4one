@@ -74,7 +74,7 @@ class ListeningSettings extends StatelessWidget {
             final v = await pickOne(context, 'Get ready before reading', _aheads, s.speechAhead, sub: 'How much speech is made before the reading begins. You can always start sooner.', subs: const {'safe': 'Starts soonest. A fast voice needs only a moment'});
             if (v != null) s.set('speechAhead', v);
           }),
-          A4Row('Space for made speech', icon: A4Icons.archiveRestore, listen: true, sub: 'Kept so it can play again. The oldest goes first', value: roomName(s.speechRoom), onTap: () async {
+          A4Row('Space for made speech', icon: A4Icons.archiveRestore, listen: true, sub: 'Kept so it can play again. The oldest goes first.', value: roomName(s.speechRoom), onTap: () async {
             final v = await pickOne(context, 'Space for made speech', {for (final m in const [250, 500, 1000, 2000]) m: roomName(m)}, s.speechRoom, sub: '100 MB hold about an hour. What lies ahead of you is never deleted.');
             if (v == null) return;
             s.set('speechRoom', v);

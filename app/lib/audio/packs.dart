@@ -578,7 +578,7 @@ class PackStore extends ChangeNotifier {
 String packLine(Pack k, PackState s) {
   final got = '${fmt.bytes((k.bytes * s.part).round())} of ${fmt.bytes(k.bytes)}', all = '${(s.whole * 100).floor()}%';
   return switch (s.step) {
-    PackStep.starting => s.again ? 'It arrived damaged. Getting it again' : 'Starting',
+    PackStep.starting => s.again ? 'It arrived damaged, getting it again' : 'Starting',
     PackStep.waiting => '${holdLines[s.hold]!}${s.part > 0 && s.hold != Hold.signIn ? ' · $got' : ''}',
     PackStep.downloading => '${s.again ? 'It arrived damaged, getting it again · ' : ''}$got',
     PackStep.checking => 'Making sure it arrived whole · $all',
@@ -588,8 +588,8 @@ String packLine(Pack k, PackState s) {
 
 const holdLines = {
   Hold.lost: 'Waiting for the connection',
-  Hold.off: 'No connection. It goes on by itself',
-  Hold.busy: 'The server is busy. It goes on by itself',
+  Hold.off: 'Waiting for a network',
+  Hold.busy: 'The server is busy, trying again soon',
   Hold.signIn: 'This network may want you to sign in first. Open any web page, then come back.',
 };
 

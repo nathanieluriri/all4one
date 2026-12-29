@@ -89,7 +89,7 @@ Future<void> importPaths(List<String> paths, {bool move = false, bool open = fal
     );
   }
   if (r.left > 0) {
-    showNote(r.added.isEmpty ? 'Stopped. No book was added' : 'Stopped. ${many(r.added.length, 'book')} added, ${r.left} left out');
+    showNote(r.added.isEmpty ? 'Stopped. No book was added.' : 'Stopped. ${many(r.added.length, 'book')} added, ${r.left} left out.');
   } else if (r.added.isEmpty && r.failed.isEmpty && r.already.isEmpty) {
     showNote('No books, comics or audio in there');
   } else if (r.added.isEmpty && r.already.isNotEmpty) {
