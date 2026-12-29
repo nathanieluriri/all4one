@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:all4one/buddy/buddy.dart';
+import 'package:all4one/motion/art.dart';
 import 'package:all4one/motion/controls.dart';
 import 'package:all4one/motion/film.dart';
 import 'package:all4one/motion/fx.dart';
@@ -56,6 +57,7 @@ void main() {
                 ..physicalSize = film.size * dpr
                 ..devicePixelRatio = dpr;
               await t.pumpWidget(RepaintBoundary(key: shot, child: FilmPage(c, key: key, colors: colors, role: FxRole.values.byName(role), seed: int.parse(env['SEED'] ?? '7'), look: MotionLook(words: lang, strength: Strength.values.byName(s), places: {for (final p in c.places) p: c.id}))));
+              await t.runAsync(ArtBook.settled);
               if (buddy != null) key.currentState!.toy.index = buddy.index;
               await t.pump();
               final pictures = <(double, ui.Image)>[];

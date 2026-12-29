@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/tokens.dart';
 import '../ui/widgets.dart' show NoteLayer;
+import 'art.dart';
 import 'control.dart';
 import 'fx.dart';
 import 'stage.dart';
@@ -168,6 +169,7 @@ class FilmPageState extends State<FilmPage> {
   /// Runs up to [moment] in the live app and stops every clock there.
   Future<void> hold(double moment) async {
     await Words.use(widget.look.words);
+    await ArtBook.settled();
     stage.manual = true;
     while (film.t < moment && mounted) {
       film.step(1 / 60);
