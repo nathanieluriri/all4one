@@ -3,8 +3,6 @@ import 'dart:math';
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction, TextInputType;
 
 import '../../ui/widgets.dart' show InputDecoration, TextField;
-import 'package:flutter/foundation.dart' show visibleForTesting;
-
 import '../kit.dart';
 
 final mangaComposer = Control(

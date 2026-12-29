@@ -19,7 +19,7 @@ final Control mangaToast = Control(
       A4Button(toy.on ? 'Send it off' : 'Show a note', look: Look.text, () => toy.on = !toy.on),
       const SizedBox(height: 12),
       SizedBox(
-        height: 72,
+        height: 72 * max(1, MediaQuery.textScalerOf(context).scale(1)),
         child: Leaving(
           seconds: mangaToast.leave,
           here: toy.on,
