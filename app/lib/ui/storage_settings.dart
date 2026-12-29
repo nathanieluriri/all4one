@@ -141,7 +141,7 @@ class _StorageSettingsState extends State<StorageSettings> {
         final total = parts.fold(0, (n, x) => n + x.size), room = s.speechRoom << 20;
         final full = now?.free != null && now!.free! < _little;
         return [
-          if (full && (!_heard || _leaving)) _alarm(context, now),
+          AnimatedSize(duration: Duration(milliseconds: Motion.of(context).on && !Motion.of(context).reduced ? 260 : 0), curve: Curves.easeInOut, alignment: Alignment.topCenter, child: full && (!_heard || _leaving) ? _alarm(context, now) : const SizedBox(width: double.infinity)),
           _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.end, spacing: 16, children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

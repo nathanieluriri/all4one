@@ -10,16 +10,16 @@ import 'widgets.dart';
 
 typedef _Work = (String name, String file, String note);
 
-const _mit = 'motion', _by = 'Copyright (c) 2026 Justin Finkelman. MIT licence.';
+const _mit = 'motion', _by = 'Copyright (c) 2026 Justin Finkelman, MIT licence.';
 
 /// What the app is made with. Names and terms are never translated.
 const _ours = <String, List<_Work>>{
   'motion': [
-    ('Sakuga VFX', _mit, 'The Manga style is drawn after it. $_by https://github.com/finktheartist/sakuga-vfx'),
-    ('Rubber Hose UI', _mit, 'The Cartoon style is made from it. $_by https://github.com/finktheartist/rubber-hose-ui'),
-    ('Pixel Worlds', _mit, 'The Pixel quests are drawn after it. $_by https://github.com/finktheartist/pixel-worlds'),
-    ('Cockpit UI', _mit, 'The Cockpit style is made from it. $_by https://github.com/finktheartist/cockpit-ui'),
-    ('Soap Film UI', _mit, 'The Soap bubbles are drawn after it. $_by https://github.com/finktheartist/soap-film-ui'),
+    ('Sakuga VFX', _mit, '$_by The Manga style is drawn after it. https://github.com/finktheartist/sakuga-vfx'),
+    ('Rubber Hose UI', _mit, '$_by The Cartoon style is made from it. https://github.com/finktheartist/rubber-hose-ui'),
+    ('Pixel Worlds', _mit, '$_by The Pixel quests are drawn after it. https://github.com/finktheartist/pixel-worlds'),
+    ('Cockpit UI', _mit, '$_by The Cockpit style is made from it. https://github.com/finktheartist/cockpit-ui'),
+    ('Soap Film UI', _mit, '$_by The Soap bubbles are drawn after it. https://github.com/finktheartist/soap-film-ui'),
   ],
   'fonts': [
     ('Reddit Sans', 'fonts/OFL-RedditSans', 'The letters of the app, also in its condensed form.'),

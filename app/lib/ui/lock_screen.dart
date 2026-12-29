@@ -85,7 +85,10 @@ class _LockScreenState extends State<LockScreen> {
     Haptic.beat();
     _field.clear();
     if (_wait == null && ++_tries % 5 == 0) {
-      _wait = Timer(const Duration(seconds: 30), () => setState(() => _wait = _wrong = null));
+      _wait = Timer(const Duration(seconds: 30), () => setState(() {
+            _wait = _wrong = null;
+            _state = PinState.typing;
+          }));
     }
     setState(() {
       _state = PinState.wrong;
