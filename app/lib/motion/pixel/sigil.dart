@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 import 'sigil_stone.dart';
@@ -11,7 +12,7 @@ final pixelSigil = Control(
   leave: 1.2,
   skins: [Skin<ProgressData>(PixelSigil.new)],
   film: Film(
-    (toy) => ProgressData(toy.index == 0 ? null : toy.value, label: 'Looking it up', height: 120, failed: toy.index == 2, role: toy.role),
+    (toy) => ProgressData(toy.index == 0 ? null : toy.value, label: t('motion.film.lookingUp'), height: 120, failed: toy.index == 2, role: toy.role),
     acts: [
       (2.4, (f) => f.toy.index = 1),
       ...run(2.5, 1, 0, .42),

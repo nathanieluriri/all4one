@@ -8,17 +8,19 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/lang.dart';
 import '../motion/stage.dart' show stage;
 
 enum Species {
-  silk('Silk', 'A fluffy jumping spider', .97, .27),
-  pip('Pip', 'A curious little gecko', 1.0, .23),
-  inko('Inko', 'A bookworm with glasses', .8, .04),
-  tako('Tako', 'An octopus, all arms', .55, .2),
-  lumen('Lumen', 'A firefly that lights the way', 0, 0);
+  silk('Silk', .97, .27),
+  pip('Pip', 1.0, .23),
+  inko('Inko', .8, .04),
+  tako('Tako', .55, .2),
+  lumen('Lumen', 0, 0);
 
-  const Species(this.title, this.line, this.stride, this.sole);
-  final String title, line;
+  const Species(this.title, this.stride, this.sole);
+  final String title;
+  String get line => t('buddy.line.$name');
 
   /// How far one round of steps goes, in body lengths of the 3D model. The
   /// firefly beats its wings by the clock instead.

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -9,7 +10,7 @@ final cartoonToggle = Control(
   words: ['kachi'],
   skins: [Skin<ToggleData>(CartoonToggle.new)],
   film: Film(
-    (toy) => ToggleData(toy.on, onChanged: (v) => toy.on = v, label: 'Lamp', role: toy.role),
+    (toy) => ToggleData(toy.on, onChanged: (v) => toy.on = v, label: t('motion.film.lamp'), role: toy.role),
     acts: [...tap(.05, hold: .07), ...tap(2.9, hold: .07)],
     shots: const [0, .1, .18, .24, .32, .44, .7, 1.2, 2.8, 3, 3.08, 3.2, 3.6],
     size: const Size(264, 210),

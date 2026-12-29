@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart' hide Image;
 import 'hoard_dragon.dart';
 import 'paint.dart';
@@ -16,7 +17,7 @@ final pixelHoard = Control(
   'hoard',
   skins: [Skin<HoldData>(PixelHoard.new)],
   film: Film(
-    (toy) => HoldData('Hold to delete', () => toy.count++, seconds: 1.7, done: 'Deleted', items: const ['Alice\'s Adventures in Wonderland', 'Moby Dick', 'The Time Machine', 'Dracula', 'Emma', 'Middlemarch', 'Ulysses'], role: toy.role == FxRole.read ? FxRole.danger : toy.role),
+    (toy) => HoldData(t('motion.film.holdDelete'), () => toy.count++, seconds: 1.7, done: t('motion.film.deleted'), items: const ['Alice\'s Adventures in Wonderland', 'Moby Dick', 'The Time Machine', 'Dracula', 'Emma', 'Middlemarch', 'Ulysses'], role: toy.role == FxRole.read ? FxRole.danger : toy.role),
     acts: [...tap(.9, y: .82, hold: 1), ...tap(3.2, y: .82, hold: 2.1)],
     shots: const [0, 1.05, 1.4, 1.8, 2.05, 2.5, 3.6, 4.2, 4.8, 5.05, 5.3, 5.7, 6.4, 11.5],
     size: const Size(360, 280),

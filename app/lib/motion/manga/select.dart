@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import '../routes.dart';
 import 'beside.dart';
@@ -19,7 +20,7 @@ final Control mangaSelect = Control(
     most: 100,
     show: (context, toy) => Align(
       alignment: const Alignment(0, -.5),
-      child: Opener('Sort by', (context, from) => Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: mangaSelect, from: from, role: toy.role, items: [MenuItem('Last opened', A4Icons.clock, () {}), MenuItem('Title', A4Icons.type, () {}), MenuItem('Delete', A4Icons.trash2, () {}, danger: true)]))),
+      child: Opener(t('motion.film.sortBy'), (context, from) => Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: mangaSelect, from: from, role: toy.role, items: [MenuItem(t('motion.film.lastOpened'), A4Icons.clock, () {}), MenuItem(t('motion.film.title'), A4Icons.type, () {}), MenuItem(t('common.delete'), A4Icons.trash2, () {}, danger: true)]))),
     ),
   ),
 );

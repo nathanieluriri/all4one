@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show A4Button;
 import '../kit.dart';
 import '../manga/small.dart' show freshWord;
@@ -14,20 +15,20 @@ final Control cartoonToast = Control(
   leave: .4,
   skins: [Skin<NoteData>(CartoonToast.new)],
   film: Film(
-    (toy) => NoteData('Saved to your library', action: 'Open', onAction: () => toy.on = false, leaving: toy.leaving, close: () => toy.on = false, role: toy.role),
+    (toy) => NoteData(t('motion.film.saved'), action: t('motion.film.open'), onAction: () => toy.on = false, leaving: toy.leaving, close: () => toy.on = false, role: toy.role),
     acts: [...tap(.05, y: .1, hold: .05), ...tap(3, y: .1, hold: .05)],
     shots: const [.1, .16, .22, .3, .4, .46, .52, .6, .8, 1.4, 2.9, 3.16, 3.24, 3.32],
     size: const Size(330, 300),
     width: 300,
     show: (context, toy) => Column(mainAxisSize: MainAxisSize.min, children: [
-      A4Button(toy.on ? 'Send it off' : 'Show a note', look: Look.text, () => toy.on = !toy.on),
+      A4Button(t(toy.on ? 'motion.film.sendOff' : 'motion.film.showNote'), look: Look.text, () => toy.on = !toy.on),
       const SizedBox(height: 10),
       SizedBox(
         height: 124,
         child: Leaving(
           seconds: cartoonToast.leave,
           here: toy.on,
-          builder: (context, leaving) => Center(child: CartoonToast(NoteData('Saved to your library', action: 'Open', onAction: () => toy.on = false, leaving: leaving, close: () => toy.on = false, role: toy.role))),
+          builder: (context, leaving) => Center(child: CartoonToast(NoteData(t('motion.film.saved'), action: t('motion.film.open'), onAction: () => toy.on = false, leaving: leaving, close: () => toy.on = false, role: toy.role))),
         ),
       ),
     ]),

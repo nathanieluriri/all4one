@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 import 'parts.dart';
@@ -12,7 +13,7 @@ final cockpitStepper = Control(
   words: ['pipi', 'juden'],
   skins: [Skin<AmountData>(CockpitStepper.new)],
   film: Film(
-    (toy) => AmountData(toy.value + 60, min: 5, max: 90, steps: 17, label: 'Sleep timer', say: (v) => '${v.round()} min', onChanged: (v) => toy.value = v - 60, role: toy.role),
+    (toy) => AmountData(toy.value + 60, min: 5, max: 90, steps: 17, label: t('narration.sleep.title'), say: (v) => t('voice.time.bare.minutes', {'n': v.round()}), onChanged: (v) => toy.value = v - 60, role: toy.role),
     acts: [...tap(.05, x: .46, hold: .07), ...tap(1, x: .46, hold: 1), ...tap(4.1, x: .14, hold: .07)],
     shots: const [0, .08, .14, .3, .7, 1.75, 1.87, 1.96, 2.1, 2.35, 2.9, 3.4, 4.2],
     size: const Size(364, 190),

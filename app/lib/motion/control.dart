@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../data/lang.dart';
 import 'fx.dart';
 import 'style.dart';
 
@@ -27,7 +28,7 @@ class Control {
   final Film? film;
 
   String get id => '${style.name}.$name';
-  String get title => '${name[0].toUpperCase()}${name.substring(1).replaceAll('-', ' ')}';
+  String get title => t('motion.control.${name.replaceAllMapped(RegExp('-(.)'), (m) => m[1]!.toUpperCase())}');
   bool get ready => skins.isNotEmpty;
   bool takes(Type data) => skins.any((s) => s.data == data);
   Widget? wear(Object data) => skins.map((s) => s(data)).nonNulls.firstOrNull;
@@ -85,6 +86,15 @@ typedef Act = (double at, void Function(Finger f) run);
 
 /// A tap that lies on it for a moment, like a real one.
 List<Act> tap(double at, {double x = .5, double y = .5, double hold = .15}) => [(at, (f) => f.down(x, y)), (at + hold, (f) => f.up())];
+
+/// Types [text] in [n] bits, one every .13 seconds, however long it is.
+List<Act> typing(double at, int n, String Function() text) => [
+      for (var i = 0; i < n; i++)
+        (at + i * .13, (f) {
+          final all = text().characters, from = all.length * i ~/ n;
+          f.type('${all.skip(from).take(all.length * (i + 1) ~/ n - from)}');
+        }),
+    ];
 
 /// A straight drag in steps of a sixtieth of a second.
 List<Act> drag(double at, double seconds, (double, double) from, (double, double) to) {

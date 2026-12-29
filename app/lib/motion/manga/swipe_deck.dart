@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../../data/models.dart';
 import '../../ui/covers.dart' show Cover;
 import '../kit.dart';
@@ -13,7 +14,7 @@ final mangaSwipeDeck = Control(
   words: ['hyun'],
   skins: [Skin<DeckData>(MangaSwipeDeck.new)],
   film: Film(
-    (toy) => DeckData(999, (context, i) => Cover(_books[i % _books.length], width: 128), (i, right) => toy.index = i + 1, top: toy.index, left: 'Later', right: 'Open', size: const Size(128, 192), role: toy.role),
+    (toy) => DeckData(999, (context, i) => Cover(_books[i % _books.length], width: 128), (i, right) => toy.index = i + 1, top: toy.index, left: t('motion.film.later'), right: t('motion.film.open'), size: const Size(128, 192), role: toy.role),
     acts: [...drag(.05, .15, (.5, .4), (.95, .37)), ...drag(1.3, .4, (.5, .4), (.12, .42))],
     shots: const [0, .13, .21, .26, .3, .36, .42, .52, .75, 1.55, 1.78, 1.9],
     size: const Size(390, 400),

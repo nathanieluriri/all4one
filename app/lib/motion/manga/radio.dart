@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'small.dart';
 
@@ -9,7 +10,7 @@ final mangaRadio = Control(
   words: ['pon'],
   skins: [Skin<ChoiceData>(MangaRadio.new)],
   film: Film(
-    (toy) => ChoiceData(const [Option('Tablet'), Option('Phone')], toy.index, (i) => toy.index = i, role: toy.role),
+    (toy) => ChoiceData([Option(t('motion.film.tablet')), Option(t('motion.film.phone'))], toy.index, (i) => toy.index = i, role: toy.role),
     acts: tap(.05, x: .4, y: .75, hold: .08),
     shots: const [0, .12, .16, .2, .28, .4, .55, .75, 1.1],
     size: const Size(250, 260),

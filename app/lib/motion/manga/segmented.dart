@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'small.dart';
 
@@ -9,7 +10,7 @@ final mangaSegmented = Control(
   words: ['shun', 'kyu'],
   skins: [Skin<ChoiceData>(MangaSegmented.new)],
   film: Film(
-    (toy) => ChoiceData(const [Option('Books'), Option('Comics'), Option('Audio')], toy.index, (i) => toy.index = i, role: toy.role),
+    (toy) => ChoiceData([Option(t('motion.film.books')), Option(t('motion.film.comics')), Option(t('motion.film.audio'))], toy.index, (i) => toy.index = i, role: toy.role),
     acts: tap(.05, x: .84, hold: .07),
     shots: const [0, .1, .14, .18, .22, .26, .31, .36, .44, .55, .75, 1.1],
     size: const Size(300, 170),

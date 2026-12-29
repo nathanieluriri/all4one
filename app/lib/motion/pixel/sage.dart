@@ -1,6 +1,7 @@
 // Ported from Pixel Worlds (sage), Copyright (c) 2026 Justin Finkelman, MIT licence.
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 import 'paint_b.dart';
@@ -12,12 +13,11 @@ final pixelSage = Control(
   skins: [Skin<WorkData>(PixelSage.new)],
   film: Film(
     (toy) {
-      const says = ['Nothing to do', 'Getting ready', 'Finding the chapters', 'Reading the ebook', 'Writing down chapter 3', 'Which book is it?', 'Every word has its time', 'No space left', 'Matching chapter 3'];
       final i = toy.index, w = i == 8 ? Work.thinking : Work.values[i];
-      return WorkData(w, says[i], part: i == 8 || w == Work.writing ? toy.value : null, onTap: w == Work.asking || w == Work.failed ? () => toy.count++ : null, role: toy.role);
+      return WorkData(w, t('motion.film.sage.${i == 8 ? 'matching' : w.name}'), part: i == 8 || w == Work.writing ? toy.value : null, onTap: w == Work.asking || w == Work.failed ? () => toy.count++ : null, role: toy.role);
     },
     acts: [
-      for (final (t, i) in const [(3.0, 2), (6.0, 3), (9.4, 8), (12.2, 4), (15.0, 5), (18.0, 6), (22.4, 7)]) (t, (f) => f.toy.index = i),
+      for (final (at, i) in const [(3.0, 2), (6.0, 3), (9.4, 8), (12.2, 4), (15.0, 5), (18.0, 6), (22.4, 7)]) (at, (f) => f.toy.index = i),
       ...run(9.4, 2.8, .1, .44),
       ...run(12.2, 2.8, .44, .93),
     ],

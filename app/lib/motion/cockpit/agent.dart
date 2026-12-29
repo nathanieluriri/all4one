@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 import 'parts.dart';
@@ -12,7 +13,7 @@ final cockpitAgent = Control(
   film: Film(
     (toy) {
       final (work, says) = _film[toy.index];
-      return WorkData(work, says, part: work == Work.thinking ? toy.value : null, onTap: work == Work.asking || work == Work.failed ? () {} : null, role: toy.role == FxRole.read ? FxRole.read : FxRole.listen);
+      return WorkData(work, t('motion.film.$says'), part: work == Work.thinking ? toy.value : null, onTap: work == Work.asking || work == Work.failed ? () {} : null, role: toy.role == FxRole.read ? FxRole.read : FxRole.listen);
     },
     acts: [
       for (final (i, t) in const [.4, 2.6, 4.6, 6.0, 9.0].indexed) (t, (f) => f.toy.index = i + 1),
@@ -26,7 +27,7 @@ final cockpitAgent = Control(
   ),
 );
 
-const _film = [(Work.idle, 'Ready'), (Work.thinking, 'Getting the voice ready'), (Work.reading, 'Reading aloud'), (Work.asking, 'Paused'), (Work.done, 'The book is finished'), (Work.failed, 'The voice stopped')];
+const _film = [(Work.idle, 'ready'), (Work.thinking, 'voiceReady'), (Work.reading, 'readingAloud'), (Work.asking, 'paused'), (Work.done, 'bookFinished'), (Work.failed, 'voiceStopped')];
 
 /// The machine as light on its stand, in the pose of what it does. It turns while there is work, and otherwise comes to
 /// rest facing us. What it is about stands on the glass of the stand; a meter beside it moves only with the work.

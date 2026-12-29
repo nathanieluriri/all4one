@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -10,7 +11,7 @@ final cockpitLoading = Control(
   leave: 2.1,
   skins: [Skin<ProgressData>(CockpitLoading.new)],
   film: Film(
-    (toy) => ProgressData(toy.value, label: 'Getting the voice', done: 'Ready', role: toy.role),
+    (toy) => ProgressData(toy.value, label: t('motion.film.gettingVoice'), done: t('motion.film.ready'), role: toy.role),
     acts: run(0, 4, 0, 1),
     pose: (toy) => toy.value = .62,
     shots: const [.5, 1.6, 2.9, 3.7, 4.02, 4.12, 4.3, 4.55, 5, 5.7, 6.6],

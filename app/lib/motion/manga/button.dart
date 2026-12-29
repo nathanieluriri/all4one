@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show openMenu;
 import '../kit.dart';
 
@@ -9,7 +10,7 @@ final mangaButton = Control(
   words: ['don'],
   skins: [Skin<ButtonData>(MangaButton.new), Skin<AddData>(_add)],
   film: Film(
-    (toy) => ButtonData('Keep reading', () => toy.count++, look: switch (toy.role) { FxRole.listen => Look.listen, FxRole.danger => Look.danger, _ => Look.filled }),
+    (toy) => ButtonData(t('motion.film.keepReading'), () => toy.count++, look: switch (toy.role) { FxRole.listen => Look.listen, FxRole.danger => Look.danger, _ => Look.filled }),
     acts: tap(.05),
     shots: const [0, .15, .22, .25, .35, .45, .55, .75, .95, 1.3],
     size: const Size(300, 320),

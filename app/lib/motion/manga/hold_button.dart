@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaHoldButton = Control(
@@ -11,7 +12,7 @@ final mangaHoldButton = Control(
   words: ['gigigi', 'zubaan'],
   skins: [Skin<HoldData>(MangaHoldButton.new)],
   film: Film(
-    (toy) => HoldData('Hold to delete', () => toy.count++, icon: A4Icons.trash2, done: 'Deleted', role: toy.role),
+    (toy) => HoldData(t('motion.film.holdDelete'), () => toy.count++, icon: A4Icons.trash2, done: t('motion.film.deleted'), role: toy.role),
     acts: tap(.05, hold: 1.5),
     shots: const [0, .2, .4, .62, .85, 1.12, 1.23, 1.27, 1.31, 1.37, 1.46, 1.62, 1.95, 2.3],
     size: const Size(330, 320),

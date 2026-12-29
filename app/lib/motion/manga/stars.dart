@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 /// A star with a radius of about one, as both ratings draw it.
@@ -101,7 +102,7 @@ class _StarRowState extends State<StarRow> {
           onEnter: on ? (_) => _hold(n) : null,
           onExit: on ? (_) => _hold(0) : null,
           child: Touch(
-            label: n == 1 ? '1 star' : '$n stars', selected: d.stars == n, radius: 20, //
+            label: t('motion.starsOf', {'n': n}), selected: d.stars == n, radius: 20, //
             onTap: on ? () => widget.onPick(n == d.stars ? 0 : n, 0) : null,
             onDown: (_) => _hold(n), onUp: (_) => _hold(0), onCancel: () => _hold(0),
             child: const SizedBox.square(dimension: StarRow.cell),
@@ -127,6 +128,6 @@ class _StarRowState extends State<StarRow> {
         ),
       );
     }
-    return Semantics(container: true, explicitChildNodes: true, label: d.label ?? 'Stars', value: '${d.stars} of 5', child: row);
+    return Semantics(container: true, explicitChildNodes: true, label: d.label ?? t('motion.stars'), value: t('motion.ofFive', {'n': d.stars}), child: row);
   }
 }

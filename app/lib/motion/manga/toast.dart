@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show A4Button;
 import '../kit.dart';
 
@@ -10,20 +11,20 @@ final Control mangaToast = Control(
   leave: .36,
   skins: [Skin<NoteData>(MangaToast.new)],
   film: Film(
-    (toy) => NoteData('Saved to your library', action: 'Open', onAction: () => toy.on = false, leaving: toy.leaving, close: () => toy.on = false, role: toy.role),
+    (toy) => NoteData(t('motion.film.saved'), action: t('motion.film.open'), onAction: () => toy.on = false, leaving: toy.leaving, close: () => toy.on = false, role: toy.role),
     acts: [...tap(.05, y: .15, hold: .05), ...tap(2, y: .15, hold: .05)],
     shots: const [.1, .16, .2, .25, .3, .36, .45, .6, .9, 1.4, 2.12, 2.18, 2.26],
     size: const Size(340, 260),
     width: 300,
     show: (context, toy) => Column(mainAxisSize: MainAxisSize.min, children: [
-      A4Button(toy.on ? 'Send it off' : 'Show a note', look: Look.text, () => toy.on = !toy.on),
+      A4Button(t(toy.on ? 'motion.film.sendOff' : 'motion.film.showNote'), look: Look.text, () => toy.on = !toy.on),
       const SizedBox(height: 12),
       SizedBox(
         height: 72 * max(1, MediaQuery.textScalerOf(context).scale(1)),
         child: Leaving(
           seconds: mangaToast.leave,
           here: toy.on,
-          builder: (context, leaving) => Center(child: MangaToast(NoteData('Saved to your library', action: 'Open', onAction: () => toy.on = false, leaving: leaving, close: () => toy.on = false, role: toy.role))),
+          builder: (context, leaving) => Center(child: MangaToast(NoteData(t('motion.film.saved'), action: t('motion.film.open'), onAction: () => toy.on = false, leaving: leaving, close: () => toy.on = false, role: toy.role))),
         ),
       ),
     ]),

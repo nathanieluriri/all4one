@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaPullRefresh = Control(
@@ -8,7 +9,7 @@ final mangaPullRefresh = Control(
   words: ['basha'],
   skins: [Skin<PullData>(MangaPullRefresh.new)],
   film: Film(
-    (toy) => PullData(toy.value, label: 'Pull to look for changes'),
+    (toy) => PullData(toy.value, label: t('motion.film.pull')),
     show: (context, toy) => _Page(toy),
     acts: drag(.05, .5, (.5, .5), (.5, 1.05)),
     pose: (toy) => toy.value = .6,
@@ -299,7 +300,7 @@ class _PageState extends State<_Page> with FxControl {
           decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(9)),
           child: Row(children: [Expanded(child: Text(a, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelL.copyWith(color: c.text))), Text(b, style: T.bodyS.copyWith(color: c.text2))]),
         );
-    final now = PullData(_pull.x, busy: _busy, done: _done, label: _busy ? 'Looking' : (_pull.x >= 1 ? 'Let go' : 'Pull down'), role: role);
+    final now = PullData(_pull.x, busy: _busy, done: _done, label: _busy ? t('motion.film.looking') : (_pull.x >= 1 ? t('motion.film.letGo') : t('motion.film.pullDown')), role: role);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: _drag,
@@ -320,9 +321,9 @@ class _PageState extends State<_Page> with FxControl {
                     right: 0,
                     top: 44 + _pull.x * now.room,
                     child: Column(children: [
-                      Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 8), child: Row(children: [Text('Library', style: T.titleM.copyWith(color: c.text)), const Spacer(), if (_done) Text('Just now', style: T.bodyS.copyWith(color: c.text2))])),
+                      Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 8), child: Row(children: [Text(t('motion.film.library'), style: T.titleM.copyWith(color: c.text)), const Spacer(), if (_done) Text(t('motion.film.justNow'), style: T.bodyS.copyWith(color: c.text2))])),
                       row('Alice in Wonderland', '12%'),
-                      row('The Time Machine', 'New'),
+                      row('The Time Machine', t('motion.film.new')),
                     ]),
                   ),
                   Positioned(left: 0, right: 0, top: 44, child: MangaPullRefresh(now)),

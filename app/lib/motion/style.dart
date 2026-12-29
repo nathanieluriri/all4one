@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/lang.dart';
 import '../data/settings.dart';
 import 'control.dart';
 import 'controls.dart';
@@ -12,26 +13,27 @@ import 'words.dart';
 
 /// The five families, and the look without any.
 enum Style {
-  manga('Manga', 'Bursts, smoke and loud words, drawn like an action comic'),
-  cartoon('Cartoon', 'Gloves, birds and grumpy bulbs from the 1930s'),
-  pixel('Pixel quests', 'Small stories with tiny heroes while you wait'),
-  cockpit('Cockpit', 'Switches and screens of a powerful machine'),
-  soap('Soap bubbles', 'Calm shimmering film that wobbles and pops'),
-  plain('Plain', 'No drawing, just the control');
+  manga,
+  cartoon,
+  pixel,
+  cockpit,
+  soap,
+  plain;
 
-  const Style(this.title, this.line);
-  final String title, line;
+  String get title => t('motion.family.$name');
+  String get line => t('motion.family.${name}Line');
   static const families = [manga, cartoon, pixel, cockpit, soap];
 }
 
 /// How lively. [size] and [count] scale all that is thrown; without [loud] only dust, ticks and lines are left.
 enum Strength {
-  calm('Calm', 'Squash and small puffs, no words', .62, .5, false),
-  normal('Normal', 'Every big button gets its moment', .84, .75, true),
-  wild('Wild', 'As much as it can take', 1, 1, true);
+  calm(.62, .5, false),
+  normal(.84, .75, true),
+  wild(1, 1, true);
 
-  const Strength(this.title, this.line, this.size, this.count, this.loud);
-  final String title, line;
+  const Strength(this.size, this.count, this.loud);
+  String get title => t('motion.strength.$name');
+  String get line => t('motion.strength.${name}Line');
   final double size, count;
   final bool loud;
 }
@@ -39,62 +41,63 @@ enum Strength {
 /// Every place in the app that can wear a control: its name and where it is for the settings, the controls that fit,
 /// the usual one first, and what a skin is given there.
 enum Place {
-  button('Buttons', 'Every filled, tonal and plain button', ['manga.button'], ButtonData),
-  toggle('Switches', 'Settings that are on or off', ['manga.toggle', 'cartoon.toggle', 'cockpit.mode'], ToggleData),
-  check('Check marks', 'Choosing books and tabs', ['manga.checkbox', 'cartoon.checkbox'], CheckData),
-  pick('One of a list', 'Sheets where you pick one thing', ['manga.radio', 'cartoon.radio'], ChoiceData),
-  slide('Sliders', 'Text size, margins, spacing', ['manga.slider', 'soap.slider'], AmountData),
-  field('Text fields', 'Wherever you type', ['manga.input', 'cartoon.input', 'cockpit.input'], FieldData),
-  segments('Two or three choices', 'Small choices side by side', ['manga.segmented', 'cockpit.tabs'], ChoiceData),
-  tabs('Tabs', 'The bar at the bottom and the tabs of your library', ['manga.tabs', 'cartoon.tabs', 'cockpit.tabs'], ChoiceData),
-  menu('Menus', 'Behind the three dots', ['manga.select', 'soap.menu'], MenuData),
-  readerMenu('Quick menu', 'While you read', ['soap.menu', 'manga.popover'], MenuData),
-  lookup('Word look-up', 'Meanings and footnotes', ['manga.popover'], MenuData),
-  shortWait('Short waits', 'Look-ups and quick loads', ['pixel.sigil', 'manga.progress'], ProgressData),
-  dialog('Questions', 'Dialogs and cards', ['manga.dialog'], DialogData),
-  note('Short notes', 'The messages that come and go', ['manga.toast', 'cartoon.toast'], NoteData),
-  notes('Several notes', 'What an import found', ['manga.notify-stack', 'soap.notifications'], NotesData),
-  tip('Hints', 'Hover, hold, first times', ['cartoon.tooltip', 'manga.tooltip'], TipData),
-  progress('Running bars', 'When something is being made', ['manga.progress', 'cartoon.progress'], ProgressData),
-  fold('Folding lists', 'Chapters and long groups', ['manga.accordion'], FoldData),
-  sort('Sorting', 'The order of your tabs', ['manga.sortable'], SortData),
-  step('Plus and minus', 'Go to a page, reminder time', ['manga.stepper', 'cockpit.stepper'], AmountData),
-  copy('Copy', 'A quote from a book', ['manga.copy'], ButtonData),
-  write('Writing a note', 'Notes on your marks', ['manga.composer'], FieldData),
-  find('Search', 'In the library and in a book', ['manga.command', 'cockpit.tabs'], FindData),
-  pin('PIN', 'Opening the app lock', ['manga.otp'], PinData),
-  pinNew('A new PIN', 'Choosing one', ['pixel.keep', 'manga.otp'], PinData),
-  unlock('Unlocking', 'The lock opens', ['cockpit.lock'], UnlockData),
-  drop('Dropped files', 'Files over the window', ['manga.dropzone'], DropData),
-  add('Add books', 'The round button in the library', ['soap.fab', 'manga.button'], AddData),
-  shelves('Tabs of a book', 'Tab names and filters', ['soap.tags', 'manga.checkbox'], TagsData),
-  import('Big imports', 'More than ten books at once', ['pixel.round', 'manga.progress'], ProgressData),
-  packs('Downloads', 'Voices and speech models', ['cockpit.loading', 'manga.progress', 'pixel.round'], ProgressData),
-  setUp('Setting up', 'First sync, first voice', ['cockpit.checklist'], StepsData),
-  speechWait('Getting speech ready', 'Before a book is read aloud', ['manga.reel', 'cockpit.loading', 'pixel.round'], ProgressData),
-  narrator('The narrator', 'What the voice is doing', ['cockpit.agent', 'manga.agent-status'], WorkData),
-  matching('Matching', 'Finding the words of an audiobook', ['pixel.sage', 'manga.agent-status'], WorkData),
-  speed('Speed', 'How fast a book is read', ['manga.dial', 'cockpit.dial'], AmountData),
-  sleep('Sleep timer', 'Minutes until it goes quiet', ['soap.dial', 'cockpit.stepper'], AmountData),
-  volume('Louder', 'In the sound sheet', ['cartoon.slider', 'cockpit.dial', 'soap.slider'], AmountData),
-  warmth('Light and warmth', 'Of comic pages', ['soap.slider', 'manga.slider'], AmountData),
-  dayNight('Day and night', 'The lamp above the themes', ['cartoon.toggle', 'manga.toggle'], ToggleData),
-  focus('Incognito', 'Reading without a trace', ['cockpit.mode', 'manga.toggle'], ToggleData),
-  pull('Pull down', 'On the library', ['soap.pull-refresh', 'manga.pull-refresh'], PullData),
-  rate('Stars', 'For a book you finished', ['cartoon.rating', 'manga.star-rating', 'manga.rating'], RateData),
-  finished('Finished', 'Marking a book as read', ['cartoon.checkbox', 'manga.checkbox'], CheckData),
-  surprise('Surprise me', 'Opens any unread book', ['cartoon.button', 'manga.button'], ButtonData),
-  next('What next?', 'A deck of unread books', ['manga.swipe-deck'], DeckData),
-  delete('Deleting many books', 'Hold until they are gone', ['pixel.hoard', 'manga.hold-button'], HoldData),
-  holdReset('Clearing', 'History, or the place in a book', ['soap.hold-button', 'manga.hold-button'], HoldData),
-  sendOff('Sending', 'Sync now, export, share', ['pixel.raven', 'cockpit.launch'], HoldData),
-  bigReset('Starting over', 'Puts every setting back', ['cockpit.launch', 'manga.hold-button'], HoldData),
-  storage('Space used', 'In the storage settings', ['cartoon.progress', 'manga.progress'], ProgressData),
-  alarm('Warnings', 'Storage nearly full, a damaged file', ['cockpit.alert'], AlarmData),
-  deviceName('Name of this device', 'For sync', ['cockpit.input', 'manga.input'], FieldData);
+  button(['manga.button'], ButtonData),
+  toggle(['manga.toggle', 'cartoon.toggle', 'cockpit.mode'], ToggleData),
+  check(['manga.checkbox', 'cartoon.checkbox'], CheckData),
+  pick(['manga.radio', 'cartoon.radio'], ChoiceData),
+  slide(['manga.slider', 'soap.slider'], AmountData),
+  field(['manga.input', 'cartoon.input', 'cockpit.input'], FieldData),
+  segments(['manga.segmented', 'cockpit.tabs'], ChoiceData),
+  tabs(['manga.tabs', 'cartoon.tabs', 'cockpit.tabs'], ChoiceData),
+  menu(['manga.select', 'soap.menu'], MenuData),
+  readerMenu(['soap.menu', 'manga.popover'], MenuData),
+  lookup(['manga.popover'], MenuData),
+  shortWait(['pixel.sigil', 'manga.progress'], ProgressData),
+  dialog(['manga.dialog'], DialogData),
+  note(['manga.toast', 'cartoon.toast'], NoteData),
+  notes(['manga.notify-stack', 'soap.notifications'], NotesData),
+  tip(['cartoon.tooltip', 'manga.tooltip'], TipData),
+  progress(['manga.progress', 'cartoon.progress'], ProgressData),
+  fold(['manga.accordion'], FoldData),
+  sort(['manga.sortable'], SortData),
+  step(['manga.stepper', 'cockpit.stepper'], AmountData),
+  copy(['manga.copy'], ButtonData),
+  write(['manga.composer'], FieldData),
+  find(['manga.command', 'cockpit.tabs'], FindData),
+  pin(['manga.otp'], PinData),
+  pinNew(['pixel.keep', 'manga.otp'], PinData),
+  unlock(['cockpit.lock'], UnlockData),
+  drop(['manga.dropzone'], DropData),
+  add(['soap.fab', 'manga.button'], AddData),
+  shelves(['soap.tags', 'manga.checkbox'], TagsData),
+  import(['pixel.round', 'manga.progress'], ProgressData),
+  packs(['cockpit.loading', 'manga.progress', 'pixel.round'], ProgressData),
+  setUp(['cockpit.checklist'], StepsData),
+  speechWait(['manga.reel', 'cockpit.loading', 'pixel.round'], ProgressData),
+  narrator(['cockpit.agent', 'manga.agent-status'], WorkData),
+  matching(['pixel.sage', 'manga.agent-status'], WorkData),
+  speed(['manga.dial', 'cockpit.dial'], AmountData),
+  sleep(['soap.dial', 'cockpit.stepper'], AmountData),
+  volume(['cartoon.slider', 'cockpit.dial', 'soap.slider'], AmountData),
+  warmth(['soap.slider', 'manga.slider'], AmountData),
+  dayNight(['cartoon.toggle', 'manga.toggle'], ToggleData),
+  focus(['cockpit.mode', 'manga.toggle'], ToggleData),
+  pull(['soap.pull-refresh', 'manga.pull-refresh'], PullData),
+  rate(['cartoon.rating', 'manga.star-rating', 'manga.rating'], RateData),
+  finished(['cartoon.checkbox', 'manga.checkbox'], CheckData),
+  surprise(['cartoon.button', 'manga.button'], ButtonData),
+  next(['manga.swipe-deck'], DeckData),
+  delete(['pixel.hoard', 'manga.hold-button'], HoldData),
+  holdReset(['soap.hold-button', 'manga.hold-button'], HoldData),
+  sendOff(['pixel.raven', 'cockpit.launch'], HoldData),
+  bigReset(['cockpit.launch', 'manga.hold-button'], HoldData),
+  storage(['cartoon.progress', 'manga.progress'], ProgressData),
+  alarm(['cockpit.alert'], AlarmData),
+  deviceName(['cockpit.input', 'manga.input'], FieldData);
 
-  const Place(this.title, this.where, this.fits, this.data);
-  final String title, where;
+  const Place(this.fits, this.data);
+  String get title => t('motion.place.$name');
+  String get where => t('motion.place.${name}Where');
   final List<String> fits;
   final Type data;
 

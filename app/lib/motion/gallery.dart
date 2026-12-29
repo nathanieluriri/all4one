@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/scheduler.dart';
 
+import '../data/lang.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import '../ui/app.dart';
@@ -26,7 +27,7 @@ void wearAt(Place p, String id) {
   s.set('motionPlaces', all.isEmpty ? null : {for (final e in all.entries) e.key.name: e.value});
   if (style == null || !s.motionOff.contains(style)) return;
   switchFamily(style);
-  showNote('${style.title} was off. It is on again, wherever it is worn', action: 'Undo', onAction: () {
+  showNote(t('motion.wasOff', {'style': style.title}), action: t('common.undo'), onAction: () {
     s
       ..set('motionPlaces', was.$1)
       ..set('motionOff', was.$2);
@@ -70,7 +71,7 @@ class _GalleryState extends State<Gallery> {
               look: look.copy(on: true, off: const {}),
               child: Builder(
                 builder: (context) => A4Page(
-                  bar: const TopBar('Try them all'),
+                  bar: TopBar(t('motion.gallery')),
                   children: [
                     if (there.length > 1)
                       Padding(
@@ -81,11 +82,11 @@ class _GalleryState extends State<Gallery> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                       child: Wrap(spacing: 8, runSpacing: 8, children: [
-                        A4Chip(_amber ? 'Listening' : 'Reading', on: true, listen: _amber, onTap: () => setState(() => _amber = !_amber)),
-                        A4Chip(dark ? 'Dark' : 'Light', onTap: () => setState(() => _dark = !dark)),
+                        A4Chip(t(_amber ? 'motion.listening' : 'motion.reading'), on: true, listen: _amber, onTap: () => setState(() => _amber = !_amber)),
+                        A4Chip(t(dark ? 'settings.theme.dark' : 'settings.theme.light'), onTap: () => setState(() => _dark = !dark)),
                         A4Chip(strength.title, onTap: () => trial.value = (strength: Strength.values[(strength.index + 1) % 3], words: trial.value.words)),
                         A4Chip(wordNames[lang] ?? 'English', onTap: () async {
-                          final v = await pickOne(context, 'Sound words', wordNames, lang);
+                          final v = await pickOne(context, t('motion.words'), wordNames, lang);
                           if (v != null && mounted) trial.value = (strength: trial.value.strength, words: v);
                         }),
                       ]),
@@ -102,7 +103,7 @@ class _GalleryState extends State<Gallery> {
       );
 }
 
-const lessMotion = 'Your device asks for less motion, so everything here changes at once, without effects. You can overrule that under Animations.';
+String get lessMotion => t('motion.lessGallery');
 
 /// A control as it stands under words: as high as it wants to be, but with room for what flies over it.
 class Preview extends StatelessWidget {
@@ -180,7 +181,7 @@ class _ControlTileState extends State<ControlTile> with SingleTickerProviderStat
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(control.title, style: T.titleM.copyWith(color: c.text))),
-            IconBtn(A4Icons.play, 'Play ${control.title}', _play, size: 20),
+            IconBtn(A4Icons.play, t('motion.play', {'control': control.title}), _play, size: 20),
           ]),
           Preview(ControlLive(control, key: _key, role: widget.role), least: (film.size.height * .5).clamp(110, 200)),
           for (final p in control.places)
@@ -193,7 +194,7 @@ class _ControlTileState extends State<ControlTile> with SingleTickerProviderStat
                     Text(p.where, style: T.bodyS.copyWith(color: c.text3)),
                   ]),
                 ),
-                look.at(p) == control ? Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), child: Text('In use', style: T.labelL.copyWith(color: c.text3))) : A4Button('Use here', () => wearAt(p, control.id), look: Look.text),
+                look.at(p) == control ? Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), child: Text(t('motion.inUse'), style: T.labelL.copyWith(color: c.text3))) : A4Button(t('motion.useHere'), () => wearAt(p, control.id), look: Look.text),
               ]),
             ),
         ]),

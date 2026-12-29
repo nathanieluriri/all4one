@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaStepper = Control(
@@ -10,7 +11,7 @@ final mangaStepper = Control(
   words: ['kacha'],
   skins: [Skin<AmountData>(MangaStepper.new)],
   film: Film(
-    (toy) => AmountData(toy.value + 128, min: 1, max: 320, steps: 319, label: 'Go to page', say: (v) => '${v.round()}', onChanged: (v) => toy.value = v - 128, onAsk: () {}, role: toy.role),
+    (toy) => AmountData(toy.value + 128, min: 1, max: 320, steps: 319, label: t('motion.film.goToPage'), say: (v) => '${v.round()}', onChanged: (v) => toy.value = v - 128, onAsk: () {}, role: toy.role),
     acts: [...tap(.05, x: .87, hold: .07), ...tap(1.2, x: .13, hold: .07), ...tap(2.2, x: .87, hold: 1.8)],
     shots: const [0, .16, .2, .26, .34, .44, .6, .9, 1.36, 2.9, 3.9],
     size: const Size(270, 300),

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, TextInputType;
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show InputDecoration, TextField;
 import '../kit.dart';
 import 'keep_world.dart';
@@ -12,7 +13,7 @@ final pixelKeep = Control(
   'keep',
   skins: [Skin<PinData>(PixelKeep.new)],
   film: Film(
-    (toy) => PinData(toy.text.text, label: 'A new PIN', state: PinState.values[toy.index], onChanged: (v) => _type(toy, v)),
+    (toy) => PinData(toy.text.text, label: t('motion.keep.label'), state: PinState.values[toy.index], onChanged: (v) => _type(toy, v)),
     acts: [
       for (final (double at, pin) in const [(.1, '4'), (.25, '47'), (.4, '471'), (.55, '4719'), (6, '47193'), (12.4, '471936'), (19.5, '4719360'), (19.7, '47193602'), (24.6, '471936025'), (24.8, '4719360258')]) (at, (f) => _type(f.toy, pin)),
       (32.0, (f) => f.toy.index = 2),
@@ -72,7 +73,7 @@ class _PixelKeepState extends State<PixelKeep> with FxControl, Pixels {
   /// How far the card has sunk, in pixels of the picture, and the pop of the last digit and of the meter.
   final _sink = Spring(0, 900, 34), _pop = Spring(1, 420, 15), _swell = Spring(0, 90, 13), _shake = Spring(0, 1100, 15);
   bool _shown = false, _bad = false;
-  String? _news;
+  (Tale, double)? _news;
   int _stage = 0;
 
   PinData get d => widget.data;
@@ -82,32 +83,26 @@ class _PixelKeepState extends State<PixelKeep> with FxControl, Pixels {
   PixelPalette get palette => _none;
   static final _none = PixelPalette(const [0xFF000000]);
 
-  static const _names = ['Wide open', 'Rope fence', 'Palisade', 'Wall and moat', 'Castle', 'Dragon'];
-  static const _tales = [
-    'A raccoon could walk in', //
-    'A rope. He can step over a rope',
-    'A palisade. He owns a ladder',
-    'A moat. He can\'t swim that well',
-    'A castle. He\'ll think about it',
-    'There is a dragon now',
-  ];
+  static const _stages = ['open', 'rope', 'palisade', 'moat', 'castle', 'dragon'];
+
+  /// Every line there is but the stories of the digits, so that the longest one finds room.
+  static List<String> _lines(int least) => [
+        for (final s in _stages) t('motion.keep.now.$s'),
+        for (final x in Tale.values) t('motion.keep.end.${x.name}', {'seconds': '2.8'}),
+        for (final s in const ['locked', 'other', 'empty', 'easy']) t('motion.keep.$s'),
+        t('motion.keep.short', {'n': least}),
+      ];
 
   String get _verdict {
-    if (d.state == PinState.right) return 'Locked. Nobody gets in';
-    if (_bad) return 'That was a different one. Once more';
-    if (_news != null) return _news!;
-    if (d.value.isEmpty) return 'Nothing to guard yet';
-    if (d.value.length < d.length) return 'At least ${d.length} digits';
-    return easyPin(d.value) ? 'He\'s seen that one before' : _tales[_stage];
+    if (d.state == PinState.right) return t('motion.keep.locked');
+    if (_bad) return t('motion.keep.other');
+    if (_news case (final tale, final seconds)?) return t('motion.keep.end.${tale.name}', {'seconds': seconds.toStringAsFixed(1)});
+    if (d.value.isEmpty) return t('motion.keep.empty');
+    if (d.value.length < d.length) return t('motion.keep.short', {'n': d.length});
+    return t(easyPin(d.value) ? 'motion.keep.easy' : 'motion.keep.now.${_stages[_stage]}');
   }
 
-  void _told(Tale tale, double seconds) => setState(() => _news = switch (tale) {
-        Tale.taken => 'Gone. It took him ${seconds.toStringAsFixed(1)} seconds',
-        Tale.ladder => 'Gone. The ladder took him ${seconds.toStringAsFixed(1)} seconds',
-        Tale.moat => 'He fell in the moat',
-        Tale.home => 'He went home',
-        Tale.burnt => 'He is on fire. He\'ll be fine',
-      });
+  void _told(Tale tale, double seconds) => setState(() => _news = (tale, seconds));
 
   @override
   void initState() {
@@ -288,7 +283,7 @@ class _PixelKeepState extends State<PixelKeep> with FxControl, Pixels {
   }
 
   void _name(Canvas c, Size size, double k) {
-    final w = word(_names[_stage], size: 14, caps: true), px = max(1.0, (k * stage.dpr).round() / stage.dpr);
+    final w = word(t('motion.keep.name.${_stages[_stage]}'), size: 14, caps: true), px = max(1.0, (k * stage.dpr).round() / stage.dpr);
     w.draw(c, Offset(size.width - w.width * px, ((size.height - w.height * px) / 2 * stage.dpr).round() / stage.dpr), context.c.text, px);
   }
 
@@ -358,7 +353,7 @@ class _PixelKeepState extends State<PixelKeep> with FxControl, Pixels {
                 right: 6,
                 top: high + (field - 48) / 2,
                 child: Touch(
-                  label: _shown ? 'Hide the digits' : 'Show the digits',
+                  label: t(_shown ? 'motion.keep.hide' : 'motion.keep.show'),
                   radius: 12,
                   onTap: () => setState(() => _shown = !_shown),
                   child: SizedBox(width: 48, height: 48, child: Center(child: A4Icon(_shown ? A4Icons.eye : A4Icons.eyeOff, size: 22, color: a.text2))),
@@ -389,11 +384,11 @@ class _PixelKeepState extends State<PixelKeep> with FxControl, Pixels {
               Semantics(
                 container: true,
                 liveRegion: true,
-                label: '${_names[_stage]}. $_verdict',
+                label: '${t('motion.keep.name.${_stages[_stage]}')}. $_verdict',
                 child: ExcludeSemantics(
                   child: Stack(children: [
                     // Keeps the room of the longest line, so that nothing below moves.
-                    Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Text('Gone. The ladder took him 2.8 seconds', style: style)),
+                    for (final l in _lines(d.length)) Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Text(l, style: style)),
                     Text(_verdict, style: style),
                   ]),
                 ),

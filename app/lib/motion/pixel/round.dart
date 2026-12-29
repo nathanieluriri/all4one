@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 import 'tavern.dart';
@@ -10,7 +11,7 @@ final pixelRound = Control(
   leave: 2.6,
   skins: [Skin<ProgressData>(PixelRound.new)],
   film: Film(
-    (toy) => ProgressData(toy.value, label: 'New books', done: 'All here', height: 142, role: toy.role),
+    (toy) => ProgressData(toy.value, label: t('motion.film.newBooks'), done: t('motion.film.allHere'), height: 142, role: toy.role),
     acts: run(.1, 7, 0, 1),
     pose: (toy) => toy.value = .38,
     shots: const [.1, .8, 1.6, 2.4, 3.3, 4.3, 5.4, 6.5, 7.4, 8.2, 8.55, 8.7, 9, 10],

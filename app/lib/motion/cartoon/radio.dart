@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import '../manga/small.dart' show Slots, freshWord;
 import 'paint.dart';
@@ -10,7 +11,7 @@ final cartoonRadio = Control(
   words: ['pon'],
   skins: [Skin<ChoiceData>(CartoonRadio.new)],
   film: Film(
-    (toy) => ChoiceData(const [Option('Tablet'), Option('Phone')], toy.index, (i) => toy.index = i, role: toy.role),
+    (toy) => ChoiceData([Option(t('motion.film.tablet')), Option(t('motion.film.phone'))], toy.index, (i) => toy.index = i, role: toy.role),
     acts: [...tap(.05, x: .4, y: .75, hold: .12), ...tap(2.4, x: .4, y: .25, hold: .08)],
     shots: const [0, .14, .2, .24, .3, .4, .55, .8, 1.3, 2.3, 2.5, 2.56, 2.8],
     size: const Size(260, 220),

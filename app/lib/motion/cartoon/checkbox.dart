@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import '../manga/small.dart' show freshWord;
 import 'paint.dart';
@@ -10,7 +11,7 @@ final cartoonCheckbox = Control(
   words: ['splat'],
   skins: [Skin<CheckData>(CartoonCheckbox.new)],
   film: Film(
-    (toy) => CheckData(toy.on, onChanged: (v) => toy.on = v, label: 'Finished', role: toy.role),
+    (toy) => CheckData(toy.on, onChanged: (v) => toy.on = v, label: t('motion.film.finished'), role: toy.role),
     pose: (toy) => toy.on = true,
     acts: [...tap(.05, hold: .16), ...tap(2.2, hold: .08)],
     shots: const [0, .16, .24, .3, .36, .42, .54, .72, 1.1, 2.1, 2.34, 2.42, 2.54, 3],

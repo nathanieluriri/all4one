@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import '../data/lang.dart';
 import 'flac.dart';
 import 'give_back.dart';
 import 'language.dart';
@@ -18,13 +19,12 @@ import 'say.dart';
 
 /// Who makes the speech.
 enum Engine {
-  quick('Quick'),
-  natural('Natural'),
-  world('Worldwide'),
-  system('Built in');
+  quick,
+  natural,
+  world,
+  system;
 
-  const Engine(this.title);
-  final String title;
+  String get title => t('voice.engine.$name');
 
   Pack? get pack => switch (this) { quick => Pack.quick, natural => Pack.voices, world => Pack.world, system => null };
 
@@ -37,8 +37,13 @@ enum Engine {
 }
 
 class Voice {
-  const Voice(this.id, this.name, this.accent, {this.sid = -1, this.engine = Engine.system, this.lang = 'en'});
-  final String id, name, accent;
+  const Voice(this.id, this._name, this._accent, {this.sid = -1, this.engine = Engine.system, this.lang = 'en', this.nth = 0});
+  final String id, _name, _accent;
+
+  /// A name, or the key of a text.
+  String get name => _own(_name);
+  String get accent => _own(_accent);
+  String _own(String s) => s.startsWith('voice.') ? t(s, {'n': nth, 'language': languageName(lang)}) : s;
 
   /// The code of its language, like "fr" or "pt-BR".
   final String lang;
@@ -46,47 +51,50 @@ class Voice {
 
   /// Its number in the pack, or -1 for a voice of the system.
   final int sid;
+
+  /// Which one it is of those that speak its language, when it has no name.
+  final int nth;
   bool get made => engine != Engine.system;
   bool speaks(String code) => lang.toLowerCase().split(RegExp('[-_]')).first == code;
 }
 
 const quickVoices = [
-  Voice('q_tobi', 'Tobi', 'US English', sid: 0, engine: Engine.quick),
-  Voice('q_ada', 'Ada', 'US English', sid: 1, engine: Engine.quick),
-  Voice('q_femi', 'Femi', 'US English', sid: 2, engine: Engine.quick),
-  Voice('q_zuri', 'Zuri', 'US English', sid: 3, engine: Engine.quick),
-  Voice('q_musa', 'Musa', 'US English', sid: 4, engine: Engine.quick),
-  Voice('q_amara', 'Amara', 'US English', sid: 5, engine: Engine.quick),
-  Voice('q_leo', 'Leo', 'US English', sid: 6, engine: Engine.quick),
-  Voice('q_nia', 'Nia', 'US English', sid: 7, engine: Engine.quick),
+  Voice('q_tobi', 'Tobi', 'voice.accent.us', sid: 0, engine: Engine.quick),
+  Voice('q_ada', 'Ada', 'voice.accent.us', sid: 1, engine: Engine.quick),
+  Voice('q_femi', 'Femi', 'voice.accent.us', sid: 2, engine: Engine.quick),
+  Voice('q_zuri', 'Zuri', 'voice.accent.us', sid: 3, engine: Engine.quick),
+  Voice('q_musa', 'Musa', 'voice.accent.us', sid: 4, engine: Engine.quick),
+  Voice('q_amara', 'Amara', 'voice.accent.us', sid: 5, engine: Engine.quick),
+  Voice('q_leo', 'Leo', 'voice.accent.us', sid: 6, engine: Engine.quick),
+  Voice('q_nia', 'Nia', 'voice.accent.us', sid: 7, engine: Engine.quick),
 ];
 
 const naturalVoices = [
-  Voice('af_heart', 'Heart', 'US English', sid: 3, engine: Engine.natural),
-  Voice('af_bella', 'Bella', 'US English', sid: 2, engine: Engine.natural),
-  Voice('af_nicole', 'Nicole', 'US English, whispered', sid: 6, engine: Engine.natural),
-  Voice('af_sarah', 'Sarah', 'US English', sid: 9, engine: Engine.natural),
-  Voice('af_nova', 'Nova', 'US English', sid: 7, engine: Engine.natural),
-  Voice('am_michael', 'Michael', 'US English', sid: 16, engine: Engine.natural),
-  Voice('am_fenrir', 'Fenrir', 'US English', sid: 14, engine: Engine.natural),
-  Voice('am_puck', 'Puck', 'US English', sid: 18, engine: Engine.natural),
-  Voice('bf_emma', 'Emma', 'British English', sid: 21, engine: Engine.natural),
-  Voice('bf_isabella', 'Isabella', 'British English', sid: 22, engine: Engine.natural),
-  Voice('bm_george', 'George', 'British English', sid: 26, engine: Engine.natural),
-  Voice('bm_fable', 'Fable', 'British English', sid: 25, engine: Engine.natural),
+  Voice('af_heart', 'Heart', 'voice.accent.us', sid: 3, engine: Engine.natural),
+  Voice('af_bella', 'Bella', 'voice.accent.us', sid: 2, engine: Engine.natural),
+  Voice('af_nicole', 'Nicole', 'voice.accent.usWhisper', sid: 6, engine: Engine.natural),
+  Voice('af_sarah', 'Sarah', 'voice.accent.us', sid: 9, engine: Engine.natural),
+  Voice('af_nova', 'Nova', 'voice.accent.us', sid: 7, engine: Engine.natural),
+  Voice('am_michael', 'Michael', 'voice.accent.us', sid: 16, engine: Engine.natural),
+  Voice('am_fenrir', 'Fenrir', 'voice.accent.us', sid: 14, engine: Engine.natural),
+  Voice('am_puck', 'Puck', 'voice.accent.us', sid: 18, engine: Engine.natural),
+  Voice('bf_emma', 'Emma', 'voice.accent.british', sid: 21, engine: Engine.natural),
+  Voice('bf_isabella', 'Isabella', 'voice.accent.british', sid: 22, engine: Engine.natural),
+  Voice('bm_george', 'George', 'voice.accent.british', sid: 26, engine: Engine.natural),
+  Voice('bm_fable', 'Fable', 'voice.accent.british', sid: 25, engine: Engine.natural),
 ];
 
 const worldVoices = [
-  Voice('w_lina', 'Lina', '31 languages', sid: 0, engine: Engine.world),
-  Voice('w_sofia', 'Sofia', '31 languages', sid: 1, engine: Engine.world),
-  Voice('w_hana', 'Hana', '31 languages', sid: 2, engine: Engine.world),
-  Voice('w_ines', 'Ines', '31 languages', sid: 3, engine: Engine.world),
-  Voice('w_marta', 'Marta', '31 languages', sid: 4, engine: Engine.world),
-  Voice('w_omar', 'Omar', '31 languages', sid: 5, engine: Engine.world),
-  Voice('w_luca', 'Luca', '31 languages', sid: 6, engine: Engine.world),
-  Voice('w_kofi', 'Kofi', '31 languages', sid: 7, engine: Engine.world),
-  Voice('w_anton', 'Anton', '31 languages', sid: 8, engine: Engine.world),
-  Voice('w_mateo', 'Mateo', '31 languages', sid: 9, engine: Engine.world),
+  Voice('w_lina', 'Lina', 'voice.accent.world', sid: 0, engine: Engine.world),
+  Voice('w_sofia', 'Sofia', 'voice.accent.world', sid: 1, engine: Engine.world),
+  Voice('w_hana', 'Hana', 'voice.accent.world', sid: 2, engine: Engine.world),
+  Voice('w_ines', 'Ines', 'voice.accent.world', sid: 3, engine: Engine.world),
+  Voice('w_marta', 'Marta', 'voice.accent.world', sid: 4, engine: Engine.world),
+  Voice('w_omar', 'Omar', 'voice.accent.world', sid: 5, engine: Engine.world),
+  Voice('w_luca', 'Luca', 'voice.accent.world', sid: 6, engine: Engine.world),
+  Voice('w_kofi', 'Kofi', 'voice.accent.world', sid: 7, engine: Engine.world),
+  Voice('w_anton', 'Anton', 'voice.accent.world', sid: 8, engine: Engine.world),
+  Voice('w_mateo', 'Mateo', 'voice.accent.world', sid: 9, engine: Engine.world),
 ];
 
 const madeVoices = [...quickVoices, ...naturalVoices, ...worldVoices];
@@ -103,23 +111,28 @@ class Clip {
   final List<double>? weights;
 }
 
+/// The text called [key] for what people hold: a phone, or a computer.
+String tHere(String key, [Map<String, Object> fill = const {}]) => t('$key.${Platform.isAndroid ? 'phone' : 'computer'}', fill);
+
 /// Voices that come with the device: Android's and Windows' own, and espeak-ng
 /// on Linux when it is installed.
 abstract final class SystemVoices {
   static const _channel = MethodChannel('all4one/speech');
   static List<Voice>? _all;
+  static String _said = '';
 
   static Future<List<Voice>> all() async {
-    if (_all != null) return _all!;
+    if (_all != null && _said == Lang.code) return _all!;
+    _said = Lang.code;
     try {
       if (Platform.isLinux) {
         final has = await Process.run('espeak-ng', ['--version']);
         return _all = has.exitCode == 0
-            ? const [Voice('sys:en-us', 'espeak US', 'Built into Linux, robotic'), Voice('sys:en-gb', 'espeak UK', 'Built into Linux, robotic')]
+            ? const [Voice('sys:en-us', 'espeak US', 'voice.accent.linux'), Voice('sys:en-gb', 'espeak UK', 'voice.accent.linux')]
             : const [];
       }
-      final list = await _channel.invokeListMethod<Map<Object?, Object?>>('voices') ?? const [];
-      return _all = [for (final v in list) Voice('sys:${v['id']}', '${v['name']}', '${v['lang']}', lang: '${v['tag'] ?? v['lang']}')];
+      final list = await _channel.invokeListMethod<Map<Object?, Object?>>('voices', {'lang': _said}) ?? const [];
+      return _all = [for (final v in list) Voice('sys:${v['id']}', '${v['name'] ?? 'voice.nth'}', '${v['lang']}', lang: '${v['tag'] ?? v['lang']}', nth: v['n'] as int? ?? 0)];
     } on Object {
       return _all = const [];
     }
@@ -131,7 +144,7 @@ abstract final class SystemVoices {
     final hit = all.where((v) => v.speaks(lang)).firstOrNull;
     if (hit != null || !Platform.isLinux || all.isEmpty) return hit;
     final r = await Process.run('espeak-ng', ['--voices=$lang']);
-    return r.exitCode == 0 && '${r.stdout}'.trim().contains('\n') ? Voice('sys:$lang', 'espeak ${languageName(lang)}', 'Built into Linux, robotic', lang: lang) : null;
+    return r.exitCode == 0 && '${r.stdout}'.trim().contains('\n') ? Voice('sys:$lang', 'voice.espeak', 'voice.accent.linux', lang: lang) : null;
   }
 
   static Future<void> make(String text, String voice, String out) async {

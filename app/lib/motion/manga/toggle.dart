@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'small.dart';
 import 'toggle_poses.dart';
@@ -10,7 +11,7 @@ final mangaToggle = Control(
   words: ['kachi'],
   skins: [Skin<ToggleData>(MangaToggle.new)],
   film: Film(
-    (toy) => ToggleData(toy.on, onChanged: (v) => toy.on = v, label: 'Notifications', role: toy.role),
+    (toy) => ToggleData(toy.on, onChanged: (v) => toy.on = v, label: t('motion.film.notifications'), role: toy.role),
     acts: [...tap(.05, hold: .07), ...tap(1.9, hold: .07)],
     shots: const [0, .12, .2, .28, .4, .5, .66, .9, 1.4, 2.04, 2.12, 2.3],
     size: const Size(170, 170),

@@ -1,4 +1,5 @@
 import '../buddy/buddy.dart';
+import '../data/lang.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -62,7 +63,7 @@ class BuddyPicker extends StatelessWidget {
     final c = context.c, s = app.settings, pro = proBuddies.contains(b.name);
     return Tap(
       radius: 12,
-      label: '${b.title}${pro ? ', comes with Pro' : ''}',
+      label: pro ? t('buddy.withPro', {'buddy': b.title}) : b.title,
       selected: on,
       onTap: () {
         if (!buddyOpen(b.name)) {
@@ -104,7 +105,7 @@ class ProBadge extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           A4Icon(A4Icons.crown, size: 12, color: context.c.text),
           const SizedBox(width: 4),
-          Text('PRO', style: T.badge.copyWith(color: context.c.text)),
+          Text(t('buddy.pro.badge'), style: T.badge.copyWith(color: context.c.text)),
         ]),
       );
 }
@@ -136,36 +137,36 @@ class _ProSheet extends StatelessWidget {
       Row(children: [locked(Species.pip, 'Pip'), const SizedBox(width: 8), locked(Species.tako, 'Tako')]),
       const SizedBox(height: 14),
       Row(children: [
-        Flexible(child: Text('Pip and Tako come with Pro', style: T.titleL.copyWith(color: c.text))),
+        Flexible(child: Text(t('buddy.pro.title'), style: T.titleL.copyWith(color: c.text))),
         const SizedBox(width: 10),
         const ProBadge(),
       ]),
       const SizedBox(height: 14),
-      Text('Pro unlocks every reading buddy and keeps your place in sync on all your devices.', style: T.bodyM.copyWith(color: c.text2)),
+      Text(t('buddy.pro.body'), style: T.bodyM.copyWith(color: c.text2)),
       const SizedBox(height: 14),
-      for (final t in const ['All five reading buddies', 'Sync progress, stats, notes and tabs across devices', 'Your books still never leave your device'])
+      for (final x in const ['buddies', 'sync', 'books'])
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Row(children: [
             A4Icon2(A4Icons.check, c.accent, size: 20),
             const SizedBox(width: 10),
-            Expanded(child: Text(t, style: T.bodyM.copyWith(color: c.text))),
+            Expanded(child: Text(t('buddy.pro.$x'), style: T.bodyM.copyWith(color: c.text))),
           ]),
         ),
       const SizedBox(height: 4),
-      Text('Not on sale yet', style: T.titleM.copyWith(color: c.text)),
+      Text(t('buddy.pro.notYet'), style: T.titleM.copyWith(color: c.text)),
       const SizedBox(height: 2),
-      Text('The price isn\'t set. In this test version you can try Pro for free.', style: T.bodyS.copyWith(color: c.text2)),
+      Text(t('buddy.pro.price'), style: T.bodyS.copyWith(color: c.text2)),
       const SizedBox(height: 14),
-      A4Button('Try Pro for free', () {
+      A4Button(t('buddy.pro.try'), () {
         app.settings.set('proPreview', true);
         Navigator.pop(context);
-        showNote('Pro is on for testing. You can turn it off in Sync and Pro');
+        showNote(t('buddy.pro.on'));
       }, expand: true),
       const SizedBox(height: 6),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        A4Button('Not now', () => Navigator.pop(context), look: Look.text),
-        A4Button('Restore purchase', () => showNote('There is nothing to restore. Pro isn\'t on sale yet'), look: Look.text),
+        A4Button(t('common.notNow'), () => Navigator.pop(context), look: Look.text),
+        A4Button(t('buddy.pro.restore'), () => showNote(t('buddy.pro.nothing')), look: Look.text),
       ]),
     ]);
   }

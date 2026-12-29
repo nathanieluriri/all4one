@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaCopy = Control(
@@ -8,7 +9,7 @@ final mangaCopy = Control(
   words: ['kasha'],
   skins: [Skin<ButtonData>(MangaCopy.new)],
   film: Film(
-    (toy) => ButtonData('Copy the quote', () => toy.count++, done: 'Copied', look: switch (toy.role) { FxRole.listen => Look.listen, FxRole.danger => Look.danger, _ => Look.filled }),
+    (toy) => ButtonData(t('motion.film.copy'), () => toy.count++, done: t('motion.film.copied'), look: switch (toy.role) { FxRole.listen => Look.listen, FxRole.danger => Look.danger, _ => Look.filled }),
     acts: tap(.05),
     shots: const [0, .1, .19, .23, .27, .32, .38, .5, .7, .95, 1.3, 2.8],
     size: const Size(300, 260),

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'small.dart';
 
@@ -9,7 +10,7 @@ final mangaCheckbox = Control(
   words: ['zuza'],
   skins: [Skin<CheckData>(MangaCheckbox.new), Skin<TagsData>(MangaTags.new)],
   film: Film(
-    (toy) => CheckData(toy.on, onChanged: (v) => toy.on = v, label: 'Remember me', role: toy.role),
+    (toy) => CheckData(toy.on, onChanged: (v) => toy.on = v, label: t('motion.film.remember'), role: toy.role),
     pose: (toy) => toy.on = true,
     acts: [...tap(.05, hold: .08), ...tap(1.5, hold: .08)],
     shots: const [0, .12, .18, .22, .28, .36, .46, .6, .8, 1.62, 1.72, 1.9],

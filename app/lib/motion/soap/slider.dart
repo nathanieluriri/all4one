@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -10,7 +11,7 @@ final soapSlider = Control(
   'slider',
   skins: [Skin<AmountData>(SoapSlider.new)],
   film: Film(
-    (toy) => AmountData(toy.value, min: 0, max: 1, onChanged: (v) => toy.value = v, label: 'Warmth', role: toy.role),
+    (toy) => AmountData(toy.value, min: 0, max: 1, onChanged: (v) => toy.value = v, label: t('motion.film.warmth'), role: toy.role),
     start: (toy) => toy.value = .3,
     pose: (toy) => toy.value = .45,
     acts: [...drag(.1, .4, (.33, .5), (.84, .5)), ...drag(2.6, .3, (.8, .5), (.3, .5))],

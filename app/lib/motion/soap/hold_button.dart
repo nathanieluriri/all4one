@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -11,7 +12,7 @@ final soapHoldButton = Control(
   'hold-button',
   skins: [Skin<HoldData>(SoapHoldButton.new)],
   film: Film(
-    (toy) => HoldData('Hold to clear', () => toy.count++, icon: A4Icons.history, done: 'Cleared', role: toy.role),
+    (toy) => HoldData(t('motion.film.holdClear'), () => toy.count++, icon: A4Icons.history, done: t('motion.film.cleared'), role: toy.role),
     acts: [...tap(.05, hold: .55), ...tap(1.2, hold: 1.4)],
     shots: const [0, .2, .4, .6, .7, .95, 1.5, 1.8, 2.1, 2.35, 2.45, 2.5, 2.56, 2.65, 2.85, 3.4],
     size: const Size(300, 300),

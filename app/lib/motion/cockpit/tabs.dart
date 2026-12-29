@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:material_ui/material_ui.dart' show InputDecoration, TextField, TextSelectionTheme, TextSelectionThemeData;
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 import 'parts.dart';
@@ -13,7 +14,7 @@ final cockpitTabs = Control(
   words: ['zaza', 'hakken'],
   skins: [Skin<ChoiceData>(CockpitTabs.new), Skin<FindData>(CockpitFind.new)],
   film: Film(
-    (toy) => ChoiceData(const [Option('Books'), Option('Comics'), Option('Audio')], toy.index, (i) => toy.index = i, role: toy.role),
+    (toy) => ChoiceData([Option(t('motion.film.books')), Option(t('motion.film.comics')), Option(t('motion.film.audio'))], toy.index, (i) => toy.index = i, role: toy.role),
     acts: [...tap(.05, x: .47, y: .2, hold: .07), ...tap(1.2, x: .74, y: .2, hold: .07), ...tap(5, x: .2, y: .2, hold: .07)],
     shots: const [0, .14, .22, .4, .9, 1.29, 1.5, 2.3, 2.63, 2.71, 2.9, 3.15, 3.6, 4.6, 5.14, 5.5],
     size: const Size(364, 330),
@@ -591,7 +592,7 @@ class _CockpitFindState extends State<CockpitFind> with FxControl {
                   ),
                 ),
               ),
-              if (d.field.controller.text.isEmpty) const SizedBox(width: 8) else Touch(label: 'Clear', radius: 8, ring: role.light, onTap: _clear, child: SizedBox(width: 44, height: 44, child: Center(child: A4Icon(A4Icons.x, size: 18, color: role.light)))),
+              if (d.field.controller.text.isEmpty) const SizedBox(width: 8) else Touch(label: t('common.clear'), radius: 8, ring: role.light, onTap: _clear, child: SizedBox(width: 44, height: 44, child: Center(child: A4Icon(A4Icons.x, size: 18, color: role.light)))),
             ]),
           ),
         ),

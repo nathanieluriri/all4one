@@ -1,6 +1,7 @@
 // Ported from Pixel Worlds (raven), Copyright (c) 2026 Justin Finkelman, MIT licence.
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 import 'paint_b.dart';
@@ -12,7 +13,7 @@ final pixelRaven = Control(
   skins: [Skin<HoldData>(PixelRaven.new)],
   film: Film(
     // Its third letter comes back.
-    (toy) => HoldData('Sync now', () => toy.count++, seconds: 0, done: 'Synced', work: Work.values[toy.index], role: toy.role),
+    (toy) => HoldData(t('motion.film.syncNow'), () => toy.count++, seconds: 0, done: t('motion.film.synced'), work: Work.values[toy.index], role: toy.role),
     acts: [...tap(.9, hold: .25), ...tap(9.2), (9.6, (f) => f.toy.index = Work.writing.index), (12.6, (f) => f.toy.index = Work.failed.index)],
     shots: const [0, 1.1, 1.3, 1.5, 1.8, 2.5, 3.2, 3.45, 3.62, 4.2, 7.3, 8, 12.4, 13.2, 14, 15],
     size: const Size(330, 130),

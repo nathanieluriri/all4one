@@ -50,7 +50,7 @@ class Speech(private val context: Context) : MethodChannel.MethodCallHandler {
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) = when (call.method) {
-        "voices" -> whenReady { result.success(voices()) }
+        "voices" -> whenReady { result.success(voices(Locale.forLanguageTag(call.argument<String>("lang") ?: "en"))) }
         "say" -> whenReady {
             val tts = engine!!
             if (ready != true) {
@@ -67,7 +67,7 @@ class Speech(private val context: Context) : MethodChannel.MethodCallHandler {
         else -> result.notImplemented()
     }
 
-    private fun voices(): List<Map<String, String>> {
+    private fun voices(said: Locale): List<Map<String, Any>> {
         val tts = engine ?: return listOf()
         if (ready != true) return listOf()
         val home = Locale.getDefault().language
@@ -83,7 +83,7 @@ class Speech(private val context: Context) : MethodChannel.MethodCallHandler {
             .map {
                 val n = (seen[it.locale.displayName] ?: 0) + 1
                 seen[it.locale.displayName] = n
-                mapOf("id" to it.name, "name" to "Voice $n", "lang" to it.locale.displayName, "tag" to it.locale.toLanguageTag())
+                mapOf("id" to it.name, "n" to n, "lang" to it.locale.getDisplayName(said), "tag" to it.locale.toLanguageTag())
             }
     }
 

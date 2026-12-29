@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -9,7 +10,7 @@ final cockpitMode = Control(
   words: ['kachi', 'shuchu'],
   skins: [Skin<ToggleData>((d) => Center(widthFactor: 1, heightFactor: 1, child: CockpitMode(d)))],
   film: Film(
-    (toy) => ToggleData(toy.on, onChanged: (v) => toy.on = v, label: 'Incognito', role: toy.role),
+    (toy) => ToggleData(toy.on, onChanged: (v) => toy.on = v, label: t('motion.film.incognito'), role: toy.role),
     acts: [...tap(.1, x: .335, y: .67, hold: .09), ...tap(3, x: .16, y: .67, hold: .09)],
     shots: const [0, .15, .21, .3, .42, .52, .7, 1.1, 1.6, 2.1, 2.9, 3.06, 3.14, 3.3, 3.5, 4.6],
     size: const Size(364, 260),

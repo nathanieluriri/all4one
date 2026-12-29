@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show InputDecoration, TextField;
 import '../kit.dart';
 import 'small.dart';
@@ -15,7 +16,7 @@ final mangaCommand = Control(
     (toy) {
       const all = [Option('Alice in Wonderland', sub: 'Lewis Carroll'), Option('The Time Machine', sub: 'H. G. Wells'), Option('Treasure Island', sub: 'R. L. Stevenson')];
       final q = toy.text.text.toLowerCase(), found = [for (final o in all) if (o.label.toLowerCase().contains(q)) o];
-      return FindData(FieldData(toy.text, hint: 'Search your library', role: toy.role), found, toy.index, (i) => toy
+      return FindData(FieldData(toy.text, hint: t('motion.film.search'), role: toy.role), found, toy.index, (i) => toy
         ..index = i
         ..count += 1);
     },
@@ -269,7 +270,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
             listenable: d.field.controller,
             builder: (context, _) => d.field.controller.text.isEmpty
                 ? const SizedBox(width: 14)
-                : Touch(label: 'Clear', radius: 12, onTap: _clear, child: SizedBox.square(dimension: 46, child: Center(child: A4Icon(A4Icons.x, size: 18, color: c.text2)))),
+                : Touch(label: t('common.clear'), radius: 12, onTap: _clear, child: SizedBox.square(dimension: 46, child: Center(child: A4Icon(A4Icons.x, size: 18, color: c.text2)))),
           ),
         ]),
       );

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/fmt.dart' show timer;
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
@@ -30,7 +31,7 @@ const soonest = 20 * _second;
 const farAhead = 30 * _minute;
 
 /// What [Speech.problem] says when the device is full.
-const noRoom = 'There is no space left on this device for more speech.';
+String get noRoom => t('voice.noRoom');
 
 /// Why the reading has to wait: for its first start at a place, after a jump, or
 /// because it caught up with the voice.
@@ -174,7 +175,7 @@ class Speech extends ChangeNotifier {
       settings.note(key, null);
       packs.spoil(k);
       _broken = k;
-      throw _Broken(whole == false ? 'The files of the ${k.what} are damaged. Get them again, and the reading goes on.' : 'all4one closed while it loaded the ${k.what}. Getting them again puts that right.');
+      throw _Broken(() => t(whole == false ? 'voice.damaged' : 'voice.fell', {'voices': k.what}));
     }
     settings.note(_loading = key, fell + 1);
     try {
@@ -244,7 +245,10 @@ class Speech extends ChangeNotifier {
   bool get telling => _tell;
   Why get why => _why;
   Stage stage = Stage.off;
-  String? problem;
+  String? get problem => trouble?.call();
+
+  /// The same as a question, so that it follows the language of the app.
+  String Function()? trouble;
 
   /// What is waited for, in milliseconds of speech.
   int get goalMs => toTheEnd ? max(1, readyMs) : max(1, _goal(_why));
@@ -336,7 +340,7 @@ class Speech extends ChangeNotifier {
   /// Takes this voice from here on. What it made for the book before is found again.
   void use(Voice v, {String lang = 'en'}) {
     if (problem != null) {
-      problem = null;
+      trouble = null;
       stage = Stage.off;
     }
     // Quick and Natural only know English, whatever the book is written in, and Worldwide makes no sound at all in a
@@ -482,7 +486,7 @@ class Speech extends ChangeNotifier {
   Future<Clip?> head() async {
     final round = _round, moves = _moves;
     _halted = false;
-    if (_line.isEmpty) problem = null;
+    if (_line.isEmpty) trouble = null;
     _asked++;
     try {
       await known(Why.dry);
@@ -532,7 +536,7 @@ class Speech extends ChangeNotifier {
     early = false;
     _why = why;
     _halted = false;
-    problem = null;
+    trouble = null;
     final gate = _gate = Completer<bool>();
     _hold(gate.future);
     _wake();
@@ -576,8 +580,8 @@ class Speech extends ChangeNotifier {
   /// Holds the work while the reader is away, with one notification.
   void _hold(Future<bool> until) {
     if (_goal(_why) < _minute) return;
-    unawaited(Work.run('Getting your book ready', (progress) async {
-      void tell() => progress(part, '${timer(min(readyMs, goalMs))} of ${_spoken(goalMs)} ready');
+    unawaited(Work.run(() => t('voice.work.book'), (progress) async {
+      void tell() => progress(part, t('wait.ready', {'ready': timer(min(readyMs, goalMs)), 'goal': _spoken(goalMs)}));
       tell();
       addListener(tell);
       try {
@@ -588,7 +592,7 @@ class Speech extends ChangeNotifier {
     }, about: item, onStop: (_) => halt()));
   }
 
-  static String _spoken(int ms) => ms < _minute ? '${ms ~/ _second} s' : '${ms ~/ _minute} min';
+  static String _spoken(int ms) => ms < _minute ? t('voice.time.bare.seconds', {'n': ms ~/ _second}) : t('voice.time.bare.minutes', {'n': ms ~/ _minute});
 
   /// Lets the reading begin when there is enough.
   void _look() {
@@ -657,7 +661,7 @@ class Speech extends ChangeNotifier {
     _from = null;
     coming = const [];
     _known.clear();
-    problem = null;
+    trouble = null;
     stage = Stage.off;
     notifyListeners();
     await s?.drop();
@@ -775,13 +779,13 @@ class Speech extends ChangeNotifier {
       if (s != _script && extra == null) return;
       debugPrint('speech: $e');
       if ('$e'.contains(diskFull) || e is FileSystemException && const {28, 112, 122}.contains(e.osError?.errorCode)) {
-        return _stuck(noRoom);
+        return _stuck(() => noRoom);
       }
       if (e is _Broken) return _stuck(e.why);
       if ('$e'.contains('stopped')) return;
       // Once more, and then it is either the sentence or the voice.
       if (_failed++ == 0) return;
-      if (!await _speaks(v)) return _stuck('This voice couldn\'t speak. Try another one.');
+      if (!await _speaks(v)) return _stuck(() => t('voice.silent'));
       _failed = 0;
       keepClip(out, Float32List(12000), 24000, at: at);
       clip = _known[out] = await readClip(out);
@@ -824,8 +828,8 @@ class Speech extends ChangeNotifier {
     if (had == null || (v / had - 1).abs() > .1) settings.note('voiceSpeed.${_keyOf(e)}', double.parse(v.toStringAsFixed(2)));
   }
 
-  void _stuck(String why) {
-    problem = why;
+  void _stuck(String Function() why) {
+    trouble = why;
     stage = Stage.stuck;
     _failed = 0;
     final e = _extra;
@@ -849,7 +853,7 @@ class Speech extends ChangeNotifier {
   Future<void> fit(Engine e) {
     _fits.add(e);
     _wake();
-    return Work.run('Fitting the voice to this ${Platform.isAndroid ? 'phone' : 'computer'}', (progress) async {
+    return Work.run(() => tHere('voice.fitting'), (progress) async {
       void tell() => progress(fitted);
       addListener(tell);
       try {
@@ -946,8 +950,8 @@ class Speech extends ChangeNotifier {
     final e = _extra = _Extra(s..hold(), v, lang, x.section, x.index, until: what == More.chapter && !last ? d.global(es, eo) : 1 << 60, most: what == More.hours ? c.ms : null, total: max(1, c.ms));
     _halted = false;
     try {
-      await Work.run('Getting more ready to listen', (progress) async {
-        void tell() => progress(e.done / e.total, e.waits ? 'Waits for the charger' : '${_spoken(e.done)} of about ${_spoken(e.total)}');
+      await Work.run(() => t('voice.work.more'), (progress) async {
+        void tell() => progress(e.done / e.total, e.waits ? t('voice.work.charger') : t('voice.work.moreHow', {'done': _spoken(e.done), 'all': _spoken(e.total)}));
         addListener(tell);
         _wake();
         try {
@@ -1055,9 +1059,9 @@ class Speech extends ChangeNotifier {
 
 class _Broken implements Exception {
   _Broken(this.why);
-  final String why;
+  final String Function() why;
   @override
-  String toString() => why;
+  String toString() => why();
 }
 
 /// A speed that follows the last half minute or so.

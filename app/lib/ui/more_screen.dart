@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../data/lang.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -34,32 +35,32 @@ class MoreScreen extends StatelessWidget {
                 const Center(child: Nook(scale: .55)),
                 const SizedBox(height: 4),
                 Text(
-                  'Books stay on this device',
+                  t('more.stays'),
                   textAlign: TextAlign.center,
                   style: T.bodyS.copyWith(color: c.text2),
                 ),
                 const SizedBox(height: 28),
                 A4Row(
-                  'Incognito mode',
+                  t('settings.incognito'),
                   icon: A4Icons.glasses,
-                  sub: 'Pauses reading history and stats',
+                  sub: t('settings.incognitoSub'),
                   on: s.incognito,
                   onTap: () => s.set('incognito', !s.incognito),
                 ),
                 const Rule(),
-                A4Row('Edit tabs', icon: A4Icons.tag, sub: 'Group your library your way', chevron: true, onTap: () => goTo(const TabsScreen())),
+                A4Row(t('more.tabs'), icon: A4Icons.tag, sub: t('more.tabsSub'), chevron: true, onTap: () => goTo(const TabsScreen())),
                 A4Row(
-                  'Reading buddy',
+                  t('buddy.title'),
                   icon: A4Icons.sparkles,
-                  sub: s.buddyOn ? '${buddyNames[s.buddy]} · walks along while you listen' : 'Off',
+                  sub: s.buddyOn ? t('more.buddySub', {'buddy': buddyNames[s.buddy]!}) : t('common.off'),
                   chevron: true,
                   onTap: () => goTo(const BuddySettings()),
                 ),
-                A4Row('Sync', icon: A4Icons.refreshCw, sub: syncLine(), chevron: true, onTap: () => goTo(const SyncScreen())),
+                A4Row(t('settings.leaves.sync'), icon: A4Icons.refreshCw, sub: syncLine(), chevron: true, onTap: () => goTo(const SyncScreen())),
                 const Rule(),
-                A4Row('Settings', icon: A4Icons.settings, plain: true, onTap: () => goTo(const SettingsScreen())),
-                A4Row('About', icon: A4Icons.info, onTap: () => goTo(const AboutScreen())),
-                A4Row('Help', icon: A4Icons.circleHelp, onTap: () => goTo(const HelpScreen())),
+                A4Row(t('more.settings'), icon: A4Icons.settings, plain: true, onTap: () => goTo(const SettingsScreen())),
+                A4Row(t('about.title'), icon: A4Icons.info, onTap: () => goTo(const AboutScreen())),
+                A4Row(t('about.help'), icon: A4Icons.circleHelp, onTap: () => goTo(const HelpScreen())),
               ])
                 Center(
                   heightFactor: 1,
@@ -77,23 +78,25 @@ class MoreScreen extends StatelessWidget {
 }
 
 class _Topic {
-  const _Topic(this.title, this.sub, this.icon, this.page);
-  final String title, sub;
+  const _Topic(this.name, this.icon, this.page);
+  final String name;
+  String get title => t(name == 'motion' ? 'motion.title' : name == 'about' ? 'about.title' : 'settings.$name.title');
+  String get sub => t('more.topic.$name${name == 'general' && Platform.isAndroid ? '.phone' : ''}');
   final IconPaths icon;
   final Widget page;
 }
 
 final _topics = [
-  _Topic('General', Platform.isAndroid ? 'App language, notifications, daily reminder' : 'App language, messages, incognito mode', A4Icons.slidersHorizontal, const GeneralSettings()),
-  _Topic('Appearance', 'Theme, cover size, date format', A4Icons.sun, AppearanceSettings()),
-  _Topic('Animations', 'How lively it is, styles, sound words', A4Icons.sparkles, MotionSettings()),
-  _Topic('Library', 'Tabs, import folders, file types', A4Icons.libraryBig, LibrarySettings()),
-  _Topic('Reader', 'Reading mode, display, navigation', A4Icons.bookOpen, ReaderSettings()),
-  _Topic('Listening', 'Voices, speed, sleep timer, reading buddy', A4Icons.headphones, ListeningSettings()),
-  _Topic('Sync and Pro', 'Progress, stats, notes and tabs across devices', A4Icons.refreshCw, SyncScreen()),
-  _Topic('Storage', 'Books on this device, cached narration', A4Icons.download, StorageSettings()),
-  _Topic('Privacy', 'App lock, what leaves this device', A4Icons.shield, PrivacySettings()),
-  _Topic('About', 'Version, licences', A4Icons.info, AboutScreen()),
+  _Topic('general', A4Icons.slidersHorizontal, const GeneralSettings()),
+  _Topic('appearance', A4Icons.sun, AppearanceSettings()),
+  _Topic('motion', A4Icons.sparkles, MotionSettings()),
+  _Topic('library', A4Icons.libraryBig, LibrarySettings()),
+  _Topic('reader', A4Icons.bookOpen, ReaderSettings()),
+  _Topic('listening', A4Icons.headphones, ListeningSettings()),
+  _Topic('sync', A4Icons.refreshCw, SyncScreen()),
+  _Topic('storage', A4Icons.download, StorageSettings()),
+  _Topic('privacy', A4Icons.shield, PrivacySettings()),
+  _Topic('about', A4Icons.info, AboutScreen()),
 ];
 
 class SettingsScreen extends StatefulWidget {
@@ -109,14 +112,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final c = context.c;
     final bar = TopBar(
-      'Settings',
+      t('more.settings'),
       actions: [
         MoreBtn(
           () => [
-            MenuItem('Put every setting back', A4Icons.rotateCcw, () async {
-              if (await confirm(context, title: 'Put every setting back?', body: 'Your books, tabs, places and notes stay as they are.', yes: 'Put back')) {
+            MenuItem(t('more.reset'), A4Icons.rotateCcw, () async {
+              if (await confirm(context, title: t('more.resetAsk'), body: t('more.resetBody'), yes: t('common.putBack'))) {
                 app.settings.reset();
-                showNote('Settings are back to how they came');
+                showNote(t('more.resetDone'));
               }
             }),
           ],
@@ -126,7 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (MediaQuery.sizeOf(context).width < 1000) {
       return A4Page(
         bar: bar,
-        children: [for (final t in _topics) A4Row(t.title, sub: t.sub, icon: t.icon, onTap: () => goTo(t.page))],
+        children: [for (final x in _topics) A4Row(x.title, sub: x.sub, icon: x.icon, onTap: () => goTo(x.page))],
       );
     }
     return ColoredBox(
@@ -142,10 +145,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     children: [
-                      for (final (i, t) in _topics.indexed)
+                      for (final (i, x) in _topics.indexed)
                         DecoratedBox(
                           decoration: BoxDecoration(color: i == _at ? c.surface2 : null, borderRadius: BorderRadius.circular(16)),
-                          child: A4Row(t.title, sub: t.sub, icon: t.icon, onTap: () => setState(() => _at = i)),
+                          child: A4Row(x.title, sub: x.sub, icon: x.icon, onTap: () => setState(() => _at = i)),
                         ),
                     ],
                   ),
