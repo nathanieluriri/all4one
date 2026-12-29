@@ -118,6 +118,9 @@ class ArtBook {
 
   static int _busy = 0;
 
+  /// Something that was asked for is still on its way.
+  static bool get busy => _busy > 0;
+
   /// Ends when all that was asked for is there. For tests and films, inside `runAsync`.
   static Future<void> settled() async {
     while (_busy > 0) {

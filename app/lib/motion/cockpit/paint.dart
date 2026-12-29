@@ -224,6 +224,12 @@ void well(Canvas c, RRect r) => c
 /// A screen that is painted live into the dark glass of a part. [draw] works in units of [wide], in light only.
 class Screen {
   Screen._(this.c, this.size, this.color, this.flash);
+
+  /// A part of a screen that is drawn on like a smaller one. Move the canvas there first.
+  Screen.part(Screen of, this.size)
+      : c = of.c,
+        color = of.color,
+        flash = of.flash;
   final Canvas c;
   final Size size;
   final Color color;
