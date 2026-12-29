@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import '../audio/packs.dart';
 import '../audio/voices.dart' show Engine;
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/importer.dart';
 import '../data/models.dart';
 import '../platform/work.dart';
@@ -13,7 +15,6 @@ import 'open.dart';
 import 'pack_sheet.dart';
 import 'player_screen.dart';
 import 'shell.dart';
-import 'voice_sheet.dart' show goesOn;
 import 'widgets.dart';
 
 /// Something that goes on right now, as it is shown to the reader.
@@ -24,7 +25,7 @@ List<Running> running() {
   final books = app.importer.state.value, jobs = Work.jobs.where((j) => !j.stopped).toList();
   return [
     if (books != null && !jobs.any((j) => j.about is Importer))
-      (what: 'Adding ${books.name}', how: books.total > 1 ? 'Book ${books.done + 1} of ${books.total}' : '', part: (books.done + .5) / books.total, stop: app.importer.stop, about: app.importer),
+      (what: t('library.work.adding', {'file': books.name}), how: books.total > 1 ? t('import.bookOf', {'n': books.done + 1, 'all': books.total}) : '', part: (books.done + .5) / books.total, stop: app.importer.stop, about: app.importer),
     for (final j in jobs)
       (
         what: j.label,
@@ -89,7 +90,7 @@ class RunningLine extends StatelessWidget {
           child: Tap(onTap: onTap, child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Padding(padding: pad, child: words))),
         ),
       ),
-      A4Button('Stop', r.stop, look: Look.text, say: 'Stop: ${r.what}'),
+      A4Button(t('common.stop'), r.stop, look: Look.text, say: t('library.work.stop', {'what': r.what})),
       const SizedBox(width: 4),
     ]);
   }
@@ -112,6 +113,7 @@ class _WorkStripState extends State<WorkStrip> {
   late final _all = Listenable.merge([Work.steps, app.importer.state]);
   List<Running> _shown = const [];
   Timer? _turn;
+  String _spoken = Lang.code;
 
   @override
   void initState() {
@@ -147,6 +149,10 @@ class _WorkStripState extends State<WorkStrip> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) stripHeight.value = _shown.isEmpty ? 0 : (context.size?.height ?? 0) - (widget.safe ? MediaQuery.paddingOf(context).bottom : 0);
     });
+    if (_spoken != Lang.code) {
+      _spoken = Lang.code;
+      _shown = running();
+    }
     if (_shown.isEmpty) return const SizedBox(width: double.infinity);
     final c = context.c, one = _shown.length == 1 ? _shown.single : null;
     final part = _shown.map((r) => r.part ?? 0).reduce((a, b) => a + b) / _shown.length;
@@ -155,7 +161,7 @@ class _WorkStripState extends State<WorkStrip> {
       color: c.surface2,
       padding: EdgeInsets.only(bottom: widget.safe ? MediaQuery.paddingOf(context).bottom : 0),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Bar(0, listen: part, height: 3, label: one?.what ?? 'All together'),
+        Bar(0, listen: part, height: 3, label: one?.what ?? t('library.work.together')),
         one != null
             ? RunningLine(one, onTap: () => showRunning(one))
             : Row(children: [
@@ -165,13 +171,13 @@ class _WorkStripState extends State<WorkStrip> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${_shown.length} things are getting ready', style: T.titleS.copyWith(color: c.text)),
+                        Text(t('library.work.many', {'n': _shown.length}), style: T.titleS.copyWith(color: c.text)),
                         Text(_shown.last.what, style: T.bodyS.copyWith(color: c.text2)),
                       ]),
                     ),
                   ),
                 ),
-                A4Button('Show', open, look: Look.text, say: 'Show what is getting ready'),
+                A4Button(t('common.show'), open, look: Look.text, say: t('library.work.showAll')),
                 const SizedBox(width: 4),
               ]),
       ]),
@@ -188,7 +194,7 @@ class _All extends StatelessWidget {
         builder: (context, _) {
           final all = running();
           return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-            SheetTitle(all.isEmpty ? 'All of it is done' : 'Getting ready', sub: all.isEmpty ? null : 'It $goesOn.'),
+            SheetTitle(t(all.isEmpty ? 'library.work.done' : 'library.work.title'), sub: all.isEmpty ? null : t(Platform.isAndroid ? 'library.work.goesOn.phone' : 'library.work.goesOn.computer')),
             for (final r in all) ...[
               RunningLine(r, pad: const EdgeInsets.fromLTRB(20, 8, 4, 8), onTap: () {
                 Navigator.pop(context);
@@ -196,7 +202,7 @@ class _All extends StatelessWidget {
               }),
               Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Bar(0, listen: r.part ?? 0, height: 4, label: r.what)),
             ],
-            if (all.isEmpty) A4Button('Close', () => Navigator.pop(context), look: Look.text, expand: true),
+            if (all.isEmpty) A4Button(t('common.close'), () => Navigator.pop(context), look: Look.text, expand: true),
           ]);
         },
       );
@@ -205,9 +211,9 @@ class _All extends StatelessWidget {
 /// What goes on for the audiobook in the player: the words it listens for, or what has to come first.
 Running? runningFor(Item audio) {
   final m = app.matcher, p = app.packs;
-  if (m.now(audio) case final b?) return (what: b.what, how: 'Chapter ${b.chapter + 1} · ${percent(b.part)}', part: b.part, stop: () => m.rest(audio), about: audio);
+  if (m.now(audio) case final b?) return (what: b.what, how: t('library.work.chapter', {'n': b.chapter + 1, 'percent': percent(b.part)}), part: b.part, stop: () => m.rest(audio), about: audio);
   for (final k in [if (m.wishes(audio)) Pack.ears, if (m.wants(audio)) Pack.points]) {
-    if (p.progress(k) case final s?) return (what: 'Getting ${k.what}', how: packLine(p.offer(k), s), part: s.whole, stop: () => stopPack(k), about: k);
+    if (p.progress(k) case final s?) return (what: t('library.pack.getting', {'what': k.what}), how: packLine(p.offer(k), s), part: s.whole, stop: () => stopPack(k), about: k);
   }
   return null;
 }
@@ -245,20 +251,20 @@ void packEnded(Pack k, bool ok) {
   if (ok) {
     // The strip goes on with what was waiting for it.
     if (const [Pack.ears, Pack.points].contains(k) && app.matcher.wanted) return;
-    return tell('${k.brief} is ready', action: seen ? null : 'Show', onAction: () => showRunning((what: '', how: '', part: null, stop: () {}, about: k)));
+    return tell(t('library.pack.ready', {'what': k.brief}), action: seen ? null : t('common.show'), onAction: () => showRunning((what: '', how: '', part: null, stop: () {}, about: k)));
   }
   // That page says why, with the button for another try.
   if (seen) return;
   app.packs.worthRetry(k)
-      ? tell('${k.brief} didn\'t arrive', action: 'Try again', onAction: () => getPack(k))
-      : tell('${k.brief} didn\'t arrive', action: 'See why', onAction: () => showRunning((what: '', how: '', part: null, stop: () {}, about: k)));
+      ? tell(t('library.pack.failed', {'what': k.brief}), action: t('common.tryAgain'), onAction: () => getPack(k))
+      : tell(t('library.pack.failed', {'what': k.brief}), action: t('library.pack.seeWhy'), onAction: () => showRunning((what: '', how: '', part: null, stop: () {}, about: k)));
 }
 
 /// Tells how the words of a chapter turned out, unless the reader looks at them.
 void wordsEnded(Item audio, int chapter, bool ok) {
   if (alongShows(audio)) return;
   final title = app.lib.titleOf(audio).title, n = chapter + 1;
-  tell(ok ? 'The words of chapter $n are ready' : audio.pair == null ? 'Nothing could be written down in chapter $n' : 'Chapter $n and the ebook don\'t match', text: title, action: ok ? 'Read along' : null, onAction: () => openAlong(audio));
+  tell(t(ok ? 'library.words.ready' : audio.pair == null ? 'library.words.none' : 'library.words.differ', {'n': n}), text: title, action: ok ? t('library.readAlong') : null, onAction: () => openAlong(audio));
 }
 
 /// A short note in the app, or a notification while the reader is somewhere else.

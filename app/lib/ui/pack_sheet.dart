@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../audio/packs.dart';
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../motion/stage.dart' show Calm;
 import '../theme/icon.dart';
 import '../theme/tokens.dart';
@@ -40,7 +41,7 @@ String tight(int n) => bytes(n).replaceAll(' ', '\u00a0');
 /// Shown where a size alone is told: what a download would get, or how much of it is here.
 String packSize(Pack k) {
   final of = app.packs.offer(k), kept = app.packs.kept(k);
-  return kept == 0 ? tight(of.bytes) : kept >= of.bytes ? 'All of it is here, not in place yet' : '${tight(kept)} of ${tight(of.bytes)} are here';
+  return kept == 0 ? tight(of.bytes) : kept >= of.bytes ? t('library.pack.allHere') : t('library.pack.partHere', {'size': tight(kept), 'all': tight(of.bytes)});
 }
 
 /// The top of a card: what it is, and its button. With large text on a narrow screen the button goes below, so that
@@ -79,12 +80,12 @@ class PackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = app.packs, k = pack;
-    if (p.ready(k)) return A4Button('Remove', onRemove, look: Look.outline, say: 'Remove ${k.what}');
-    if (p.progress(k) != null) return A4Button('Stop', () => stopPack(k), look: Look.outline, say: 'Stop getting ${k.what}');
-    if (p.error(k) != null) return A4Button('Try again', () => getPack(k), look: Look.outline, say: 'Try again to get ${k.what}');
-    if (p.kept(k) >= p.offer(k).bytes) return A4Button('Finish', () => getPack(k), look: Look.outline, say: 'Finish getting ${k.what}');
-    if (p.kept(k) > 0) return A4Button('Go on', () => getPack(k), look: Look.outline, say: 'Go on getting ${k.what}');
-    return A4Button('Get', onGet ?? () => getPack(k), look: Look.outline, say: 'Get ${k.what}');
+    if (p.ready(k)) return A4Button(t('library.pack.remove'), onRemove, look: Look.outline, say: t('library.pack.say.remove', {'what': k.what}));
+    if (p.progress(k) != null) return A4Button(t('common.stop'), () => stopPack(k), look: Look.outline, say: t('library.pack.say.stop', {'what': k.what}));
+    if (p.error(k) != null) return A4Button(t('common.tryAgain'), () => getPack(k), look: Look.outline, say: t('library.pack.say.tryAgain', {'what': k.what}));
+    if (p.kept(k) >= p.offer(k).bytes) return A4Button(t('library.pack.finish'), () => getPack(k), look: Look.outline, say: t('library.pack.say.finish', {'what': k.what}));
+    if (p.kept(k) > 0) return A4Button(t('library.pack.goOn'), () => getPack(k), look: Look.outline, say: t('library.pack.say.goOn', {'what': k.what}));
+    return A4Button(t('library.pack.get'), onGet ?? () => getPack(k), look: Look.outline, say: t('library.pack.say.get', {'what': k.what}));
   }
 }
 
@@ -98,11 +99,11 @@ class Said extends StatelessWidget {
 }
 
 String _step(Pack k, PackState s) => switch (s.step) {
-      PackStep.starting => s.again ? 'It arrived damaged, getting it again' : 'Getting ${k.what}',
+      PackStep.starting => s.again ? t('library.pack.again') : t('library.pack.getting', {'what': k.what}),
       PackStep.waiting => holdLines[s.hold]!,
-      PackStep.downloading => 'Getting ${k.what}',
-      PackStep.checking => 'Making sure it arrived whole',
-      PackStep.unpacking => 'Putting it in place',
+      PackStep.downloading => t('library.pack.getting', {'what': k.what}),
+      PackStep.checking => t('library.pack.checking'),
+      PackStep.unpacking => t('library.pack.unpacking'),
     };
 
 class PackBar extends StatelessWidget {
@@ -115,7 +116,7 @@ class PackBar extends StatelessWidget {
           final v = app.packs.progress(pack);
           if (v == null) return const SizedBox();
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Bar(0, listen: v.whole, place: Place.packs, label: 'Getting ${pack.what}'),
+            Bar(0, listen: v.whole, place: Place.packs, label: t('library.pack.getting', {'what': pack.what})),
             const SizedBox(height: 8),
             Said(_step(pack, v), child: Text(packLine(app.packs.offer(pack), v), style: T.bodyS.copyWith(color: context.c.text2))),
           ]);
@@ -130,7 +131,7 @@ class _Steady extends StatelessWidget {
   final TextStyle style;
   @override
   Widget build(BuildContext context) => Stack(children: [
-        for (final l in ['${holdLines[Hold.busy]} · 100.0 MB of 100.0 MB', holdLines[Hold.signIn]!]) Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Text(l, style: style)),
+        for (final l in ['${holdLines[Hold.busy]} · ${gotOf(100 << 20, 100 << 20)}', holdLines[Hold.signIn]!]) Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Text(l, style: style)),
         Said(said, child: Text(text, style: style)),
       ]);
 }
@@ -199,31 +200,31 @@ class _PackSheetState extends State<_PackSheet> {
           final now = [for (final k in runs) if (p.progress(k)!.step == PackStep.waiting) k, ...runs, pack].first, state = p.progress(now);
           final soft = T.bodyS.copyWith(color: c.text2);
           final line = state == null
-              ? here >= all ? 'All of it is here. It only has to be put in place.' : here > 0 ? '${bytes(here)} of ${bytes(all)} are here already' : '${bytes(all)} to get. It needs ${bytes(p.needs(widget.all))} free until it is in place.'
+              ? here >= all ? t('library.pack.onlyPlace') : here > 0 ? t('library.pack.hereAlready', {'size': bytes(here), 'all': bytes(all)}) : t('library.pack.toGet', {'size': bytes(all), 'room': bytes(p.needs(widget.all))})
               : widget.all.length > 1 && state.step == PackStep.downloading ? gotOf(here, all) : packLine(p.offer(now), state);
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Flexible(
               child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
                 Text(widget.title, style: T.titleL.copyWith(color: c.text)),
                 const SizedBox(height: 12),
-                Text('${widget.body} You can close this while it downloads.', style: T.bodyM.copyWith(color: c.text2)),
+                Text(t('library.pack.closeMeanwhile', {'body': widget.body}), style: T.bodyM.copyWith(color: c.text2)),
               ]),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Bar(0, listen: min(1, bar / all), place: Place.packs, label: 'Getting ${pack.what}'),
+                Bar(0, listen: min(1, bar / all), place: Place.packs, label: t('library.pack.getting', {'what': pack.what})),
                 const SizedBox(height: 8),
                 error != null ? Said(error, child: Text(error, style: T.bodyM.copyWith(color: c.error))) : _Steady(line, state == null ? line : _step(now, state), soft),
                 const SizedBox(height: 12),
                 // No word of the button may lie over the line above.
                 Calm(
                   child: busy
-                      ? A4Button('Stop the download', () => widget.all.forEach(stopPack), look: Look.outline, expand: true)
-                      : A4Button(error != null ? 'Try again' : here >= all ? 'Finish' : here > 0 ? 'Go on · ${bytes(all - here)} left' : 'Download ${bytes(all)}', _get, expand: true),
+                      ? A4Button(t('library.pack.stopDownload'), () => widget.all.forEach(stopPack), look: Look.outline, expand: true)
+                      : A4Button(error != null ? t('common.tryAgain') : here >= all ? t('library.pack.finish') : here > 0 ? t('library.pack.left', {'size': bytes(all - here)}) : t('library.pack.download', {'size': bytes(all)}), _get, expand: true),
                 ),
                 const SizedBox(height: 8),
-                A4Button(busy ? 'Close' : 'Not now', () => Navigator.pop(context, false), look: Look.text, expand: true),
+                A4Button(t(busy ? 'common.close' : 'library.pack.notNow'), () => Navigator.pop(context, false), look: Look.text, expand: true),
               ]),
             ),
           ]);

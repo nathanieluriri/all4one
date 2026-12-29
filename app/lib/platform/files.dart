@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart' as fs;
 import 'package:flutter/services.dart';
 
+import '../data/lang.dart';
 import '../data/models.dart';
 
 /// Picking, saving and receiving files. Android goes through a small channel in
@@ -35,8 +36,8 @@ abstract final class Files {
     ];
     final all = await fs.openFiles(
       acceptedTypeGroups: [
-        fs.XTypeGroup(label: 'Books, comics and audio', extensions: ends),
-        if (Platform.isLinux || Platform.isWindows) const fs.XTypeGroup(label: 'All files'),
+        fs.XTypeGroup(label: t('import.pick.books'), extensions: ends),
+        if (Platform.isLinux || Platform.isWindows) fs.XTypeGroup(label: t('import.pick.all')),
       ],
     );
     return [for (final f in all) f.path];
@@ -46,7 +47,7 @@ abstract final class Files {
     if (Platform.isAndroid) return (await _channel.invokeListMethod<String>('pick', {'type': 'image/*', 'one': true}))?.firstOrNull;
     return (await fs.openFile(
       acceptedTypeGroups: [
-        const fs.XTypeGroup(label: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp']),
+        fs.XTypeGroup(label: t('import.pick.pictures'), extensions: const ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp']),
       ],
     ))?.path;
   }
@@ -67,7 +68,7 @@ abstract final class Files {
   // A folder the user picks for sync. Android only hands out a link to it.
 
   static Future<String?> pickSyncFolder() async =>
-      Platform.isAndroid ? _channel.invokeMethod<String>('syncFolder') : fs.getDirectoryPath(confirmButtonText: 'Sync here');
+      Platform.isAndroid ? _channel.invokeMethod<String>('syncFolder') : fs.getDirectoryPath(confirmButtonText: t('sync.here'));
 
   static Future<Map<String, String>> readSync(String folder) async {
     if (Platform.isAndroid) return (await _channel.invokeMapMethod<String, String>('readSync', {'folder': folder})) ?? const {};

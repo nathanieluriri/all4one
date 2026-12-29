@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/fmt.dart' show percent;
+import '../data/lang.dart';
 import '../motion/control.dart';
 import '../motion/data.dart';
 import '../motion/fx.dart' show FxRole;
@@ -212,7 +213,7 @@ class A4Chip extends StatelessWidget {
                 style: T.labelL.copyWith(color: ink),
               ),
             ),
-            if (onRemove != null) IconBtn(A4Icons.x, 'Remove $label', onRemove, size: 14, box: 28, color: ink),
+            if (onRemove != null) IconBtn(A4Icons.x, t('library.removeOne', {'name': label}), onRemove, size: 14, box: 28, color: ink),
           ],
         ),
       ),
@@ -328,9 +329,10 @@ class SectionRule extends StatelessWidget {
     child: Row(
       children: [
         const Expanded(child: Rule()),
-        Padding(
+        Container(
+          constraints: BoxConstraints(maxWidth: min(560, MediaQuery.sizeOf(context).width) - 80),
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(text, style: T.titleS.copyWith(color: context.c.text2)),
+          child: Text(text, textAlign: TextAlign.center, style: T.titleS.copyWith(color: context.c.text2)),
         ),
         const Expanded(child: Rule()),
       ],
@@ -359,7 +361,7 @@ class TopBar extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(width: root ? 20 : 4),
-          if (!root) IconBtn(close ? A4Icons.x : A4Icons.arrowLeft, close ? 'Close' : 'Back', onBack ?? () => Navigator.maybePop(context)),
+          if (!root) IconBtn(close ? A4Icons.x : A4Icons.arrowLeft, t(close ? 'common.close' : 'common.back'), onBack ?? () => Navigator.maybePop(context)),
           if (!root) const SizedBox(width: 4),
           Expanded(
             child:
@@ -532,9 +534,9 @@ class A4Slider extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final w = box.maxWidth;
-        final t = max == min ? 0.0 : ((value - min) / (max - min)).clamp(0.0, 1.0);
+        final part = max == min ? 0.0 : ((value - min) / (max - min)).clamp(0.0, 1.0);
         final color = listen ? c.listen : c.accent;
-        String tell(double v) => say?.call(v) ?? '${max == min ? 0 : ((v - min) / (max - min) * 100).round()}%';
+        String tell(double v) => say?.call(v) ?? t('fmt.percent', {'n': max == min ? 0 : ((v - min) / (max - min) * 100).round()});
         return Semantics(
           slider: true,
           label: label,
@@ -576,14 +578,14 @@ class A4Slider extends StatelessWidget {
                         ),
                         Positioned(
                           left: 10,
-                          width: (w - 20) * t,
+                          width: (w - 20) * part,
                           child: Container(
                             height: 4,
                             decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
                           ),
                         ),
                         Positioned(
-                          left: (w - 20) * t,
+                          left: (w - 20) * part,
                           child: Container(
                             width: 20,
                             height: 20,
@@ -802,11 +804,11 @@ Future<bool> confirm(
   required String title,
   required String body,
   required String yes,
-  String no = 'Cancel',
+  String? no,
   bool danger = false,
 }) async =>
     await openDialog<bool>(context, title, (context) => Text(body, style: T.bodyM.copyWith(color: context.c.text2)), [
-      (no, false),
+      (no ?? t('common.cancel'), false),
       (yes, true),
     ], danger: danger) ??
     false;
@@ -878,9 +880,9 @@ Future<V?> openDialog<V>(BuildContext context, String title, WidgetBuilder body,
   );
 }
 
-Future<String?> askText(BuildContext context, String title, {String text = '', String? hint, String yes = 'Save', int lines = 1, bool secret = false}) {
+Future<String?> askText(BuildContext context, String title, {String text = '', String? hint, String? yes, int lines = 1, bool secret = false}) {
   final field = TextEditingController(text: text)..selection = TextSelection(baseOffset: 0, extentOffset: text.length);
-  final c = context.c, stuck = ValueNotifier(false);
+  final c = context.c, stuck = ValueNotifier(false), ok = yes ?? t('common.save');
   return showDialog<String>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: .6),
@@ -928,16 +930,16 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
                     builder: (context, on, _) => on
                         ? Padding(
                             padding: const EdgeInsets.only(top: 10),
-                            child: Text('Not saved yet. $yes it, or press Cancel to leave it.', style: T.bodyS.copyWith(color: c.text2)),
+                            child: Text(t('library.notSaved', {'yes': ok, 'cancel': t('common.cancel')}), style: T.bodyS.copyWith(color: c.text2)),
                           )
                         : const SizedBox(),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  Wrap(
+                    alignment: WrapAlignment.end,
                     children: [
-                      A4Button('Cancel', () => Navigator.pop(context), look: Look.text),
-                      A4Button(yes, () => Navigator.pop(context, field.text.trim()), look: Look.text),
+                      A4Button(t('common.cancel'), () => Navigator.pop(context), look: Look.text),
+                      A4Button(ok, () => Navigator.pop(context, field.text.trim()), look: Look.text),
                     ],
                   ),
                 ],
@@ -967,7 +969,7 @@ Future<V?> pickOne<V>(BuildContext context, String title, Map<V, String> options
               e.value,
               sub: subs[e.key],
               onTap: () => Navigator.pop(context, e.key),
-              trailing: e.key == value ? A4Icon(A4Icons.check, color: context.c.accent, label: 'Chosen') : null,
+              trailing: e.key == value ? A4Icon(A4Icons.check, color: context.c.accent, label: t('library.chosen')) : null,
             ),
         ]),
       ),
@@ -1019,7 +1021,7 @@ class MoreBtn extends StatelessWidget {
   final Color? color;
   @override
   Widget build(BuildContext context) =>
-      Builder(builder: (context) => IconBtn(A4Icons.ellipsisVertical, 'More options', () => openMenu(context, items()), color: color));
+      Builder(builder: (context) => IconBtn(A4Icons.ellipsisVertical, t('common.moreOptions'), () => openMenu(context, items()), color: color));
 }
 
 class Note {

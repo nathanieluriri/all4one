@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../data/lang.dart';
+import 'book.dart';
 import 'zip.dart';
 
 class AudioChapter {
@@ -23,9 +25,9 @@ Future<AudioInfo> readAudio(String path) async {
   final info = AudioInfo();
   try {
     final head = await f.read(12);
-    if (head.length < 12) throw const FormatException('This audio file is empty');
+    if (head.length < 12) throw BadFile(t('import.audioEmpty'));
     if (latin1.decode(head.sublist(4, 8)) == 'ftyp') {
-      if (latin1.decode(head.sublist(8, 11)) == 'aax') throw const FormatException('locked');
+      if (latin1.decode(head.sublist(8, 11)) == 'aax') throw const LockedFile();
       await _Mp4(f, info).read();
     } else {
       await _mp3(f, info);

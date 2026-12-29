@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../audio/sound.dart';
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../platform/files.dart';
 import '../theme/icon.dart';
@@ -46,7 +47,7 @@ bool isAt(Type page) {
 void goToItem(Item i) => goTo(ItemScreen(id: app.lib.titleOf(i).id));
 
 Future<void> addBooks({bool folder = false}) async {
-  final paths = folder ? [?await Files.pickFolder(button: 'Add this folder')] : await Files.pickBooks();
+  final paths = folder ? [?await Files.pickFolder(button: t('import.folderButton'))] : await Files.pickBooks();
   if (paths.isNotEmpty) await importPaths(paths, move: Files.copies);
 }
 
@@ -63,7 +64,7 @@ Future<void> importPaths(List<String> paths, {bool move = false, bool open = fal
     unawaited(
       openDialog<int>(
         ctx,
-        '${many(r.failed.length, 'file')} not added',
+        t('import.failed', {'n': r.failed.length}),
         (context) => ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .5),
           child: SingleChildScrollView(
@@ -77,40 +78,40 @@ Future<void> importPaths(List<String> paths, {bool move = false, bool open = fal
                     overflow: TextOverflow.ellipsis,
                     style: T.titleS.copyWith(color: context.c.text),
                   ),
-                  Text('$why.', style: T.bodyS.copyWith(color: context.c.text2)),
+                  Text(why, style: T.bodyS.copyWith(color: context.c.text2)),
                   const SizedBox(height: 10),
                 ],
-                if (r.failed.length > 30) Text('and ${r.failed.length - 30} more', style: T.bodyS.copyWith(color: context.c.text3)),
+                if (r.failed.length > 30) Text(t('import.failedMore', {'n': r.failed.length - 30}), style: T.bodyS.copyWith(color: context.c.text3)),
               ],
             ),
           ),
         ),
-        [('Close', 0)],
+        [(t('common.close'), 0)],
       ),
     );
   }
   if (r.left > 0) {
-    showNote(r.added.isEmpty ? 'Stopped. No book was added.' : 'Stopped. ${many(r.added.length, 'book')} added, ${r.left} left out.');
+    showNote(r.added.isEmpty ? t('import.stoppedNone') : t('import.stopped', {'n': r.added.length, 'left': r.left}));
   } else if (r.added.isEmpty && r.failed.isEmpty && r.already.isEmpty) {
-    showNote('No books, comics or audio in there');
+    showNote(t('import.nothing'));
   } else if (r.added.isEmpty && r.already.isNotEmpty) {
     final i = r.already.first;
     showNote(
-      r.already.length == 1 ? '${i.title} is already in your library' : 'Those are already in your library',
-      action: r.already.length == 1 ? 'Open' : null,
+      r.already.length == 1 ? t('import.already', {'title': i.title}) : t('import.alreadyMany'),
+      action: r.already.length == 1 ? t('common.open') : null,
       onAction: () => goToItem(i),
     );
   } else if (r.paired.isNotEmpty) {
     final i = r.paired.first;
-    showNote('${i.title}: ebook and audiobook linked', action: 'Open', onAction: () => goToItem(i));
+    showNote(t('import.paired', {'title': i.title}), action: t('common.open'), onAction: () => goToItem(i));
   } else if (r.added.length == 1) {
-    showNote('Added ${r.added.first.title}', action: 'Open', onAction: () => goToItem(r.added.first));
+    showNote(t('import.addedOne', {'title': r.added.first.title}), action: t('common.open'), onAction: () => goToItem(r.added.first));
   } else if (r.added.isNotEmpty) {
-    showNote('Added ${many(r.added.length, 'book')}');
+    showNote(t('import.added', {'n': r.added.length}));
   }
 }
 
-const _places = [('Library', A4Icons.libraryBig), ('History', A4Icons.history), ('Stats', A4Icons.chartLine), ('More', A4Icons.ellipsis)];
+List<(String, IconPaths)> get _places => [(t('library.title'), A4Icons.libraryBig), (t('history.title'), A4Icons.history), (t('stats.title'), A4Icons.chartLine), (t('library.more'), A4Icons.ellipsis)];
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -223,7 +224,7 @@ class _ShellState extends State<Shell> {
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: context.c.accent, width: 2),
                     ),
-                    child: Text('Drop to add to your library', style: T.titleL.copyWith(color: context.c.onAccentBox)),
+                    child: Text(t('library.drop'), style: T.titleL.copyWith(color: context.c.onAccentBox)),
                   ),
                 ),
               ),
@@ -343,7 +344,7 @@ class _NavBar extends StatelessWidget {
                           child: A4Icon(icon, color: shellTab.value == i ? c.onAccentBox : c.text2),
                         ),
                         const SizedBox(height: 4),
-                        Text(name, maxLines: 1, style: T.labelM.copyWith(color: shellTab.value == i ? c.text : c.text2)),
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(name, maxLines: 1, style: T.labelM.copyWith(color: shellTab.value == i ? c.text : c.text2))),
                       ],
                     ),
                   ),
@@ -394,7 +395,7 @@ class _Rail extends StatelessWidget {
                             children: [
                               A4Icon(icon, color: shellTab.value == i ? c.onAccentBox : c.text2),
                               const SizedBox(width: 14),
-                              Text(name, style: T.labelL.copyWith(color: shellTab.value == i ? c.onAccentBox : c.text2)),
+                              Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelL.copyWith(color: shellTab.value == i ? c.onAccentBox : c.text2))),
                             ],
                           ),
                         )
@@ -411,7 +412,7 @@ class _Rail extends StatelessWidget {
                                 child: A4Icon(icon, color: shellTab.value == i ? c.onAccentBox : c.text2),
                               ),
                               const SizedBox(height: 4),
-                              Text(name, style: T.labelM.copyWith(color: shellTab.value == i ? c.text : c.text2)),
+                              FittedBox(fit: BoxFit.scaleDown, child: Text(name, maxLines: 1, style: T.labelM.copyWith(color: shellTab.value == i ? c.text : c.text2))),
                             ],
                           ),
                         ),
@@ -421,9 +422,9 @@ class _Rail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(16),
               child: long
-                  ? A4Button('Add files', addBooks, icon: A4Icons.plus, look: Look.tonal, expand: true)
+                  ? A4Button(t('library.addFiles'), addBooks, icon: A4Icons.plus, look: Look.tonal, expand: true)
                   : Center(
-                      child: IconBtn(A4Icons.plus, 'Add files', addBooks, back: c.accentBox, color: c.onAccentBox),
+                      child: IconBtn(A4Icons.plus, t('library.addFiles'), addBooks, back: c.accentBox, color: c.onAccentBox),
                     ),
             ),
           ],
@@ -458,7 +459,7 @@ class MiniPlayer extends StatelessWidget {
           child: Stack(
             children: [
               Tap(
-                label: 'Open the player: ${sound.heading}, ${sound.line}',
+                label: t('library.openPlayer', {'book': sound.heading, 'place': sound.line}),
                 onTap: () => openSound(context, sound),
                 child: Padding(
                   padding: const EdgeInsets.all(8),
@@ -497,9 +498,9 @@ class MiniPlayer extends StatelessWidget {
                 top: 8,
                 child: Row(
                   children: [
-                    IconBtn(A4Icons.rotateCcw, 'Back', sound.back),
+                    IconBtn(A4Icons.rotateCcw, t('common.back'), sound.back),
                     const SizedBox(width: 12),
-                    IconBtn(sound.playing ? A4Icons.pause : A4Icons.play, sound.playing ? 'Pause' : 'Play', sound.toggle, color: c.listenText),
+                    IconBtn(sound.playing ? A4Icons.pause : A4Icons.play, t(sound.playing ? 'common.pause' : 'common.play'), sound.toggle, color: c.listenText),
                   ],
                 ),
               ),
@@ -542,7 +543,7 @@ class _WideBar extends StatelessWidget {
                 Expanded(
                   flex: 3,
                   child: Tap(
-                    label: 'Open the player: ${sound.heading}, ${sound.line}',
+                    label: t('library.openPlayer', {'book': sound.heading, 'place': sound.line}),
                     onTap: () => openSound(context, sound),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -576,17 +577,17 @@ class _WideBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                IconBtn(A4Icons.skipBack, 'Previous chapter', sound.previousChapter),
-                IconBtn(A4Icons.rotateCcw, 'Back', sound.back),
+                IconBtn(A4Icons.skipBack, t('common.previousChapter'), sound.previousChapter),
+                IconBtn(A4Icons.rotateCcw, t('common.back'), sound.back),
                 IconBtn(
                   sound.playing ? A4Icons.pause : A4Icons.play,
-                  sound.playing ? 'Pause' : 'Play',
+                  t(sound.playing ? 'common.pause' : 'common.play'),
                   sound.toggle,
                   color: A4Colors.night.inverse,
                   back: c.listen,
                 ),
-                IconBtn(A4Icons.rotateCw, 'Forward', sound.forward),
-                IconBtn(A4Icons.skipForward, 'Next chapter', sound.nextChapter),
+                IconBtn(A4Icons.rotateCw, t('common.forward'), sound.forward),
+                IconBtn(A4Icons.skipForward, t('common.nextChapter'), sound.nextChapter),
                 if (roomy)
                   Expanded(
                     flex: 3,
@@ -600,7 +601,7 @@ class _WideBar extends StatelessWidget {
                             min: 0,
                             max: 1,
                             listen: true,
-                            label: 'Place in the chapter',
+                            label: t('library.placeInChapter'),
                             onChanged: (v) => sound.seekInChapter((v * sound.chapterLengthMs).round()),
                           ),
                         ),
@@ -608,7 +609,7 @@ class _WideBar extends StatelessWidget {
                       ],
                     ),
                   ),
-                IconBtn(A4Icons.x, 'Close the player', sound.close),
+                IconBtn(A4Icons.x, t('library.closePlayer'), sound.close),
                 const SizedBox(width: 8),
               ],
             ),

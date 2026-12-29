@@ -1,4 +1,5 @@
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -22,39 +23,39 @@ class _AddSheetState extends State<_AddSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.c, lib = app.lib;
-    final n = many(widget.ids.length, 'book');
-    final list = lib.tabs.where((t) => !t.auto).toList();
+    final n = widget.ids.length;
+    final list = lib.tabs.where((tab) => !tab.auto).toList();
     final have = {
-      for (final t in list)
-        if (widget.ids.every(t.items.contains)) t.id,
+      for (final tab in list)
+        if (widget.ids.every(tab.items.contains)) tab.id,
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetTitle('Add $n to', sub: 'A book can sit in more than one tab.'),
+        SheetTitle(t('tabs.addTo', {'n': n}), sub: t('tabs.addTo.body')),
         Flexible(
           child: ListView(
             shrinkWrap: true,
             padding: const EdgeInsets.only(top: 8),
             children: [
-              for (final t in list)
+              for (final tab in list)
                 Tap(
-                  onTap: have.contains(t.id) ? null : () => setState(() => _on.contains(t.id) ? _on.remove(t.id) : _on.add(t.id)),
-                  label: have.contains(t.id) ? '${t.name}, already here' : t.name,
-                  selected: _on.contains(t.id) || have.contains(t.id),
+                  onTap: have.contains(tab.id) ? null : () => setState(() => _on.contains(tab.id) ? _on.remove(tab.id) : _on.add(tab.id)),
+                  label: have.contains(tab.id) ? t('tabs.hasIt', {'tab': tab.title}) : tab.title,
+                  selected: _on.contains(tab.id) || have.contains(tab.id),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 56),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Row(
                         children: [
-                          CheckMark(_on.contains(t.id) || have.contains(t.id), dim: have.contains(t.id)),
+                          CheckMark(_on.contains(tab.id) || have.contains(tab.id), dim: have.contains(tab.id)),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(_fresh.contains(t) ? '${t.name} · new' : t.name, style: T.bodyL.copyWith(color: c.text)),
+                            child: Text(_fresh.contains(tab) ? t('tabs.fresh', {'tab': tab.title}) : tab.title, style: T.bodyL.copyWith(color: c.text)),
                           ),
-                          Text(have.contains(t.id) ? 'Already here' : '${lib.inTab(t).length}', style: T.bodyM.copyWith(color: c.text2)),
+                          Text(have.contains(tab.id) ? t('tabs.already') : '${lib.inTab(tab).length}', style: T.bodyM.copyWith(color: c.text2)),
                           const SizedBox(width: 4),
                         ],
                       ),
@@ -63,12 +64,12 @@ class _AddSheetState extends State<_AddSheet> {
                 ),
               Tap(
                 onTap: () async {
-                  final name = await askText(context, 'New tab', hint: 'Name', yes: 'Add');
+                  final name = await askText(context, t('tabs.new'), hint: t('tabs.name'), yes: t('common.add'));
                   if (name == null || name.isEmpty) return;
-                  final t = lib.addTab(name);
+                  final tab = lib.addTab(name);
                   setState(() {
-                    _fresh.add(t);
-                    _on.add(t.id);
+                    _fresh.add(tab);
+                    _on.add(tab.id);
                   });
                 },
                 child: SizedBox(
@@ -79,7 +80,7 @@ class _AddSheetState extends State<_AddSheet> {
                       children: [
                         Padding(padding: const EdgeInsets.all(4), child: A4Icon2(A4Icons.plus, c.accent)),
                         const SizedBox(width: 12),
-                        Text('New tab', style: T.bodyL.copyWith(color: c.accent)),
+                        Text(t('tabs.new'), style: T.bodyL.copyWith(color: c.accent)),
                       ],
                     ),
                   ),
@@ -91,19 +92,19 @@ class _AddSheetState extends State<_AddSheet> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           child: A4Button(
-            'Add $n',
+            t('tabs.addBooks', {'n': n}),
             _on.isEmpty
                 ? null
                 : () {
                     final before = lib.placeInTabs(widget.ids, _on);
                     final names = [
-                      for (final t in lib.tabs)
-                        if (_on.contains(t.id)) t.name,
+                      for (final tab in lib.tabs)
+                        if (_on.contains(tab.id)) tab.title,
                     ];
                     Navigator.pop(context, true);
                     showNote(
-                      'Added $n to ${names.length == 1 ? names.first : many(names.length, 'tab')}',
-                      action: 'Undo',
+                      names.length == 1 ? t('tabs.addedToOne', {'n': n, 'tab': names.first}) : t('tabs.addedToMany', {'n': n, 'tabs': t('common.tabs', {'n': names.length})}),
+                      action: t('common.undo'),
                       onAction: () => lib.undoTabs(before),
                     );
                   },
@@ -148,11 +149,11 @@ class TabsScreen extends StatelessWidget {
     builder: (context, _) {
       final c = context.c, lib = app.lib;
       return A4Page(
-        bar: const TopBar('Edit tabs'),
+        bar: TopBar(t('library.editTabs')),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-            child: Text('Drag to reorder. These are the tabs across the top of your library.', style: T.bodyM.copyWith(color: c.text2)),
+            child: Text(t('tabs.intro'), style: T.bodyM.copyWith(color: c.text2)),
           ),
           ReorderableListView(
             shrinkWrap: true,
@@ -164,9 +165,9 @@ class TabsScreen extends StatelessWidget {
               lib.saveTabs();
             },
             children: [
-              for (final (i, t) in lib.tabs.indexed)
+              for (final (i, tab) in lib.tabs.indexed)
                 SizedBox(
-                  key: ValueKey(t.id),
+                  key: ValueKey(tab.id),
                   height: 24 + 40 * grow(context),
                   child: Row(
                     children: [
@@ -183,18 +184,17 @@ class TabsScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              t.name,
+                              tab.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: T.bodyL.copyWith(color: c.text),
                             ),
                             Text(
-                              many(lib.inTab(t).length, 'book') +
-                                  switch (t.kind) {
-                                    TabKind.all => ' · fills itself',
-                                    TabKind.unsorted => ' · books in no tab',
-                                    _ => '',
-                                  },
+                              switch ((tab.kind, t('common.books', {'n': lib.inTab(tab).length}))) {
+                                (TabKind.all, final books) => t('tabs.fillsItself', {'books': books}),
+                                (TabKind.unsorted, final books) => t('tabs.booksInNone', {'books': books}),
+                                (_, final books) => books,
+                              },
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: T.bodyS.copyWith(color: c.text2),
@@ -202,21 +202,21 @@ class TabsScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      IconBtn(A4Icons.pencil, 'Rename ${t.name}', () async {
-                        final name = await askText(context, 'Rename tab', text: t.name);
-                        if (name == null || name.isEmpty) return;
-                        t.name = name;
+                      IconBtn(A4Icons.pencil, t('tabs.rename', {'tab': tab.title}), () async {
+                        final name = await askText(context, t('tabs.rename.title'), text: tab.title);
+                        if (name == null || name.isEmpty || name == tab.title) return;
+                        tab.name = name;
                         lib.saveTabs();
                       }),
                       const SizedBox(width: 12),
-                      IconBtn(A4Icons.trash2, 'Delete ${t.name}', () {
-                        final at = lib.tabs.indexOf(t);
-                        lib.removeTab(t);
+                      IconBtn(A4Icons.trash2, t('tabs.delete', {'tab': tab.title}), () {
+                        final at = lib.tabs.indexOf(tab);
+                        lib.removeTab(tab);
                         showNote(
-                          'Deleted the tab ${t.name}. Its books are still here',
-                          action: 'Undo',
+                          t('tabs.deleted', {'tab': tab.title}),
+                          action: t('common.undo'),
                           onAction: () {
-                            lib.tabs.insert(at, t);
+                            lib.tabs.insert(at, tab);
                             lib.saveTabs();
                           },
                         );
@@ -234,33 +234,33 @@ class TabsScreen extends StatelessWidget {
               runSpacing: 8,
               children: [
                 A4Button(
-                  'Add tab',
+                  t('tabs.add'),
                   () async {
-                    final name = await askText(context, 'New tab', hint: 'Name', yes: 'Add');
+                    final name = await askText(context, t('tabs.new'), hint: t('tabs.name'), yes: t('common.add'));
                     if (name != null && name.isNotEmpty) lib.addTab(name);
                   },
                   icon: A4Icons.plus,
                   look: Look.tonal,
                 ),
-                A4Button('Restore default tabs', () {
+                A4Button(t('tabs.restore'), () {
                   lib.restoreTabs();
-                  showNote('All, Unsorted, Reading and Listening are back');
+                  showNote(t('tabs.restored'));
                 }, look: Look.text),
               ],
             ),
           ),
           const Rule(),
           A4Row(
-            'Sort new books for me',
+            t('tabs.sort'),
             icon: A4Icons.folderInput,
-            sub: 'Audiobooks go to Listening, and other books to Reading once you open them',
+            sub: t('tabs.sort.body'),
             on: app.settings.sortImports,
             onTap: () => app.settings.set('sortImports', !app.settings.sortImports),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Text(
-              'Deleting a tab never deletes books. Books in no tab still appear in All, and Restore default tabs brings All, Unsorted, Reading and Listening back.',
+              t('tabs.foot'),
               style: T.bodyS.copyWith(color: c.text3),
             ),
           ),

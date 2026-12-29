@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/sync.dart';
 import '../platform/files.dart';
@@ -14,10 +15,10 @@ import 'widgets.dart';
 
 String syncLine() {
   final s = app.sync;
-  if (!s.on) return 'Pro · keep your place on every device';
+  if (!s.on) return t('sync.line.off');
   if (s.problem != null) return s.problem!;
   final at = app.settings.syncedAt;
-  return at == 0 ? 'On · not synced yet' : 'On · synced ${ago(DateTime.fromMillisecondsSinceEpoch(at))}';
+  return at == 0 ? t('sync.line.never') : t('sync.line.on', {'when': ago(DateTime.fromMillisecondsSinceEpoch(at))});
 }
 
 class SyncScreen extends StatelessWidget {
@@ -33,7 +34,7 @@ class SyncScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => SettingsPage('Sync and Pro', (context, s) {
+  Widget build(BuildContext context) => SettingsPage(t('sync.title'), (context, s) {
         final c = context.c;
         return [
           Padding(
@@ -43,14 +44,14 @@ class SyncScreen extends StatelessWidget {
               decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Expanded(child: Text(s.proPreview ? 'Pro is on for testing' : 'all4one Pro', style: T.titleS.copyWith(color: c.text))),
+                  Expanded(child: Text(t(s.proPreview ? 'sync.pro.testing' : 'sync.pro.title'), style: T.titleS.copyWith(color: c.text))),
                   const ProBadge(),
                 ]),
                 const SizedBox(height: 6),
-                Text(s.proPreview ? 'Nothing was paid. Pro isn\'t on sale yet, so this switch stands in for it.' : 'All five reading buddies, and your place kept in step on every device. It isn\'t on sale yet, and you can try it for free.',
+                Text(t(s.proPreview ? 'sync.pro.testing.body' : 'sync.pro.body'),
                     style: T.bodyS.copyWith(color: c.text2)),
                 const SizedBox(height: 12),
-                A4Button(s.proPreview ? 'Turn Pro off' : 'See what\'s in Pro', () {
+                A4Button(t(s.proPreview ? 'sync.pro.off' : 'sync.pro.see'), () {
                   if (!s.proPreview) {
                     openPro(context);
                     return;
@@ -61,31 +62,31 @@ class SyncScreen extends StatelessWidget {
               ]),
             ),
           ),
-          const Heading('Sync'),
+          Heading(t('sync.heading')),
           ListenableBuilder(
             listenable: app.sync,
             builder: (context, _) {
               final sync = app.sync;
               return Column(children: [
-                A4Row('Sync folder', icon: A4Icons.folderSync, sub: s.syncFolder == null ? 'Pick a folder that your devices share, such as one kept by Syncthing, Nextcloud or Dropbox' : _short(s.syncFolder!), chevron: true, onTap: () => _pick(context)),
-                A4Row('Name of this device', icon: A4Icons.smartphone, value: sync.name, onTap: () async {
-                  final n = await askText(context, 'Name of this device', text: sync.name);
-                  if (n != null && n.trim().isNotEmpty) s.set('deviceName', n.trim());
+                A4Row(t('sync.folder'), icon: A4Icons.folderSync, sub: s.syncFolder == null ? t('sync.folder.none') : _short(s.syncFolder!), chevron: true, onTap: () => _pick(context)),
+                A4Row(t('sync.name'), icon: A4Icons.smartphone, value: _device(sync.name), onTap: () async {
+                  final n = await askText(context, t('sync.name'), text: _device(sync.name));
+                  if (n != null && n.trim().isNotEmpty && n.trim() != _device(sync.name)) s.set('deviceName', n.trim());
                 }),
                 if (sync.on) ...[
-                  A4Row('Sync now', icon: A4Icons.refreshCw, sub: sync.busy ? 'Syncing' : sync.problem ?? (s.syncedAt == 0 ? 'Not synced yet' : 'Last synced ${ago(DateTime.fromMillisecondsSinceEpoch(s.syncedAt))}'), onTap: () async {
+                  A4Row(t('sync.now'), icon: A4Icons.refreshCw, sub: sync.busy ? t('sync.busy') : sync.problem ?? (s.syncedAt == 0 ? t('sync.never') : t('sync.last', {'when': ago(DateTime.fromMillisecondsSinceEpoch(s.syncedAt))})), onTap: () async {
                     await sync.run();
                     if (context.mounted) await askSync(context);
                   }),
-                  if (sync.devices.isNotEmpty) A4Row('Other devices', icon: A4Icons.monitor, sub: sync.devices.join(', ')),
-                  A4Row('Stop syncing', icon: A4Icons.cloudOff, sub: 'Files already in the folder stay there', onTap: () => s.set('syncFolder', null)),
+                  if (sync.devices.isNotEmpty) A4Row(t('sync.others'), icon: A4Icons.monitor, sub: sync.devices.map(_device).join(t('fmt.comma'))),
+                  A4Row(t('sync.stop'), icon: A4Icons.cloudOff, sub: t('sync.stop.body'), onTap: () => s.set('syncFolder', null)),
                 ],
               ]);
             },
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Text('Places, highlights, notes, tabs and reading sessions go into the folder as one small file per device. Your books never do. Each device needs its own copy of a book.', style: T.bodyS.copyWith(color: c.text3)),
+            child: Text(t('sync.foot'), style: T.bodyS.copyWith(color: c.text3)),
           ),
         ];
       });
@@ -96,17 +97,31 @@ class SyncScreen extends StatelessWidget {
   }
 }
 
-/// "Page 118 · 49%"
-String _where(Item i, int unit, Map<String, dynamic>? place, double progress) {
-  final at = switch (i.kind) {
-    Kind.audio => timer(place?['ms'] as int? ?? 0),
-    Kind.ebook => 'Chapter ${unit + 1}',
-    _ => 'Page ${unit + 1}',
-  };
-  return '$at · ${percent(progress)}';
-}
+/// What a device that nobody named says it is. Its reader may speak another language.
+const _kinds = {'phone': 'phone', 'tablet': 'tablet', 'computer': 'computer', 'laptop': 'laptop', 'windows computer': 'windows', 'linux computer': 'linux'};
 
-String _spot(Item i, Ahead a) => switch (i.kind) { Kind.audio => 'at ${timer(a.place['ms'] as int? ?? 0)}', Kind.ebook => 'in chapter ${a.unit + 1}', _ => 'on page ${a.unit + 1}' };
+String _device(String name) => switch (_kinds[name.toLowerCase()]) {
+  final kind? => t('sync.device.$kind'),
+  _ => name,
+};
+
+String _onDevice(String name) => switch (_kinds[name.toLowerCase()]) {
+  final kind? => t('sync.on.$kind'),
+  _ => t('sync.on.named', {'device': name}),
+};
+
+/// "Page 118 · 49%"
+String _where(Item i, int unit, Map<String, dynamic>? place, double progress) => switch (i.kind) {
+  Kind.audio => t('sync.at.time', {'time': timer(place?['ms'] as int? ?? 0), 'percent': percent(progress)}),
+  Kind.ebook => t('sync.at.chapter', {'n': unit + 1, 'percent': percent(progress)}),
+  _ => t('sync.at.page', {'n': unit + 1, 'percent': percent(progress)}),
+};
+
+String _ask(Item i, Ahead a) => switch (i.kind) {
+  Kind.audio => t('sync.ask.time', {'time': timer(a.place['ms'] as int? ?? 0), 'onDevice': _onDevice(a.device)}),
+  Kind.ebook => t('sync.ask.chapter', {'n': a.unit + 1, 'onDevice': _onDevice(a.device)}),
+  _ => t('sync.ask.page', {'n': a.unit + 1, 'onDevice': _onDevice(a.device)}),
+};
 
 /// Asks about each book that is further along on another device.
 Future<void> askSync(BuildContext context, {Item? only}) async {
@@ -126,9 +141,7 @@ class SyncPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c, i = a.item, title = app.lib.titleOf(i);
-    final name = a.device, there = name.replaceRange(0, 1, name[0].toUpperCase());
-    final own = const {'phone', 'tablet', 'computer', 'laptop'}.contains(name.toLowerCase()) || name.endsWith('computer') ? 'your $name' : name;
-    final here = Platform.isAndroid ? 'This phone' : 'This computer';
+    final here = t(Platform.isAndroid ? 'sync.thisPhone' : 'sync.thisComputer');
     Widget box(String label, String at, {bool far = false}) => Expanded(
           child: Container(
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
@@ -136,13 +149,13 @@ class SyncPrompt extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: far ? c.onAccentBox : c.text2)),
               const SizedBox(height: 4),
-              Text(at, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: far ? c.onAccentBox : c.text)),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(at, maxLines: 1, style: T.titleS.copyWith(color: far ? c.onAccentBox : c.text))),
             ]),
           ),
         );
     final (stay, jump) = switch (i.kind) {
-      Kind.ebook || Kind.audio => ('Stay here', 'Jump there'),
-      _ => ('Stay on ${i.unit + 1}', 'Jump to ${a.unit + 1}'),
+      Kind.ebook || Kind.audio => (t('sync.stay'), t('sync.jump')),
+      _ => (t('sync.stayOn', {'n': i.unit + 1}), t('sync.jumpTo', {'n': a.unit + 1})),
     };
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -151,14 +164,14 @@ class SyncPrompt extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
-            Text('Last read on $own · ${ago(a.when)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text2)),
+            Text(t('sync.lastRead', {'onDevice': _onDevice(a.device), 'when': ago(a.when)}), maxLines: 2, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text2)),
           ]),
         ),
       ]),
       const SizedBox(height: 16),
-      Text('You\'re ${_spot(i, a)} on $own. Jump there?', style: T.titleL.copyWith(color: c.text)),
+      Text(_ask(i, a), style: T.titleL.copyWith(color: c.text)),
       const SizedBox(height: 16),
-      Row(children: [box(here, _where(i, i.unit, i.place, i.progress)), const SizedBox(width: 8), box(there, _where(i, a.unit, a.place, a.progress), far: true)]),
+      Row(children: [box(here, _where(i, i.unit, i.place, i.progress)), const SizedBox(width: 8), box(_device(a.device), _where(i, a.unit, a.place, a.progress), far: true)]),
       const SizedBox(height: 16),
       Align(alignment: Alignment.centerRight, child: Wrap(alignment: WrapAlignment.end, spacing: 4, children: [
         A4Button(stay, () => Navigator.pop(context, false), look: Look.text),

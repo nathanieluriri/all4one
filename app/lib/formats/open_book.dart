@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../data/lang.dart';
 import 'book.dart';
 import 'epub.dart';
 import 'html_doc.dart';
@@ -28,7 +29,7 @@ Future<RawBook> openBook(String path, String fmt) async {
     case 'txt':
       return parseTxt(await bytes(), name);
   }
-  throw FormatException('$fmt files aren\'t supported');
+  throw BadFile(t('import.unsupported', {'format': fmt.toUpperCase()}));
 }
 
 Future<SectionDoc> loadSection(RawBook book, int index) async {

@@ -1,4 +1,5 @@
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/stats.dart';
 import '../theme/icon.dart';
@@ -16,7 +17,7 @@ class _Entry {
   DateTime at;
   int read = 0, listen = 0;
   double from = 1, to = 0;
-  String? event;
+  bool ended = false;
 }
 
 /// Not in the design file: the books opened lately, then every day with what
@@ -35,7 +36,7 @@ class HistoryScreen extends StatelessWidget {
         if (raw == null) continue;
         final item = lib.titleOf(raw), list = days[dayOf(s.start)] ??= [];
         final end = s.start.add(Duration(seconds: s.seconds));
-        var e = list.where((e) => e.item.id == item.id && e.event == null).firstOrNull;
+        var e = list.where((e) => e.item.id == item.id && !e.ended).firstOrNull;
         if (e == null) list.add(e = _Entry(item, end));
         if (end.isAfter(e.at)) e.at = end;
         s.act == Act.read ? e.read += s.seconds : e.listen += s.seconds;
@@ -43,7 +44,7 @@ class HistoryScreen extends StatelessWidget {
         if (s.to > e.to) e.to = s.to;
       }
       for (final i in lib.titles) {
-        if (i.finishedAt case final f?) (days[dayOf(f)] ??= []).add(_Entry(i, f)..event = 'Finished');
+        if (i.finishedAt case final f?) (days[dayOf(f)] ??= []).add(_Entry(i, f)..ended = true);
       }
       final order = days.keys.toList()..sort((a, b) => b.compareTo(a));
       final recent = lib.titles.where((i) => i.openedAt != null && !i.finished).toList()..sort((a, b) => b.openedAt!.compareTo(a.openedAt!));
@@ -54,14 +55,12 @@ class HistoryScreen extends StatelessWidget {
             bottom: false,
             child: Column(
               children: [
-                const TopBar('History', root: true),
+                TopBar(t('history.title'), root: true),
                 Expanded(
                   child: Empty(
                     A4Icons.history,
-                    app.settings.incognito ? 'Incognito mode is on' : 'No history yet',
-                    app.settings.incognito
-                        ? 'Nothing you read or listen to is written down until you turn it off in More.'
-                        : 'Books you read or listen to show up here, day by day.',
+                    t(app.settings.incognito ? 'history.incognito' : 'history.none'),
+                    t(app.settings.incognito ? 'history.incognito.body' : 'history.none.body'),
                   ),
                 ),
               ],
@@ -70,10 +69,10 @@ class HistoryScreen extends StatelessWidget {
         );
       }
       return A4Page(
-        bar: const TopBar('History', root: true),
+        bar: TopBar(t('history.title'), root: true),
         children: [
           if (recent.isNotEmpty) ...[
-            const Heading('CONTINUE'),
+            Heading(t('history.continue')),
             SizedBox(
               height: 52 + 60 * grow(context),
               child: ListView.separated(
@@ -86,7 +85,7 @@ class HistoryScreen extends StatelessWidget {
             ),
           ],
           for (final d in order) ...[
-            Heading(when(d, app.settings.dateFormat).toUpperCase()),
+            Heading(when(d, app.settings.dateFormat)),
             for (final e in (days[d]!..sort((a, b) => b.at.compareTo(a.at)))) _row(context, e),
           ],
         ],
@@ -97,12 +96,15 @@ class HistoryScreen extends StatelessWidget {
   Widget _row(BuildContext context, _Entry e) {
     final c = context.c;
     final parts = [
-      if (e.event != null) e.event!,
-      if (e.read > 0) 'Read ${span(e.read)}',
-      if (e.listen > 0) '${e.read > 0 ? 'listened' : 'Listened'} ${span(e.listen)}',
-      if (e.event == null && e.to > e.from) 'to ${percent(e.to)}',
+      if (e.ended) t('common.finished'),
+      if (e.read > 0 && e.listen > 0)
+        t('stats.readAndListened', {'read': span(e.read), 'listened': span(e.listen)})
+      else if (e.read > 0)
+        t('history.read', {'time': span(e.read)})
+      else if (e.listen > 0)
+        t('history.listened', {'time': span(e.listen)}),
+      if (!e.ended && e.to > e.from) t('history.upTo', {'percent': percent(e.to)}),
     ];
-    final clockTime = '${e.at.hour.toString().padLeft(2, '0')}:${e.at.minute.toString().padLeft(2, '0')}';
     return Tap(
       onTap: () => goToItem(e.item),
       child: Padding(
@@ -126,13 +128,13 @@ class HistoryScreen extends StatelessWidget {
                     parts.join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: T.bodyS.copyWith(color: e.event == null ? c.text2 : c.success),
+                    style: T.bodyS.copyWith(color: e.ended ? c.success : c.text2),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 12),
-            Text(clockTime, style: T.bodyS.copyWith(color: c.text3)),
+            Text(clockTime(e.at), style: T.bodyS.copyWith(color: c.text3)),
           ],
         ),
       ),
@@ -148,7 +150,7 @@ class _Continue extends StatelessWidget {
     final c = context.c;
     return Tap(
       radius: 12,
-      label: 'Continue ${item.title}, ${item.place$}',
+      label: t('history.continueBook', {'title': item.title, 'place': item.place$}),
       onTap: () => openBook(context, item),
       child: Ink(
         width: 252,

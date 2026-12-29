@@ -1186,7 +1186,6 @@ class _PdfContentsState extends State<_PdfContents> {
     final c = context.c, at = r._p;
     return FindPanel<_Spot>(
       hint: 'Search in this file',
-      none: '. Scanned pages hold no text',
       focus: widget.search,
       search: _find,
       ahead: (s) => s.$1 >= at,

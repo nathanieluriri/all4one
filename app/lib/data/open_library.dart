@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../audio/language.dart' show languageCode;
+import 'lang.dart';
 import 'models.dart';
 
 class Found {
@@ -11,23 +13,26 @@ class Found {
   final List<String> tags;
 }
 
-const languages = {
-  'eng': 'English', 'fre': 'French', 'ger': 'German', 'spa': 'Spanish', 'ita': 'Italian', 'por': 'Portuguese', 'rus': 'Russian',
-  'jpn': 'Japanese', 'chi': 'Chinese', 'dut': 'Dutch', 'pol': 'Polish', 'swe': 'Swedish', 'ara': 'Arabic', 'kor': 'Korean',
-  'yor': 'Yoruba', 'ibo': 'Igbo', 'hau': 'Hausa', 'swa': 'Swahili', 'lat': 'Latin', 'grc': 'Ancient Greek', 'heb': 'Hebrew',
-  'hin': 'Hindi', 'tur': 'Turkish', 'dan': 'Danish', 'nor': 'Norwegian', 'fin': 'Finnish', 'cze': 'Czech', 'hun': 'Hungarian', //
+/// The languages whose names are in the texts of the app.
+const _named = {
+  'en', 'ko', 'ja', 'ar', 'bg', 'cs', 'da', 'de', 'el', 'es', 'et', 'fi', 'fr', 'hi', 'hr', 'hu', 'id', 'it', 'lt', 'lv', 'nl', 'pl', 'pt', 'ro', //
+  'ru', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi', 'yo', 'ig', 'ha', 'sw', 'pcm', 'zh', 'he', 'fa', 'la', 'no', 'ca', 'th', 'sr', 'eo', 'ga', 'cy', 'grc', //
 };
-const _short = {
-  'en': 'English', 'fr': 'French', 'de': 'German', 'es': 'Spanish', 'it': 'Italian', 'pt': 'Portuguese', 'ru': 'Russian', 'ja': 'Japanese',
-  'zh': 'Chinese', 'nl': 'Dutch', 'pl': 'Polish', 'sv': 'Swedish', 'ar': 'Arabic', 'ko': 'Korean', 'yo': 'Yoruba', 'ig': 'Igbo',
-  'ha': 'Hausa', 'sw': 'Swahili', 'la': 'Latin', 'he': 'Hebrew', 'hi': 'Hindi', 'tr': 'Turkish', 'da': 'Danish', 'no': 'Norwegian',
-  'fi': 'Finnish', 'cs': 'Czech', 'hu': 'Hungarian', //
-};
-String? languageName(String? code) {
-  if (code == null || code.isEmpty) return null;
-  final k = code.toLowerCase().split(RegExp('[-_]')).first;
-  return _short[k] ?? languages[k] ?? code;
+
+String? _code(String said) {
+  final code = const {'grc', 'ancient greek'}.contains(said.trim().toLowerCase()) ? 'grc' : languageCode(said);
+  return _named.contains(code) ? code : null;
 }
+
+/// What a book says its language is, like "en-GB", "fre" or "German", in the words of the reader.
+String? languageName(String? said) {
+  if (said == null || said.isEmpty) return null;
+  final code = _code(said);
+  return code == null ? said : t('fmt.language.$code');
+}
+
+/// The code of a language that the reader typed, or the words as they are.
+String languageId(String typed) => _named.where((c) => t('fmt.language.$c').toLowerCase() == typed.toLowerCase()).firstOrNull ?? _code(typed) ?? typed;
 
 Future<Object?> getJson(Uri uri) async => jsonDecode(utf8.decode(await getBytes(uri)));
 
@@ -72,13 +77,13 @@ Future<Found?> lookUp(Item item) async {
     about = null;
   }
   final langs = (d['language'] as List?)?.cast<String>() ?? const [];
-  final mine = languageName(item.language);
+  final lang = langs.contains('eng') ? 'eng' : langs.firstOrNull;
   final clean = RegExp(r'^[A-Z][a-z]+( [a-z]+)?$');
   return Found(
     title: d['title'] as String?,
     author: (d['author_name'] as List?)?.cast<String>().firstOrNull,
     year: d['first_publish_year'] as int?,
-    language: mine ?? (langs.contains('eng') ? 'English' : languages[langs.firstOrNull]),
+    language: lang == null || _code(lang) == null ? null : lang,
     description: about?.split(RegExp(r'\n-{3,}|\(\[source')).first.trim(),
     series: (d['series'] as List?)?.cast<String>().firstOrNull,
     tags: ((d['subject'] as List?)?.cast<String>() ?? const []).where((s) => clean.hasMatch(s) && s.length < 22).take(4).toList(),

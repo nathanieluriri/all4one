@@ -1,9 +1,19 @@
 import 'dart:typed_data';
 
+import '../data/lang.dart';
+
+/// Why a file can't be opened, in words for the reader.
+class BadFile extends FormatException {
+  const BadFile(super.message);
+
+  /// The reader hears that it is damaged, and the log [how].
+  BadFile.damaged(String how) : super(t('import.damaged'), how);
+}
+
 class LockedFile implements Exception {
   const LockedFile();
   @override
-  String toString() => 'This file is locked by its store, so it can\'t be opened here.';
+  String toString() => t('import.locked');
 }
 
 class BookMeta {

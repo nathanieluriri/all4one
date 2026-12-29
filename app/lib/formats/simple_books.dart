@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:xml/xml.dart';
 
+import '../data/lang.dart';
 import 'book.dart';
 import 'zip.dart';
 
@@ -316,7 +317,7 @@ String _cp1251(Uint8List b) {
 Future<MemoryBook> parseDocx(Uint8List bytes, String fallbackTitle) async {
   final zip = await ZipReader.memory(bytes);
   final source = await zip.text('word/document.xml');
-  if (source == null) throw const FormatException('This Word file has no text');
+  if (source == null) throw BadFile(t('import.wordNoText'));
   final meta = BookMeta()..title = fallbackTitle;
   final core = await zip.text('docProps/core.xml');
   if (core != null) {

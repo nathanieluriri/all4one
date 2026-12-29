@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -7,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'db.dart';
+import 'fmt.dart';
+import 'lang.dart';
 import 'models.dart';
 import 'settings.dart';
 
@@ -310,16 +311,13 @@ class Library extends ChangeNotifier {
     if (csv) {
       String cell(Object? v) => '"${'$v'.replaceAll('"', '""')}"';
       return [
-        ['Type', 'Position', 'Text', 'Note', 'Created'].map(cell).join(','),
-        for (final s in list) [s.kind.name, '${(s.at * 100).toStringAsFixed(1)}%', s.text, s.note, s.createdAt.toIso8601String()].map(cell).join(','),
+        [t('item.export.type'), t('item.export.position'), t('item.export.text'), t('item.export.note'), t('item.export.created')].map(cell).join(','),
+        for (final s in list) [t('item.export.kind.${s.kind.name}'), '${(s.at * 100).toStringAsFixed(1)}%', s.text, s.note, s.createdAt.toIso8601String()].map(cell).join(','),
       ].join('\r\n');
     }
     final out = StringBuffer('# ${i.title}\n\n${i.author}\n');
     for (final s in list) {
-      out.write(
-        '\n## ${const LineSplitter().convert(s.kind.name.replaceRange(0, 1, s.kind.name[0].toUpperCase())).first}'
-        ' at ${(s.at * 100).toStringAsFixed(1)}%\n\n',
-      );
+      out.write('\n## ${t('item.export.${s.kind.name}At', {'percent': t('fmt.percent', {'n': decimal(s.at * 100, 1)})})}\n\n');
       if (s.text.isNotEmpty) out.write('${s.text.split('\n').map((l) => '> $l').join('\n')}\n');
       if (s.note.isNotEmpty) out.write('\n${s.note}\n');
     }

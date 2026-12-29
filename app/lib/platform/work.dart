@@ -4,11 +4,16 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../data/lang.dart';
+
 /// One long job. It is called with how far it is, from 0 to 1, or null when that
 /// can't be told.
 class Progress {
-  Progress._(this.label, this.about, this.again, this._onStop);
-  final String label;
+  Progress._(this._label, this.about, this.again, this._onStop);
+
+  /// A text, or what gives it in the language of the moment.
+  final Object _label;
+  String get label => switch (_label) { final String Function() of => of(), final said => '$said' };
 
   /// What it is for: a pack, a book, a voice. The app knows where that is shown.
   final Object? about;
@@ -54,7 +59,7 @@ abstract final class Work {
   static bool _up = false, _more = false, _back = false;
   static Timer? _wait, _end, _beat;
 
-  static Future<T> run<T>(String label, Future<T> Function(Progress progress) job, {Object? about, bool again = false, void Function(bool late)? onStop}) async {
+  static Future<T> run<T>(Object label, Future<T> Function(Progress progress) job, {Object? about, bool again = false, void Function(bool late)? onStop}) async {
     final p = Progress._(label, about, again, onStop);
     jobs.add(p);
     _changed();
@@ -107,7 +112,7 @@ abstract final class Work {
   @visibleForTesting
   static String lateLine() {
     final on = jobs.where((j) => !j.stopped);
-    return 'Android stopped the work after a long time. ${on.every((j) => j.again) ? 'It goes on when you open the app.' : on.any((j) => j.again) ? 'Open the app to go on. What doesn\'t go on by itself has to be started again.' : 'Open the app and start it again to go on.'}';
+    return t(on.every((j) => j.again) ? 'library.work.late.all' : on.any((j) => j.again) ? 'library.work.late.some' : 'library.work.late.none');
   }
 
   /// Android only lets the service start while the app is in front, so a job that
@@ -152,11 +157,11 @@ abstract final class Work {
     _back = false;
     _up = await _call<bool>('show', {
           'title': j.label,
-          'text': [if (j.text.isNotEmpty) j.text, if (more > 0) 'and $more more'].join(' · '),
+          'text': [if (j.text.isNotEmpty) j.text, if (more > 0) t('common.andMore', {'n': more})].join(' · '),
           'at': j.part == null ? -1 : (j.part!.clamp(0, 1) * 1000).round(),
-          'stop': 'Stop',
-          'channel': 'Getting things ready',
-          'late': 'The work stopped',
+          'stop': t('common.stop'),
+          'channel': t('library.work.channel'),
+          'late': t('library.work.stopped'),
           'lateText': lateLine(),
           'back': back,
         }) ??

@@ -85,7 +85,6 @@ class _ContentsPanelState extends State<ContentsPanel> {
     final c = context.c, s = widget.s, o = widget.o;
     return FindPanel<Run>(
       hint: 'Search in this book',
-      none: '',
       focus: widget.search,
       shrink: true,
       search: _find,

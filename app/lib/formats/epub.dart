@@ -4,6 +4,7 @@ import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 import 'package:xml/xml.dart';
 
+import '../data/lang.dart';
 import 'book.dart';
 import 'zip.dart';
 
@@ -52,7 +53,7 @@ class EpubBook extends RawBook {
       final full = root?.getAttribute('full-path');
       if (full != null && _zip.has(full)) opfPath = full;
     }
-    if (opfPath == null) throw const FormatException('This EPUB has no contents');
+    if (opfPath == null) throw BadFile(t('import.epubNoContents'));
     final opf = _xml((await _zip.text(opfPath))!);
 
     Iterable<XmlElement> all(String name) => opf.descendantElements.where((e) => e.name.local == name);
@@ -96,7 +97,7 @@ class EpubBook extends RawBook {
       _sectionOf[item.href] = sections.length;
       sections.add(RawSection(item.href, () => _html(item.href, styles)));
     }
-    if (sections.isEmpty) throw const FormatException('This EPUB has no chapters');
+    if (sections.isEmpty) throw BadFile(t('import.epubNoChapters'));
 
     for (final e in all('item')) {
       final overlay = e.getAttribute('media-overlay');
