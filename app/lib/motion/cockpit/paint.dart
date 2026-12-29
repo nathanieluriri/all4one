@@ -70,14 +70,18 @@ class Deck {
     art.draw(c, name, to);
   }
 
+  static final _dotted = RegExp('[ẹọṣịụẸỌṢỊỤ,]');
   static final sign = T.badge.copyWith(fontWeight: FontWeight.w800, letterSpacing: .5);
 
   /// Paints a word where the painting had one: `write('loading-sheet', 'loading', Signs.of('loading'))`. In the paint of
   /// the plate, unless [color] says otherwise. The line that was under it comes with it.
   void write(String part, String slot, String text, {Rect? on, Color? color, double least = 4}) {
     final to = on ?? at(part), s = art.slots(part)[slot]!, dye = color ?? (s.color ?? stencil);
-    if (!art.write(c, part, slot, text, to, color: dye, style: sign, upper: true, least: least)) return;
-    if (s.line case final l?) c.drawRect(_in(to, l), flat(dye));
+    final wide = art.write(c, part, slot, text, to, color: dye, style: sign, upper: true, least: least);
+    if (wide == null || s.line == null) return;
+    // Dots under a letter need the room that the line had.
+    final l = _in(to, s.line!).translate(0, text.contains(_dotted) ? to.height * s.line!.height * .8 : 0), w = min(l.width, max(wide, l.height * 5));
+    c.drawRect(Rect.fromLTWH(switch (s.align) { TextAlign.right => l.right - w, TextAlign.center => l.center.dx - w / 2, _ => l.left }, l.top, w, l.height), flat(dye));
   }
 
   /// All that is written on a sheet: its name, its number, and three slanted bars where the stamp was. Without [stamp]
@@ -227,9 +231,9 @@ class Screen {
   }
 
   /// Letters in coarse dots, [size] is the height of a capital. They shrink to fit [room], which starts at [x] and lies
-  /// round [y]. Any language: they are the app's own letters, put on a grid.
-  void text(String s, double x, double y, {required double size, double? room, TextAlign align = TextAlign.left, bool faint = false, double grid = 1}) {
-    final wide = room ?? this.size.width - x, image = PixelText.of(s, size / grid, wide / grid);
+  /// round [y]. Any language: they are the app's own letters, put on a grid of dots, [dot] units each.
+  void text(String s, double x, double y, {required double size, double? room, TextAlign align = TextAlign.left, bool faint = false, double? dot}) {
+    final grid = dot ?? min(1.0, size / 11), wide = room ?? this.size.width - x, image = PixelText.of(s, size / grid, wide / grid);
     if (image == null) return;
     final w = image.width * grid, h = image.height * grid, left = switch (align) { TextAlign.right => x + wide - w, TextAlign.center => x + (wide - w) / 2, _ => x };
     final from = Offset.zero & Size(image.width.toDouble(), image.height.toDouble()), to = Rect.fromLTWH(left, y - h / 2, w, h);

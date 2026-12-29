@@ -162,7 +162,7 @@ class _CockpitLoadingState extends State<CockpitLoading> with FxControl, Painted
       if (d.value == null) return s.text('···', 4, h / 2, size: 14, room: 47, align: TextAlign.center);
       s
         ..text('${(_p * 100).floor()}'.padLeft(2, '0'), 4, h * .41, size: 17, room: 47, align: TextAlign.center)
-        ..text('%', 4, h * .8, size: 8, room: 47, align: TextAlign.center, grid: .7);
+        ..text('%', 4, h * .8, size: 8, room: 47, align: TextAlign.center);
     });
   }
 

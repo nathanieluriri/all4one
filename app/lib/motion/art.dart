@@ -342,8 +342,9 @@ class Art {
   }
 
   /// Writes into a slot of a picture that was drawn into [to]. It starts at the size of the old word, shrinks until it
-  /// fits the room, and breaks where the slot has more than one line. False when it would be too small to read.
-  bool write(Canvas c, String name, String key, String text, Rect to, {Color? color, TextStyle? style, double least = 5, bool upper = false}) {
+  /// fits the room, and breaks where the slot has more than one line. Answers how wide it became, or null when it would
+  /// be too small to read and was left out.
+  double? write(Canvas c, String name, String key, String text, Rect to, {Color? color, TextStyle? style, double least = 5, bool upper = false}) {
     final s = slots(name)[key]!;
     Rect at(Rect r) => Rect.fromLTWH(to.left + r.left * to.width, to.top + r.top * to.height, r.width * to.width, r.height * to.height);
     final box = at(s.box), room = at(s.room);
@@ -360,9 +361,9 @@ class Art {
 final _set = <(String, TextStyle, double, double, int, TextAlign), (TextPainter, double)>{};
 
 /// Letters round the middle of [at], with capitals [size] high, made smaller until they fit into [room]. They are set
-/// once and kept. False, and nothing drawn, when they would be smaller than [least].
-bool letter(Canvas c, String text, Rect at, {required double size, required Size room, required Color color, TextAlign align = TextAlign.center, double turn = 0, int lines = 1, TextStyle? style, double least = 5}) {
-  if (text.isEmpty || room.width <= 0) return true;
+/// once and kept. Answers their width, or null when they would be smaller than [least] and were left out.
+double? letter(Canvas c, String text, Rect at, {required double size, required Size room, required Color color, TextAlign align = TextAlign.center, double turn = 0, int lines = 1, TextStyle? style, double least = 5}) {
+  if (text.isEmpty || room.width <= 0) return 0;
   final look = (style ?? T.titleS).copyWith(color: color, letterSpacing: style?.letterSpacing ?? 0, height: 1.02, fontFamilyFallback: const ['Reddit Sans', 'Literata']);
   final wide = (room.width * 2).floor() / 2, tall = (size * 4).round() / 4, key = (text, look, tall, wide, lines, align);
   final (painter, cap) = _set.remove(key) ??
@@ -379,7 +380,7 @@ bool letter(Canvas c, String text, Rect at, {required double size, required Size
       }();
   if (_set.length > 60) _set.remove(_set.keys.first)!.$1.dispose();
   _set[key] = (painter, cap);
-  if (cap < least * .7) return false;
+  if (cap < least * .7) return null;
   final x = switch (align) { TextAlign.left => -room.width / 2, TextAlign.right => room.width / 2 - painter.width, _ => -painter.width / 2 };
   c
     ..save()
@@ -387,7 +388,7 @@ bool letter(Canvas c, String text, Rect at, {required double size, required Size
     ..rotate(turn);
   painter.paint(c, Offset(x, -painter.height / 2));
   c.restore();
-  return true;
+  return painter.width;
 }
 
 /// Whether a line break fell into the middle of a word.
