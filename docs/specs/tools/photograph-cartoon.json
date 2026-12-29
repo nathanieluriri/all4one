@@ -3,7 +3,7 @@
 "css": ".pill, .said, .row { display: none !important }",
 "shots": [
 {"name": "button", "sel": "hose-button", "acts": [[0.3, "down", [0.5, 0.5]], [0.9, "up"]],
- "times": [[0, "grins"], [0.34, "fist comes"], [0.38, "bop"], [0.46, "flat"], [0.6, "flat"], [0.85, "held"], [0.95, "springs up"], [1.02, "springs up"], [1.12, "settles"], [1.6, "birds"], [2.4, "birds"], [3.5, "birds"], [4.5, "himself again"]]},
+ "times": [[0, "grins"], [0.34, "fist comes"], [0.38, "fist lands"], [0.42, "bop"], [0.48, "flat"], [0.6, "flat"], [0.85, "held"], [0.95, "springs up"], [1.02, "springs up"], [1.12, "settles"], [1.6, "birds"], [2.4, "birds"], [3.5, "birds"], [4.5, "himself again"]]},
 {"name": "toggle", "sel": "hose-toggle", "acts": [[0.3, "click", [0.5, 0.5]], [1.9, "click", [0.5, 0.5]]],
  "times": [[0, "asleep"], [0.35, "stretches"], [0.4, "stretches"], [0.45, "crosses"], [0.5, "crosses"], [0.55, "lands"], [0.62, "lit"], [0.75, "fists up"], [1.0, "bounces"], [1.8, "on"], [1.96, "slides back"], [2.02, "slides back"], [2.12, "grey"], [2.5, "asleep"]]},
 {"name": "slider", "sel": "hose-slider", "acts": [[0.3, "drag", 0.55, [0.55, 0.75], [0.9, 0.75]], [0.9, "up"], [2.0, "drag", 3.4, [0.88, 0.75], [0.45, 0.75]], [3.5, "up"]],
