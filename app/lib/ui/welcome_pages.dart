@@ -730,7 +730,7 @@ class _FamiliesState extends State<_Families> {
     return LayoutBuilder(builder: (context, room) {
       // As high as the longest of the five lines needs, in any language.
       final scale = MediaQuery.textScalerOf(context), lines = Style.families.map((f) => (TextPainter(textDirection: TextDirection.ltr, textScaler: scale, text: TextSpan(text: f.line, style: T.bodyS))..layout(maxWidth: max(80, room.maxWidth * .94 - 110))).height).reduce(max);
-      final words = 34 + scale.scale(22) + lines + 4, screen = MediaQuery.sizeOf(context).height, bleed = widget.bleed ?? (MediaQuery.sizeOf(context).width - room.maxWidth) / 2, whole = room.maxWidth + bleed * 2, high = screen < 480 ? max(96.0, screen - 116 - words - 52) : screen < 700 ? 96.0 : 168.0;
+      final words = 34 + max(48, scale.scale(22) + lines + 4), screen = MediaQuery.sizeOf(context).height, bleed = widget.bleed ?? (MediaQuery.sizeOf(context).width - room.maxWidth) / 2, whole = room.maxWidth + bleed * 2, high = screen < 480 ? max(96.0, screen - 116 - words - 52) : screen < 700 ? 96.0 : 168.0;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(children: [

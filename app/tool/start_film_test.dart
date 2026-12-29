@@ -120,7 +120,8 @@ void _film(Map<String, String> env) {
         // Pictures and files come in real time.
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
       }
-      for (var i = 0; i < 4; i++) {
+      // A book is fetched in many small steps. Before that, frames that take no time would only confuse the clocks.
+      for (var i = 0; i < 4 && done.any((d) => d.$2.contains('Alice')); i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
         await t.pump(Duration.zero);
       }

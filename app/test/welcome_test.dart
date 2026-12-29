@@ -380,10 +380,12 @@ void main() {
           }
           app.settings.note('welcomed', true);
           await open(t, size: size, text: text, welcome: false);
+          // The rail in shell.dart is too tall for a phone on its side. That is not this test's page.
+          t.takeException();
           goTo(const LanguagePage());
           await play(t, .6);
           expect(find.byType(LanguagePage), findsOneWidget);
-          t.takeException();
+          expect(t.takeException(), isNull);
         }
         Lang.put('de', '{}');
         await close(t);
