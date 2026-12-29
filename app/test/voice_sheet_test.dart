@@ -14,7 +14,7 @@ import 'package:all4one/ui/listening_settings.dart';
 import 'package:all4one/ui/narration_bar.dart';
 import 'package:all4one/ui/speech_wait.dart';
 import 'package:all4one/ui/voice_sheet.dart';
-import 'package:all4one/ui/widgets.dart' show IconBtn;
+import 'package:all4one/ui/widgets.dart' show A4Chip, IconBtn;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -171,8 +171,10 @@ void main() {
       await bar(t);
       await t.tap(find.byWidgetPredicate((w) => w is IconBtn && w.tip == 'Make this small'));
       await t.pump();
-      expect(find.text('Start now'), findsNothing);
+      expect(find.byType(SpeechWait), findsNothing);
       expect(find.text('GETTING READY · 2:00 OF 10 MIN READY'), findsOneWidget);
+      await t.tap(find.widgetWithText(A4Chip, 'Start now'));
+      expect(speech.started, 1);
       await t.tap(find.byWidgetPredicate((w) => w is IconBtn && w.tip == 'Show how far it is'));
       await t.pump();
       expect(find.text('Start now'), findsOneWidget);

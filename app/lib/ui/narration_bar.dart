@@ -59,7 +59,10 @@ class NarrationBar extends StatelessWidget {
                                 Text(n.problem ?? n.chapterTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
                               ]),
                             ),
-                            if (speech.waiting && !big) IconBtn(A4Icons.maximize, 'Show how far it is', () => waitFolded.value = false, size: 18, box: 40, color: c.text2),
+                            if (speech.waiting && !big) ...[
+                              if (speech.canStartNow) A4Chip('Start now', on: true, listen: true, onTap: n.startNow),
+                              if (SpeechWait.fits(context)) IconBtn(A4Icons.maximize, 'Show how far it is', () => waitFolded.value = false, size: 18, box: 40, color: c.text2),
+                            ],
                             const SizedBox(width: 12),
                             Tap(
                               radius: 14,

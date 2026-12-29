@@ -261,8 +261,7 @@ class Speech extends ChangeNotifier {
   /// Enough that the reading gets to the end of the chapter without a stop.
   int _safe() {
     final r = rate;
-    if (r == null) return 10 * _minute;
-    if (fast) return soonest;
+    if (r == null || fast) return soonest;
     final d = doc, at = _place;
     if (d == null || at == null) return soonest;
     final (es, eo) = d.chapters.isEmpty ? (d.sections - 1, d.lens.isEmpty ? 0 : d.lens.last) : d.endOf(_chapter);
