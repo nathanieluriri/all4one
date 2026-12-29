@@ -706,6 +706,7 @@ class _RailPainter extends CustomPainter {
     for (var m = step; m < length / 60000; m += step) {
       final t = w * m * 60000 / length;
       if (t > w - 3) break;
+      if ((t - x).abs() < 15) continue;
       canvas.drawRRect(RRect.fromLTRBR(t - 1, -5, t + 1, 5, const Radius.circular(1)), t < x ? on : off);
     }
   }

@@ -80,7 +80,8 @@ class BuddySheet {
     void one(int i, double a) => c.drawImageRect(image, l[i].from, l[i].to, Paint()
       ..filterQuality = FilterQuality.medium
       ..color = Color.fromRGBO(0, 0, 0, a));
-    final rest = at - i, (shut, share) = _blinks[kind] ?? (-9, 0.0);
+    final rest = at - i;
+    final (shut, share) = _blinks[kind] ?? (-9, 0.0);
     // Eyes shut in an instant: that picture is never melted into the others.
     if (blend && i == shut && rest < share) return one(i, alpha);
     if (blend && (i == shut || i == shut - 1)) {
