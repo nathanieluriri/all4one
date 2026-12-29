@@ -184,7 +184,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     f.at = i % f.places.length;
     final (p, box) = f.places[f.at];
     _go(p, show: box);
-    setState(() {});
+    setState(() => _chrome = false);
     if (_ready && !_reflow) _c.invalidate();
   }
 

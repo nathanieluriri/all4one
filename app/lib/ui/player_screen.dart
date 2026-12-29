@@ -813,13 +813,13 @@ class Controls extends StatelessWidget {
             height: 80,
             // The two ends are never the same width, and play stays in the middle.
             child: Row(children: [
-        Expanded(child: Align(alignment: Alignment.centerLeft, child: SpeedPill(p.speed, () => openSheet<void>(context, (_) => const SoundSheet())))),
+        Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: SpeedPill(p.speed, () => openSheet<void>(context, (_) => const SoundSheet())))),
         Skip(A4Icons.rotateCcw, s.skipBack, 'Back ${s.skipBack} seconds', p.back),
-        SizedBox(width: big * .16),
+        SizedBox(width: max(0, (min(box.maxWidth, 420) - 340) * .16)),
         IconBtn(p.playing ? A4Icons.pause : A4Icons.play, p.playing ? 'Pause' : 'Play', p.toggle, size: big * .42, box: big, color: A4Colors.night.inverse, back: c.listen),
-        SizedBox(width: big * .16),
+        SizedBox(width: max(0, (min(box.maxWidth, 420) - 340) * .16)),
         Skip(A4Icons.rotateCw, s.skipForward, 'Forward ${s.skipForward} seconds', p.forward),
-        Expanded(child: Align(alignment: Alignment.centerRight, child: SleepPill(label: p.sleepLabel, onTap: () => openSheet<void>(context, (_) => SleepSheet(value: p.sleep, onPick: p.setSleep, chapter: true))))),
+        Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: SleepPill(label: p.sleepLabel, onTap: () => openSheet<void>(context, (_) => SleepSheet(value: p.sleep, onPick: p.setSleep, chapter: true))))),
       ]),
           ),
         ),
