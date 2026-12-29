@@ -145,6 +145,9 @@ Future<ui.Image> _picture(Uint8List bytes, int w, int h) {
 class _Crusher {
   static final arrived = FxFrame();
   static ui.FragmentShader? _shader;
+
+  /// Nothing can be crushed here. The pictures stay smooth then, which is no reason to show nothing.
+  static bool broken = false;
   static bool _flip = false;
   static Future<void>? _coming;
 
@@ -163,14 +166,13 @@ class _Crusher {
       for (final i in [table, test, seen]) {
         i.dispose();
       }
-      if (max(top, low) < 200 || min(top, low) > 50) return;
+      broken = max(top, low) < 200 || min(top, low) > 50;
       _flip = low > top;
-      _shader = shader;
-      arrived.next();
+      if (!broken) _shader = shader;
     } on Object {
-      // Without it the pictures stay smooth in their colours, which is no reason to show nothing.
-      _shader = null;
+      broken = true;
     }
+    arrived.next();
   }
 
   static ui.Image _through(ui.FragmentShader shader, ui.Image from, ui.Image table, double spread, bool flip) {
@@ -185,10 +187,9 @@ class _Crusher {
   }
 }
 
-ui.Image _drawn(int w, int h, void Function(Canvas c) draw, [double scale = 1]) {
-  final record = ui.PictureRecorder(), c = Canvas(record);
-  if (scale != 1) c.scale(scale);
-  draw(c);
+ui.Image _drawn(int w, int h, void Function(Canvas c) draw) {
+  final record = ui.PictureRecorder();
+  draw(Canvas(record));
   final picture = record.endRecording(), image = picture.toImageSync(w, h);
   picture.dispose();
   return image;
@@ -208,13 +209,30 @@ mixin Pixels<W extends StatefulWidget> on FxControl<W> {
   PixelPalette get palette;
   final _views = <Object, _View>{};
   final _words = <Object, PixelWord>{};
+  ui.Image? _table;
   int _news = 0;
+
+  /// Colours that only stand for others have to be asked for with this: a device that can't crush needs the real ones.
+  int dye(int color) => _Crusher.broken ? palette.shown(color, role, context.c) : color;
 
   @override
   void initState() {
     super.initState();
     _Crusher.need();
     _Crusher.arrived.addListener(_arrived);
+  }
+
+  // Asked for before it is needed, because it takes a moment to come.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    palette._table(role, context.c);
+  }
+
+  @override
+  void didUpdateWidget(W old) {
+    super.didUpdateWidget(old);
+    palette._table(role, context.c);
   }
 
   void _arrived() {
@@ -249,8 +267,10 @@ mixin Pixels<W extends StatefulWidget> on FxControl<W> {
   ui.Image small(int w, int h, Object key, void Function(Soft s) draw, {Object as = 0, bool crush = true, FxRole? role, A4Colors? look}) {
     final by = role ?? this.role, c = look ?? context.c, all = (key, w, h, by, c.dark, _news), old = _views[as];
     if (old != null && old.key == all) return old.image;
-    var image = _drawn(w, h, (c) => draw(Soft(c)));
-    final shader = _Crusher._shader, table = crush ? palette._table(by, c) : null;
+    // After a change of role the old colours stay until the new ones are there. Before the first ones nothing is shown.
+    final shader = crush ? _Crusher._shader : null, table = shader == null ? null : _table = palette._table(by, c) ?? _table;
+    final empty = crush && !_Crusher.broken && table == null;
+    var image = _drawn(w, h, (c) => empty ? null : draw(Soft(c)));
     if (shader != null && table != null) {
       final soft = image;
       image = _Crusher._through(shader, soft, table, palette.spread, _Crusher._flip);
@@ -363,6 +383,9 @@ class Soft {
   Soft(this.c);
   final Canvas c;
 
+  /// False on a page without a dark ground, where [glow] would be a flat disc.
+  bool glows = true;
+
   Paint _paint(Object what) => switch (what) { final Shader s => Paint()..shader = s, final Color v => Paint()..color = v, _ => Paint()..color = Color(what as int) };
 
   /// [color] with another strength.
@@ -377,7 +400,7 @@ class Soft {
 
   /// Light that fades out to all sides. [add] puts it on top of the light that is there.
   void glow(num x, num y, num r, int color, num a, {bool add = false}) {
-    if (a <= 0 || r <= 0) return;
+    if (a <= 0 || r <= 0 || !glows) return;
     final p = _paint(rad(x, y, r, [thin(color, a), thin(color, 0)]));
     if (add) p.blendMode = BlendMode.plus;
     c.drawRect(Rect.fromCircle(center: Offset(x.toDouble(), y.toDouble()), radius: r.toDouble()), p);
