@@ -178,6 +178,10 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
         if (s.kind != MarkKind.bookmark && s.place['s'] != null && s.place['e'] != null)
           (Run(s.place['s'] as int, s.place['o'] as int, s.place['e'] as int), markColors[s.color % 4].withValues(alpha: dark ? .34 : .42)),
     ];
+    _marks.notes = [
+      for (final s in lib.savedIn(item))
+        if (s.note.isNotEmpty && s.place['s'] != null && s.place['e'] != null) Run(s.place['s'] as int, s.place['o'] as int, s.place['e'] as int),
+    ];
     _marks.changed();
   }
 
@@ -412,6 +416,26 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     }
   }
 
+  FoundRuns? _found;
+
+  void _toFound(int i) {
+    final f = _found!, r = f.runs[f.at = i % f.runs.length];
+    _goTo(r.section, r.from, remember: false);
+    setState(() => _chrome = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _marks
+        ..flash = r
+        ..changed();
+    });
+  }
+
+  void _lose() {
+    _marks
+      ..flash = null
+      ..changed();
+    setState(() => _found = null);
+  }
+
   void _flash(Run r) {
     _marks
       ..flash = r
@@ -510,7 +534,9 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       }
       return true;
     }
-    if (_aloud && k == LogicalKeyboardKey.space) {
+    if (_found != null && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
+      _toFound(_found!.at + (HardwareKeyboard.instance.isShiftPressed ? -1 : 1));
+    } else if (_aloud && k == LogicalKeyboardKey.space) {
       app.narrator.toggle();
     } else if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.pageDown || k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.arrowDown) {
       _turn(HardwareKeyboard.instance.isShiftPressed && k == LogicalKeyboardKey.space ? -1 : 1);
@@ -529,6 +555,8 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     } else if (k == LogicalKeyboardKey.escape) {
       if (_sel != null) {
         setState(_unselect);
+      } else if (_found != null) {
+        _lose();
       } else if (_chrome) {
         setState(() => _chrome = false);
       } else {
@@ -650,7 +678,15 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
 
   Future<void> _contents({bool search = false}) async {
     final go = await openContents(context, _doc!, item, s: _s, o: _o, search: search);
-    if (go == null) return;
+    if (go == null || !mounted) return;
+    if (go is FoundRuns && !_aloud) {
+      _back.add((_s, _o));
+      _found = go;
+      return _toFound(go.at);
+    }
+    if (_found != null) _lose();
+    if (go is FoundRuns) return app.narrator.jump(go.runs[go.at].section, go.runs[go.at].from);
+    if (go is! Run) return;
     if (_aloud) return app.narrator.jump(go.section, go.from);
     _goTo(go.section, go.from);
     if (go.to > go.from) {
@@ -843,7 +879,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                     duration: const Duration(milliseconds: 150),
                     opacity: _chrome ? 0 : 1,
                     child: ColoredBox(
-                      color: paged ? const Color(0x00000000) : ink.paper.withValues(alpha: .9),
+                      color: paged ? const Color(0x00000000) : ink.paper,
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(max(margin, 16), 12, max(margin, 16), 0),
                         child: Center(
@@ -920,6 +956,13 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                       setState(() => _chrome = false);
                     }),
                 ],
+              ),
+            if (_found case final f? when !_chrome && !_aloud)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: pad.bottom + 12,
+                child: Center(child: FoundBar(f.words, f.at, f.runs.length, onStep: (by) => _toFound(f.at + by), onDone: _lose)),
               ),
             if (_sel != null) _selection(context),
           ],

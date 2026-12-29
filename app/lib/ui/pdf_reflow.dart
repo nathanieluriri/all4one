@@ -1,21 +1,28 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../data/models.dart';
 import '../reader/layout.dart' show codeFonts;
 import '../reader/pdf_script.dart';
+import '../reader/piece.dart' show paintNoteSign;
 import '../reader/reflow.dart';
+import '../theme/icon.dart';
+import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'marks_sheet.dart';
 import 'pdf_voice.dart';
 import 'reader_look.dart';
 import 'widgets.dart';
 
 /// The words of the file set again at the reader's own size.
 class Reflow extends StatefulWidget {
-  const Reflow({super.key, required this.file, required this.start, required this.onReady, required this.onPage, required this.onTap, this.onDrag, this.voice, this.low = 0, this.below = 0});
+  const Reflow({super.key, required this.file, required this.start, required this.onReady, required this.onPage, required this.onTap, this.onDrag, this.voice, this.low = 0, this.below = 0, this.onPick, this.marks = const [], this.ribbons = const {}});
   final PdfDocumentRef file;
   final int start;
   final ValueChanged<int> onReady, onPage;
@@ -23,6 +30,13 @@ class Reflow extends StatefulWidget {
   /// Tells which letter of which page was tapped, if any.
   final void Function(int? page, int? letter) onTap;
   final VoidCallback? onDrag;
+
+  /// Tells which words were picked, and where they are on the printed page.
+  final ValueChanged<PickedWords>? onPick;
+
+  /// Highlights, and the pages with a bookmark.
+  final List<Saved> marks;
+  final Set<int> ribbons;
 
   /// Set while the file is read out.
   final PageVoice? voice;
@@ -36,6 +50,15 @@ class Reflow extends StatefulWidget {
   State<Reflow> createState() => ReflowState();
 }
 
+class PickedWords {
+  const PickedWords(this.page, this.from, this.to, this.text, this.boxes);
+
+  /// The first letter in the text of the page, and the one after the last.
+  final int page, from, to;
+  final String text;
+  final List<Rect> boxes;
+}
+
 class ReflowState extends State<Reflow> {
   final _center = GlobalKey();
   final _keys = <int, GlobalKey>{};
@@ -47,11 +70,67 @@ class ReflowState extends State<Reflow> {
   late ScrollController scroll = _from == 0 ? ScrollController() : ScrollController(initialScrollOffset: -widget.below);
   Timer? _settle;
   Offset _down = Offset.zero;
+  DateTime _downAt = DateTime(0);
+  bool _skip = false;
+  (int page, int from, int to)? _anchor;
+  final _picked = ValueNotifier<(int page, int from, int to)?>(null);
+  final _read = <int, PdfSheet>{};
+  final _spans = <String, (int, int)?>{};
+
+  void _pick(Offset at, {bool start = false}) {
+    (int, int, int)? hit;
+    for (final p in _paras) {
+      final w = p.wordAt(at, near: !start);
+      if (w != null) hit = (p.widget.page, w.$1, w.$2);
+    }
+    if (start) _anchor = hit;
+    final a = _anchor;
+    if (hit == null || a == null || hit.$1 != a.$1) return;
+    final now = (a.$1, min(a.$2, hit.$2), max(a.$3, hit.$3));
+    if (now == _picked.value) return;
+    _picked.value = now;
+    final sheet = _read[now.$1];
+    if (sheet == null) return;
+    final boxes = <Rect>[];
+    for (var i = now.$2; i < now.$3; i++) {
+      final b = sheet.box(i);
+      if (b == null) continue;
+      if (boxes.isNotEmpty && (boxes.last.center.dy - b.center.dy).abs() < max(b.height, boxes.last.height) * .6) {
+        boxes.last = boxes.last.expandToInclude(b);
+      } else {
+        boxes.add(b);
+      }
+    }
+    widget.onPick?.call(PickedWords(now.$1, now.$2, now.$3, sheet.text.fullText.substring(now.$2, now.$3).replaceAll('\u0002', '').replaceAll(RegExp(r'\s+'), ' ').trim(), boxes));
+  }
+
+  void unpick() => _picked.value = null;
+
+  /// Which letters of its page a highlight covers.
+  (int, int)? _span(Saved s) => _spans.putIfAbsent(s.id, () {
+        final sheet = _read[s.place['page']], boxes = [for (final b in markBoxes(s)) b.inflate(.002)];
+        if (sheet == null) return null;
+        var a = -1, z = -1;
+        for (var i = 0; i < sheet.text.charRects.length; i++) {
+          final c = sheet.box(i)?.center;
+          if (c == null || !boxes.any((b) => b.contains(c))) continue;
+          if (a < 0) a = i;
+          z = i + 1;
+        }
+        return a < 0 ? null : (a, z);
+      });
+
+  Saved? markAt(int page, int letter) => widget.marks.where((s) => s.place['page'] == page && _read[page] != null && switch (_span(s)) { (final a, final z) => letter >= a && letter < z, null => false }).firstOrNull;
+
+  /// Where some letters are on the screen now.
+  List<Rect> boxesOf(int page, int from, int to) => [for (final p in _paras) if (p.widget.page == page) ...p.boxesOf(from, to)];
+  List<Rect> boxesOfMark(Saved s) => _read[s.place['page']] == null ? const [] : switch (_span(s)) { (final a, final z) => boxesOf(s.place['page'] as int, a, z), null => const [] };
 
   @override
   void dispose() {
     _settle?.cancel();
     scroll.dispose();
+    _picked.dispose();
     super.dispose();
   }
 
@@ -96,7 +175,7 @@ class ReflowState extends State<Reflow> {
   }
 
   Future<List<ReflowBlock>> _text(PdfDocument doc, int i) =>
-      _texts[i] ??= blocksOf(i, doc.pages.length, (p) => _sheets[p] ??= doc.pages[p].ensureLoaded().then(PdfSheet.read));
+      _texts[i] ??= blocksOf(i, doc.pages.length, (p) => _sheets[p] ??= doc.pages[p].ensureLoaded().then(PdfSheet.read).then((s) => _read[p] = s));
 
   /// The first letter that can be read below [top], and its page.
   (int, int)? firstBelow(double top) {
@@ -129,6 +208,10 @@ class ReflowState extends State<Reflow> {
   }
 
   void _tap() {
+    if (_skip) {
+      _skip = false;
+      return;
+    }
     for (final p in _paras) {
       final k = p.letterAt(_down);
       if (k != null) return widget.onTap(p.widget.page, k);
@@ -161,6 +244,7 @@ class ReflowState extends State<Reflow> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Row(children: [
                           Text('Page ${i + 1}', style: T.labelM.copyWith(color: ink.quiet)),
+                          if (widget.ribbons.contains(i)) Padding(padding: const EdgeInsets.only(left: 6), child: A4Icon(A4Icons.bookmark, size: 16, filled: true, color: ink.link)),
                           const SizedBox(width: 12),
                           Expanded(child: Container(height: 1, color: ink.quiet.withValues(alpha: .25))),
                         ]),
@@ -185,6 +269,11 @@ class ReflowState extends State<Reflow> {
                               },
                               dark: ink.dark,
                               voice: widget.voice,
+                              marks: [
+                                for (final s in widget.marks)
+                                  if (s.place['page'] == i && _read[i] != null)
+                                    if (_span(s) case (final a, final z)) (a, z, markColors[s.color % 4], s.note.isNotEmpty),
+                              ],
                             ),
                           ),
                     ]),
@@ -192,12 +281,29 @@ class ReflowState extends State<Reflow> {
                 ),
               ),
             );
-        return SelectionArea(
-          child: Listener(
-            onPointerDown: (e) => _down = e.position,
+        return Listener(
+            onPointerDown: (e) {
+              final now = DateTime.now(), twice = now.difference(_downAt).inMilliseconds < 380 && (e.position - _down).distance < 8;
+              _down = e.position;
+              _downAt = now;
+              _anchor = null;
+              if (e.kind != PointerDeviceKind.mouse || !twice) return;
+              _pick(e.position, start: true);
+              _skip = _anchor != null;
+            },
+            onPointerMove: (e) {
+              if (e.kind != PointerDeviceKind.mouse || e.buttons != kPrimaryButton || (e.position - _down).distance < 8) return;
+              if (_anchor == null) _pick(_down, start: true);
+              _pick(e.position);
+            },
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: _tap,
+              onLongPressStart: (d) {
+                HapticFeedback.selectionClick();
+                _pick(d.globalPosition, start: true);
+              },
+              onLongPressMoveUpdate: (d) => _pick(d.globalPosition),
               child: NotificationListener<ScrollNotification>(
                 onNotification: _moved,
                 child: CustomScrollView(
@@ -215,8 +321,7 @@ class ReflowState extends State<Reflow> {
                 ),
               ),
             ),
-          ),
-        );
+          );
       },
     );
   }
@@ -224,7 +329,7 @@ class ReflowState extends State<Reflow> {
 
 /// A paragraph that lights up the words the voice says.
 class _Para extends StatefulWidget {
-  const _Para(this.of, this.block, this.page, {required this.align, required this.style, required this.dark, this.voice});
+  const _Para(this.of, this.block, this.page, {required this.align, required this.style, required this.dark, required this.marks, this.voice});
   final ReflowState of;
   final ReflowBlock block;
   final int page;
@@ -232,18 +337,22 @@ class _Para extends StatefulWidget {
   final TextStyle style;
   final bool dark;
   final PageVoice? voice;
+
+  /// The first letter, the one after the last, the colour, and whether it has a note.
+  final List<(int, int, Color, bool)> marks;
   @override
   State<_Para> createState() => _ParaState();
 }
 
 class _ParaState extends State<_Para> {
-  (int, int)? _sentence, _word;
+  (int, int)? _sentence, _word, _own;
 
   @override
   void initState() {
     super.initState();
     widget.of._paras.add(this);
     widget.voice?.lit.addListener(_look);
+    widget.of._picked.addListener(_look);
     _look();
   }
 
@@ -261,12 +370,15 @@ class _ParaState extends State<_Para> {
   void dispose() {
     widget.of._paras.remove(this);
     widget.voice?.lit.removeListener(_look);
+    widget.of._picked.removeListener(_look);
     super.dispose();
   }
 
   void _look() {
     final v = widget.voice, s = v == null ? null : PageVoice.within(v.sentenceLetters, widget.page, widget.block), w = v == null || s == null ? null : PageVoice.within(v.wordLetters, widget.page, widget.block);
-    if (s == _sentence && w == _word) return;
+    final k = widget.of._picked.value, own = k == null ? null : PageVoice.within([k], widget.page, widget.block);
+    if (s == _sentence && w == _word && own == _own) return;
+    _own = own;
     _sentence = s;
     _word = w;
     if (mounted) setState(() {});
@@ -281,6 +393,36 @@ class _ParaState extends State<_Para> {
 
     if (mounted) find(context.findRenderObject()!);
     return hit;
+  }
+
+  static final _letter = RegExp(r"[\p{L}\p{N}\p{M}'’-]", unicode: true);
+
+  /// The letters of the word at a point, or with [near] of the closest one.
+  (int, int)? wordAt(Offset global, {bool near = false}) {
+    final t = _text;
+    if (t == null || !t.attached || !t.hasSize) return null;
+    final p = t.globalToLocal(global), all = Offset.zero & t.size;
+    if (near ? p.dy < 0 || p.dy > all.bottom : !all.inflate(6).contains(p)) return null;
+    final text = widget.block.text, at = widget.block.at;
+    if (text.isEmpty) return null;
+    var a = t.getPositionForOffset(p).offset.clamp(0, text.length - 1);
+    bool on(int i) => i >= 0 && i < text.length && _letter.hasMatch(text[i]);
+    if (!on(a)) a = [for (var d = 1; d < 40; d++) ...[a - d, a + d]].where(on).firstOrNull ?? a;
+    var z = a;
+    while (on(a - 1)) {
+      a--;
+    }
+    while (on(z + 1)) {
+      z++;
+    }
+    final letters = [for (var i = a; i <= z; i++) if (at[i] >= 0) at[i]];
+    return letters.isEmpty ? null : (letters.reduce(min), letters.reduce(max) + 1);
+  }
+
+  List<Rect> boxesOf(int from, int to) {
+    final s = PageVoice.within([(widget.page, from, to)], widget.page, widget.block), t = _text;
+    if (s == null || t == null || !t.attached || !t.hasSize) return const [];
+    return [for (final b in t.getBoxesForSelection(TextSelection(baseOffset: s.$1, extentOffset: s.$2))) b.toRect().shift(t.localToGlobal(Offset.zero))];
   }
 
   Rect? wordBox(RenderBox? view) {
@@ -330,21 +472,45 @@ class _ParaState extends State<_Para> {
   }
 
   Widget _words() {
-    final t = widget.block.text, s = _sentence;
-    if (s == null) return Text(t, textAlign: widget.align, style: widget.style);
-    final (band, box, ink) = voiceInk(widget.dark);
-    final w = _word ?? (s.$1, s.$1);
-    final a = min(s.$1, w.$1), z = max(s.$2, w.$2);
-    return Text.rich(
+    final t = widget.block.text, s = _sentence, looks = <(int, int, TextStyle)>[], signs = <int>[];
+    for (final (from, to, color, note) in widget.marks) {
+      final m = PageVoice.within([(widget.page, from, to)], widget.page, widget.block);
+      if (m == null) continue;
+      looks.add((m.$1, m.$2, TextStyle(backgroundColor: color.withValues(alpha: widget.dark ? .40 : .55))));
+      if (note) signs.add(m.$2);
+    }
+    if (s != null) {
+      final (band, box, ink) = voiceInk(widget.dark);
+      looks.add((s.$1, s.$2, TextStyle(backgroundColor: band)));
+      if (_word case final w?) looks.add((w.$1, w.$2, TextStyle(backgroundColor: box, color: ink)));
+    }
+    if (_own case final w?) looks.add((w.$1, w.$2, TextStyle(backgroundColor: context.c.accent.withValues(alpha: .34))));
+    if (looks.isEmpty) return Text(t, textAlign: widget.align, style: widget.style);
+    final cuts = {0, t.length, for (final (a, z, _) in looks) ...[a, z]}.toList()..sort();
+    final text = Text.rich(
       TextSpan(children: [
-        TextSpan(text: t.substring(0, a)),
-        TextSpan(text: t.substring(a, w.$1), style: TextStyle(backgroundColor: band)),
-        TextSpan(text: t.substring(w.$1, w.$2), style: TextStyle(backgroundColor: box, color: ink)),
-        TextSpan(text: t.substring(w.$2, z), style: TextStyle(backgroundColor: band)),
-        TextSpan(text: t.substring(z)),
+        for (var i = 0; i + 1 < cuts.length; i++)
+          TextSpan(text: t.substring(cuts[i], cuts[i + 1]), style: looks.where((l) => l.$1 <= cuts[i] && l.$2 >= cuts[i + 1]).fold<TextStyle?>(null, (a, l) => a?.merge(l.$3) ?? l.$3)),
       ]),
       textAlign: widget.align,
       style: widget.style,
     );
+    return signs.isEmpty ? text : CustomPaint(foregroundPainter: _Signs(this, signs), child: text);
   }
+}
+
+class _Signs extends CustomPainter {
+  _Signs(this.s, this.at);
+  final _ParaState s;
+  final List<int> at;
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final i in at) {
+      final b = s._text?.getBoxesForSelection(TextSelection(baseOffset: max(0, i - 1), extentOffset: i)).lastOrNull?.toRect();
+      if (b != null) paintNoteSign(canvas, b.topRight, 12);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Signs old) => true;
 }

@@ -17,6 +17,9 @@ class Run {
 
 class PageMarks extends ChangeNotifier {
   List<(Run, Color)> highlights = const [];
+
+  /// The highlights that have a note.
+  List<Run> notes = const [];
   Run? selection, flash, sentence, word;
   Color selectionColor = const Color(0x55A98BFF);
   Color flashColor = const Color(0x66E8C547);
@@ -134,7 +137,14 @@ class PieceState extends State<Piece> {
     if (l.text.isEmpty) return Run(widget.section, o, o);
     var a = (o - l.start).clamp(0, l.text.length - 1), b = a;
     bool letter(int i) => RegExp(r"[\p{L}\p{N}\p{M}'’-]", unicode: true).hasMatch(l.text[i]);
-    if (!letter(a) && a > 0 && letter(a - 1)) a = b = a - 1;
+    if (!letter(a)) {
+      for (var d = 1; d < 40; d++) {
+        final near = [a - d, a + d].where((i) => i >= 0 && i < l.text.length && letter(i)).firstOrNull;
+        if (near == null) continue;
+        a = b = near;
+        break;
+      }
+    }
     while (a > 0 && letter(a - 1)) {
       a--;
     }
@@ -239,10 +249,15 @@ class _PiecePainter extends CustomPainter {
     for (final (r, color) in m.highlights) {
       _runs(canvas, r, color, tall: min(tall * 1.05, m.textSize * k.line));
     }
+    for (final r in m.notes) {
+      if (r.section != p.widget.section) continue;
+      final last = p.boxes(max(r.from, r.to - 1), r.to).lastOrNull;
+      if (last != null) paintNoteSign(canvas, last.centerRight.translate(0, -tall * .42), m.textSize * .62);
+    }
     _runs(canvas, m.flash, m.flashColor, pad: 2, tall: tall);
     _runs(canvas, m.selection, m.selectionColor);
     _runs(canvas, m.sentence, m.band, pad: 4, tall: tall, round: 4);
-    _runs(canvas, m.word, m.wordBox, pad: 4, tall: tall, round: 4);
+    _runs(canvas, m.word, m.wordBox, pad: 2.5, tall: tall, round: 4);
 
     for (final x in slices) {
       final l = layout.laid[x.index];
@@ -296,4 +311,28 @@ class _CompanionPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CompanionPainter old) => old.over != over;
+}
+
+/// A little sheet of paper at the end of words that have a note.
+void paintNoteSign(Canvas c, Offset at, double size) {
+  final r = Rect.fromLTWH(at.dx - size * .1, at.dy - size * .55, size, size), fold = size * .38;
+  final sheet = Path()
+    ..moveTo(r.left, r.top)
+    ..lineTo(r.right, r.top)
+    ..lineTo(r.right, r.bottom - fold)
+    ..lineTo(r.right - fold, r.bottom)
+    ..lineTo(r.left, r.bottom)
+    ..close();
+  final line = Paint()
+    ..color = const Color(0xFF4A3200)
+    ..strokeWidth = size * .09;
+  c
+    ..drawPath(sheet, Paint()..color = const Color(0xFFFFC95C))
+    ..drawPath(Path()
+      ..moveTo(r.right - fold, r.bottom)
+      ..lineTo(r.right - fold, r.bottom - fold)
+      ..lineTo(r.right, r.bottom - fold)
+      ..close(), Paint()..color = const Color(0xFFE09A1E))
+    ..drawLine(r.topLeft + Offset(size * .22, size * .32), r.topLeft + Offset(size * .78, size * .32), line)
+    ..drawLine(r.topLeft + Offset(size * .22, size * .56), r.topLeft + Offset(size * .6, size * .56), line);
 }

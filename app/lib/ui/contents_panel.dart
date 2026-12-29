@@ -10,12 +10,21 @@ import '../theme/tokens.dart';
 import 'marks_sheet.dart';
 import 'widgets.dart';
 
+/// Places where some words were found, and the one that was tapped.
+class FoundRuns {
+  FoundRuns(this.words, this.runs, this.at);
+  final String words;
+  final List<Run> runs;
+  int at;
+}
+
 /// Contents and search. A panel on the left in wide windows, a sheet on phones.
-Future<Run?> openContents(BuildContext context, Document doc, Item item, {required int s, required int o, bool search = false}) {
+/// Gives a place, or the places that were found.
+Future<Object?> openContents(BuildContext context, Document doc, Item item, {required int s, required int o, bool search = false}) {
   final panel = ContentsPanel(doc: doc, item: item, s: s, o: o, search: search);
-  if (MediaQuery.sizeOf(context).width < Gap.wide) return openSheet<Run>(context, (_) => panel, tall: true);
+  if (MediaQuery.sizeOf(context).width < Gap.wide) return openSheet<Object>(context, (_) => panel, tall: true);
   final c = context.c;
-  return showGeneralDialog<Run>(
+  return showGeneralDialog<Object>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close the contents',
@@ -77,6 +86,8 @@ class _ContentsPanelState extends State<ContentsPanel> {
     super.dispose();
   }
 
+  void _open(int i) => Navigator.pop(context, FoundRuns(_query.text.trim(), [for (final h in _hits) h.run], i));
+
   void _typed(String q) {
     _wait?.cancel();
     _wait = Timer(const Duration(milliseconds: 250), () => _find(q.trim()));
@@ -128,6 +139,10 @@ class _ContentsPanelState extends State<ContentsPanel> {
               autofocus: widget.search,
               cursorColor: c.accent,
               style: T.bodyL.copyWith(color: c.text),
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) {
+                if (_hits.isNotEmpty) _open(max(0, _hits.indexWhere((h) => h.run.section > widget.s || h.run.section == widget.s && h.run.from >= widget.o)));
+              },
               onChanged: _typed,
               decoration: InputDecoration.collapsed(hintText: 'Search in this book', hintStyle: T.bodyL.copyWith(color: c.text3)),
             ),
@@ -159,7 +174,7 @@ class _ContentsPanelState extends State<ContentsPanel> {
                 itemBuilder: (context, i) {
                   final h = _hits[i];
                   return Tap(
-                    onTap: () => Navigator.pop(context, h.run),
+                    onTap: () => _open(i),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

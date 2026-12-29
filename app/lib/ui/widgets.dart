@@ -835,13 +835,13 @@ Future<V?> openDialog<V>(BuildContext context, String title, WidgetBuilder body,
 
 Future<String?> askText(BuildContext context, String title, {String text = '', String? hint, String yes = 'Save', int lines = 1, bool secret = false}) {
   final field = TextEditingController(text: text)..selection = TextSelection(baseOffset: 0, extentOffset: text.length);
-  final c = context.c;
+  final c = context.c, stuck = ValueNotifier(false);
   return showDialog<String>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: .6),
     builder: (context) => ListenableBuilder(listenable: field, builder: (context, child) => PopScope(
       // A tap beside it doesn't throw away what was written.
-      canPop: field.text == text, child: child!), child: A4Theme(
+      canPop: field.text == text, onPopInvokedWithResult: (did, _) => did ? null : stuck.value = true, child: child!), child: A4Theme(
       colors: c,
       child: Padding(
         padding: MediaQuery.viewInsetsOf(context),
@@ -876,6 +876,15 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
                       ),
                       onSubmitted: lines > 1 ? null : (v) => Navigator.pop(context, v.trim()),
                     ),
+                  ),
+                  ValueListenableBuilder(
+                    valueListenable: stuck,
+                    builder: (context, on, _) => on
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text('Not saved yet. $yes it, or press Cancel to leave it.', style: T.bodyS.copyWith(color: c.text2)),
+                          )
+                        : const SizedBox(),
                   ),
                   const SizedBox(height: 8),
                   Row(

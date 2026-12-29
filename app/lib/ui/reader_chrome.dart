@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 
 import '../theme/icon.dart';
@@ -149,6 +151,37 @@ class ReaderChrome extends StatelessWidget {
           ),
         ),
     ]);
+  }
+}
+
+/// Goes from one found place to the next.
+class FoundBar extends StatelessWidget {
+  const FoundBar(this.words, this.at, this.count, {super.key, required this.onStep, required this.onDone});
+  final String words;
+  final int at, count;
+  final ValueChanged<int> onStep;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Container(
+      constraints: BoxConstraints(maxWidth: min(420, MediaQuery.sizeOf(context).width - 24)),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: c.lineStrong.withValues(alpha: .6)),
+      ),
+      padding: const EdgeInsets.only(left: 18),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Flexible(child: Text(words, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelL.copyWith(color: c.text))),
+        const SizedBox(width: 10),
+        Text('${at + 1} of $count', style: T.labelM.copyWith(color: c.text2)),
+        RotatedBox(quarterTurns: 2, child: IconBtn(A4Icons.chevronDown, 'The one before', () => onStep(-1), size: 20)),
+        IconBtn(A4Icons.chevronDown, 'The next one', () => onStep(1), size: 20),
+        IconBtn(A4Icons.x, 'Done', onDone, size: 20),
+      ]),
+    );
   }
 }
 

@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import '../audio/phrases.dart';
 import '../audio/read_along.dart';
 import '../buddy/buddy.dart';
+import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
@@ -418,12 +419,14 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
           Positioned(
             right: 16,
             bottom: 12,
-            child: A4Button('Back to now', _back, icon: A4Icons.arrowDownToLine, look: Look.listenTonal),
+            child: ValueListenableBuilder(valueListenable: _words, builder: (context, _, _) => A4Button('Back to now', _back, icon: _now < _anchor ? _up : A4Icons.arrowDownToLine, look: Look.listenTonal)),
           ),
       ]);
     });
   }
 }
+
+const _up = IconPaths(['M12 7V21', 'M6 13L12 7L18 13', 'M19 3H5']);
 
 class _WordsPainter extends CustomPainter {
   _WordsPainter(this.s, this.left, this.c, this.top, this.end) : super(repaint: s._words);

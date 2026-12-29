@@ -9,6 +9,13 @@ import 'open.dart';
 import 'widgets.dart';
 
 const markColors = [Color(0xFFA98BFF), Color(0xFFE8C547), Color(0xFF5BD69B), Color(0xFFFF8A7A)];
+
+/// Where a highlight in a PDF is, in parts of its page.
+List<Rect> markBoxes(Saved s) => [
+      for (final b in (s.place['boxes'] as List? ?? const []).cast<List<dynamic>>())
+        Rect.fromLTRB((b[0] as num).toDouble(), (b[1] as num).toDouble(), (b[2] as num).toDouble(), (b[3] as num).toDouble()),
+    ];
+
 const markNames = ['Violet', 'Yellow', 'Green', 'Coral'];
 
 Future<void> exportMarks(BuildContext context, Item i) async {

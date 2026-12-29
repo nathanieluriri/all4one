@@ -80,8 +80,10 @@ class _SelectionBarState extends State<SelectionBar> {
     if (boxes.isEmpty) return const SizedBox();
     final c = context.c, size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context);
     final top = boxes.map((b) => b.top).reduce(min), bottom = boxes.map((b) => b.bottom).reduce(max);
-    const h = 104.0;
-    final w = min(348.0, size.width - 16);
+    final w = min(348.0, size.width - 16), note = widget.open?.note ?? '';
+    final words = note.isEmpty ? null : (TextPainter(text: TextSpan(text: note, style: T.bodyM), textDirection: TextDirection.ltr, maxLines: 5, ellipsis: '…', textScaler: MediaQuery.textScalerOf(context))..layout(maxWidth: w - 32));
+    final h = 104.0 + (words == null ? 0 : words.height + 17);
+    words?.dispose();
     final y = top - h - 12 > pad.top ? top - h - 12 : min(bottom + 40, size.height - h - max(pad.bottom, widget.floor) - 12);
     final x = ((boxes.first.left + boxes.last.right) / 2 - w / 2).clamp(8.0, size.width - w - 8);
     Widget act(String label, VoidCallback go, {Color? color}) => Expanded(
@@ -100,7 +102,16 @@ class _SelectionBarState extends State<SelectionBar> {
         child: Container(
           decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 4))]),
           padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (note.isNotEmpty) ...[
+              Tap(
+                radius: 8,
+                tip: 'Edit the note',
+                onTap: widget.onNote,
+                child: Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 6), child: Text(note, maxLines: 5, overflow: TextOverflow.ellipsis, style: T.bodyM.copyWith(color: c.text))),
+              ),
+              Container(height: 1, margin: const EdgeInsets.fromLTRB(8, 0, 8, 4), color: c.lineStrong),
+            ],
             Row(children: [
               if (widget.colors)
                 for (var i = 0; i < 4; i++)

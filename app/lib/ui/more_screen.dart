@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -83,8 +85,8 @@ class _Topic {
   final Widget page;
 }
 
-const _topics = [
-  _Topic('General', 'App language, notifications, daily reminder', A4Icons.slidersHorizontal, GeneralSettings()),
+final _topics = [
+  _Topic('General', Platform.isAndroid ? 'App language, notifications, daily reminder' : 'App language, messages, incognito mode', A4Icons.slidersHorizontal, const GeneralSettings()),
   _Topic('Appearance', 'Theme, cover size, date format', A4Icons.sun, AppearanceSettings()),
   _Topic('Library', 'Tabs, import folders, file types', A4Icons.libraryBig, LibrarySettings()),
   _Topic('Reader', 'Reading mode, display, navigation', A4Icons.bookOpen, ReaderSettings()),
