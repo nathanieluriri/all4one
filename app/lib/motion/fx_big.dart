@@ -217,7 +217,7 @@ extension FxBig on Fx {
         if (r1 - r0 >= 4) tones[tone < .1 ? 0 : (tone < .55 ? 1 : 2)].addPolygon([at + polar(a, r0), at + polar(a - h, r1), at + polar(a + h, r1)], true);
       }
       for (final (i, path) in tones.indexed) {
-        c.drawPath(path, flat([p.accent, _needle, p.line][i]));
+        c.drawPath(path, flat((p.night ? [p.fill, p.accent, p.shade] : [p.accent, p.ink, p.line])[i]));
       }
     }, loud: true);
   }

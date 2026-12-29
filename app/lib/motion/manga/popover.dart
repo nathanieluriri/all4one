@@ -86,7 +86,7 @@ class _MangaPopoverState extends State<MangaPopover> with FxControl {
   }
 
   void _enter(Rect r) {
-    if (strike() == 0) return;
+    if (strike('open') == 0) return;
     Haptic.beat();
     final up = _above(r), side = up ? -1.0 : 1.0, near = up ? r.bottom : r.top, far = up ? r.top : r.bottom, at = d.from.center, half = d.from.width / 2;
     final f = up ? Mirrored(front, r.bottom) : front, p = colors, tilt = [for (var i = 0; i < 4; i++) rnd(-.12, .12)];
@@ -121,7 +121,7 @@ class _MangaPopoverState extends State<MangaPopover> with FxControl {
     _t = 0;
     wake();
     final r = _rect;
-    if (r == null || strike() == 0) return;
+    if (r == null || strike('close') == 0) return;
     Haptic.tick();
     final up = _above(r), near = up ? r.bottom : r.top;
     (up ? Mirrored(front, r.bottom) : front).scrollRollShut(Offset(r.center.dx, near), w: r.width, h: r.height, life: _out, from: _from);

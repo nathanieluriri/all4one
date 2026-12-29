@@ -74,12 +74,13 @@ class _Slab extends StatefulWidget {
 class _SlabState extends State<_Slab> with FxControl {
   static const _drop = .1;
 
-  /// The blade takes over from the squeezed card at once. Without one the card has to go all the way by itself.
-  double get _zip => stage.strength.loud ? .09 : .17;
+  /// The blade takes the place of the squeezed card in one frame. Without one the card has to go all the way by itself.
+  bool _blade = false;
+  double get _zip => _blade ? .05 : .17;
   final _fall = Spring(0, 380, 18), _wide = Spring(1, 440, 15), _high = Spring(1, 440, 17), _tip = Spring(0, 320, 14), _turn = Spring(0, 340, 14), _bow = Spring(0, 300, 12);
   final _scroll = ScrollController();
   double _t = 0;
-  bool _begun = false, _down = true, _gone = false;
+  bool _begun = false, _down = true, _gone = false, _swapped = false;
 
   DialogData get d => widget.data;
   @override
@@ -145,7 +146,7 @@ class _SlabState extends State<_Slab> with FxControl {
       s.step(dt);
     }
     if (!_down && _t >= _drop) _slam(box!);
-    return _gone ? _t < _zip : !_down || _all.any((s) => !s.rests);
+    return _gone ? _t < _zip && !_swapped : !_down || _all.any((s) => !s.rests);
   }
 
   void _whoosh(Size s) {
@@ -174,7 +175,7 @@ class _SlabState extends State<_Slab> with FxControl {
       ..x = 0
       ..to = 0;
     _bow.x = 26;
-    if (strike() == 0) return;
+    if (strike('open') == 0) return;
     Haptic.beat();
     final x = s.width / 2, low = s.height + 2, big = (s.width / 280).clamp(1.0, 1.3), o = spot ?? Offset.zero;
     rear.sized(big)
@@ -218,13 +219,19 @@ class _SlabState extends State<_Slab> with FxControl {
     _gone = true;
     _t = 0;
     final s = box;
-    if (!lively || s == null || strike() == 0) return wake();
+    if (!lively || s == null || strike('close') == 0) return wake();
     Haptic.tick();
     final mid = s.center(Offset.zero), high = min(150.0, s.height * .7);
-    if (!stage.strength.loud) after(.12, () => front.puff(mid - const Offset(0, 14), size: 15, n: 5, v: const Offset(0, -34), life: .42));
-    after(.035, () => front
-      ..dialogZipDismiss(Offset(mid.dx, mid.dy + 4), bladeW: 58, bladeH: high, tailH: 150, life: .38)
-      ..sfx('shu', Offset(mid.dx + 92, mid.dy - 8), size: 98, rot: -.06, life: .4));
+    _blade = stage.strength.loud;
+    if (!_blade) after(.12, () => front.puff(mid - const Offset(0, 14), size: 15, n: 5, v: const Offset(0, -34), life: .42));
+    if (_blade) {
+      after(_zip, () {
+        _swapped = true;
+        front
+          ..dialogZipDismiss(Offset(mid.dx, mid.dy + 4), bladeW: 58, bladeH: high, tailH: 150, life: .38)
+          ..sfx('shu', Offset(mid.dx + 92, mid.dy - 8), size: 98, rot: -.06, life: .4);
+      });
+    }
     shout(mid);
     wake();
   }
@@ -237,9 +244,9 @@ class _SlabState extends State<_Slab> with FxControl {
       builder: (context, child) {
         final at = _gone ? inn(clamp01(_t / _zip)) : 0.0;
         // Squeezed to the width of the blade that takes over.
-        final loud = stage.strength.loud, w = _wide.x * lerp(1, loud ? .16 : .02, at), h = _high.x * lerp(1, loud ? 1.12 : .5, at);
+        final w = _wide.x * lerp(1, _blade ? .16 : .02, at), h = _high.x * lerp(1, _blade ? 1.12 : .5, at);
         return Visibility.maintain(
-          visible: !_gone || (lively && at < 1),
+          visible: !_gone || (lively && !_swapped && (_blade || at < 1)),
           child: Transform(
             transform: Matrix4.identity()
               ..setEntry(3, 2, 1 / 900)

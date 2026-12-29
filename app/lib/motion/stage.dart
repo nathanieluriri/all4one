@@ -125,21 +125,27 @@ class Sheet extends ChangeNotifier {
 }
 
 /// What was said last and how often in a row, by a control or by several that take turns, like notes.
+///
+/// Only a hand that presses the same thing again repeats itself. The beats of one story, however fast they follow, are
+/// parts of one reaction: they keep its size.
 class Said {
   _Piece? _word;
   final _blades = <_Piece>[];
-  int _quick = 0, _rest = -1;
-  double _struck = -9;
+  final _beats = <String, (int quick, int press, double at)>{};
+  int _rest = -1;
 
-  double _strike() {
-    _quick = _rest == stage.rests && stage.now >= _struck && stage.now - _struck < .6 ? _quick + 1 : 1;
+  double _strike(String beat) {
+    if (_rest != stage.rests) _beats.clear();
     _rest = stage.rests;
-    _struck = stage.now;
+    final now = stage.now, press = stage.presses;
+    final (quick, last, at) = _beats[beat] ?? (0, -1, -9.0);
+    final n = now < at || now - at >= .6 ? 1 : (press == last ? quick : quick + 1);
+    _beats[beat] = (n, press, now);
     for (final b in _blades) {
       b.hurry();
     }
     _blades.clear();
-    return switch (_quick) { 1 => 1, 2 => .74, 3 => .56, 4 => 1.32, _ => .5 };
+    return switch (n) { 1 => 1, 2 => .74, 3 => .56, 4 => 1.32, _ => .5 };
   }
 }
 
@@ -168,6 +174,9 @@ class FxStage {
 
   /// Goes up each time the clock stops, so that a pause can be told from a quick repeat.
   int rests = 0;
+
+  /// How often a finger went down or a key was struck.
+  int presses = 0;
 
   /// Set while pictures or tests call [advance] themselves.
   bool manual = false;
@@ -352,10 +361,12 @@ class _FxOverlayState extends State<FxOverlay> with SingleTickerProviderStateMix
   }
 
   void _pointer(PointerEvent e) {
+    if (e is PointerDownEvent) stage.presses++;
     if (e is PointerDownEvent || e is PointerMoveEvent) stage._touch(e.position);
   }
 
   bool _key(KeyEvent e) {
+    if (e is! KeyUpEvent) stage.presses++;
     final box = FocusManager.instance.primaryFocus?.context?.findRenderObject();
     if (e is KeyDownEvent && stage.quiet && box is RenderBox && box.hasSize) stage._touch(box.localToGlobal(box.size.center(Offset.zero)));
     return false;
@@ -595,11 +606,12 @@ mixin FxControl<W extends StatefulWidget> on State<W> {
   /// Runs it on the beat, unless the control is gone by then.
   void after(double seconds, VoidCallback run) => stage.later(seconds, () => mounted ? run() : null, this);
 
-  /// Begins a reaction. Quick repeats get smaller, and the fourth quick one is a big one. All that is thrown until the
-  /// next call has this size. 0 when nothing will be seen.
-  double strike() {
+  /// Begins a reaction. When the hand quickly does the same again it gets smaller, and the fourth quick one is a big one.
+  /// All that is thrown until the next call has this size. 0 when nothing will be seen. A control that answers different
+  /// things differently, like opening and picking, gives each its own [beat].
+  double strike([String beat = '']) {
     if (!lively || !seen) return 0;
-    return _power = said._strike();
+    return _power = said._strike(beat);
   }
 
   Fx get front {

@@ -107,7 +107,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
     if (now == _in) return;
     _in = now;
     if (!now) return;
-    final power = strike(), s = box, u = _calm;
+    final power = strike('open'), s = box, u = _calm;
     if (power == 0 || s == null) return;
     Haptic.beat();
     _squash.x = 1 - .28 * u;
@@ -146,7 +146,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
   /// A blade goes round the row that is picked now.
   void _cut() {
     Haptic.tick();
-    final power = strike(), s = box, row = _row(_at), u = _calm;
+    final power = strike('step'), s = box, row = _row(_at), u = _calm;
     if (power == 0 || s == null || row == null) return;
     _tilt.x = 2.6 * u * u;
     _squash.x = 1 - .1 * u;
@@ -166,7 +166,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
       _at = i;
       _hit = i;
     });
-    final go = ++_go, power = strike(), s = box, u = _calm;
+    final go = ++_go, power = strike('go'), s = box, u = _calm;
     after(lively ? .5 : 0, () => go == _go ? setState(() => _hit = -1) : null);
     if (power == 0 || s == null || row == null) return;
     _squash.x = 1 - .22 * u;

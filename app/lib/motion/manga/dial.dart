@@ -144,7 +144,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
   // ---------------------------------------------------------------- what flies off it
 
   void _whip(bool up) {
-    if (strike() == 0) return;
+    if (strike('whip') == 0) return;
     final way = up ? 1.0 : -1.0, a = _ang.to;
     front
       ..ticks(_mid + _out(a, 78 * _k), dir: _rad(a), n: 3, r: 4, len: 16, fan: .5, life: .3)
@@ -153,7 +153,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
   }
 
   void _turbo() {
-    if (strike() == 0) return;
+    if (strike('turbo') == 0) return;
     _squash.x = .9;
     final k = _k, a = _ang.to, tip = _mid + _out(a, 78 * k);
     shout(_mid);
@@ -167,7 +167,7 @@ class _MangaDialState extends State<MangaDial> with FxControl {
   }
 
   void _explode() {
-    if (strike() == 0) return;
+    if (strike('end') == 0) return;
     Haptic.beat();
     final k = _k, c = _mid;
     _squash.x = .74;

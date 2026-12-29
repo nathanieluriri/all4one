@@ -278,6 +278,7 @@ void main() {
       await t.pumpWidget(frame(_Probe(key: key)));
       final got = <double>[];
       for (var i = 0; i < 5; i++) {
+        stage.presses++;
         got.add(key.currentState!.strike());
         key.currentState!.front.puff(Offset.zero, life: 1);
         await t.pump(const Duration(milliseconds: 100));

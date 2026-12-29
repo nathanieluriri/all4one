@@ -115,7 +115,7 @@ class _MangaDropzoneState extends State<MangaDropzone> with FxControl {
     _rx.to = 9;
     _stones = _held = 0;
     Haptic.tick();
-    if (strike() == 0) return;
+    if (strike('over') == 0) return;
     // Its box may be as new as the files over it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !d.over) return;
@@ -167,7 +167,7 @@ class _MangaDropzoneState extends State<MangaDropzone> with FxControl {
     _flash = stage.strength.loud;
     _cracks = _split();
     wake();
-    strike();
+    strike('land');
     final z = _zone(box!), c = z.center, u = _u(z), f = front.sized(u), r = rear.sized(u);
     shout(c);
     r

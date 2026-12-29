@@ -188,7 +188,7 @@ class _MangaOtpState extends State<MangaOtp> with FxControl {
       ..pop.x = heat == 0 ? 1.18 : 1.22;
     wake();
     if (!lively || box == null) return;
-    if (i == 0) strike();
+    if (i == 0) strike('hit');
     final at = _mid(i), u = _grid(box!.width).$1 / 46;
     if (heat == 0) {
       rear.focusLines(at, rx: 46 * u, ry: 48, outer: 158, n: 26, life: .19);
@@ -270,7 +270,7 @@ class _MangaOtpState extends State<MangaOtp> with FxControl {
         ..ink.to = 1
         ..squash.x = .86;
     }
-    strike();
+    strike('full');
     final s = box!, n = _cells.where((c) => c.digit.isNotEmpty).length, first = _mid(0), last = _mid(max(0, n - 1));
     front
       ..wob(first - const Offset(38, 0), dir: -1, life: .5)

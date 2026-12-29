@@ -109,8 +109,11 @@ class Word {
     ..strokeCap = StrokeCap.round;
 
   void _draw(Canvas c, FxColors p, WordLook look) {
-    if (look == WordLook.solid) c.drawPath(path, pen(p.edge, size.width * .072));
-    if (look == WordLook.hollow || look == WordLook.dotted) c.drawPath(path, pen(p.ink, size.width * .072));
+    // A wide line round a small drop leaves a ring of air inside, so a second one half as wide fills it.
+    for (final wide in const [.072, .036]) {
+      if (look == WordLook.solid) c.drawPath(path, pen(p.edge, size.width * wide));
+      if (look == WordLook.hollow || look == WordLook.dotted) c.drawPath(path, pen(p.ink, size.width * wide));
+    }
     c.drawPath(path, flat(look == WordLook.solid || look == WordLook.plain ? p.word : p.fill));
     if (look != WordLook.dotted) return;
     c
