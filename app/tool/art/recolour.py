@@ -70,13 +70,16 @@ AMBER_HUE = ((0, 50), (.3, 54), (.5, 62), (.68, 71), (.78, 76), (.86, 79), (1, 8
 DEEP_HUE = ((0, 48), (.3, 51), (.5, 57), (.68, 65), (.78, 72), (.86, 78), (1, 81))         # the orange plastic stays a shade redder than the stripes
 
 
-def cockpit(red='violet', glass='violet', cover=False):
+def cockpit(red='violet', glass='violet', cover=False, plate=False):
     """The panel recipe. red: what the painted red becomes (violet, amber, danger). glass: the phosphor of a dark screen.
-    cover: the shut launch cover, where a red button shines through orange plastic and both belong to the amber family."""
+    cover: the shut launch cover, where a red button shines through orange plastic and both belong to the amber family. plate: the caution plate."""
     reds = {'violet': Rule((-2, 34.5), 293, ((0, 0), (.2, .18), (.4, .41), (.59, .61), (.75, .77), (1, 1)), ((0, .8), (.45, .84), (.59, .80), (.8, .85), (1, 1)), .2),
             'danger': Rule((-2, 34.5), 22, ((0, 0), (.3, .27), (.45, .44), (.59, .595), (.75, .77), (1, 1)), ((0, .8), (.45, .92), (.59, .92), (1, .9)), .3),
             'amber': Rule((-2, 34.5), AMBER_HUE, ((0, 0), (.2, .21), (.45, .59), (.59, .78), (.8, .89), (1, 1)), ((0, .8), (.45, .76), (.6, .72), (1, .8)), .1)}
     orange = Rule((34.5, 78), DEEP_HUE, ((0, 0), (.2, .2), (.45, .46), (.57, .59), (.70, .725), (.85, .87), (1, 1)), ((0, .8), (.45, .95), (.6, .9), (.7, .95), (1, .95)), .1)
+    if plate:   # nothing on it is orange but the rims of its red bars
+        for q in reds.values(): q.mid, q.half = 34, 36
+        orange = Rule((71, 78), 74)
     shades = {'violet': 292, 'amber': 70, 'danger': 22}
     under = Rule((-2, 34.5), 47, ((0, 0), (.45, .40), (.6, .52), (1, .95)), 1.0, .2)   # the button seen through the shut cover
     return [under if cover else reds[red], orange,
@@ -189,7 +192,8 @@ ROLES = {   # of the red paint: hue by lightness, old lightness to new, strength
     'danger': (22, ((0, 0), (.3, .28), (.44, .42), (.58, .55), (.65, .625), (.70, .69), (.78, .79), (1, 1)), ((0, .8), (.45, .95), (.6, .93), (.7, .9), (1, .85)), .2)}
 # of the blue and green paint: the same
 COLD = {'read': (288, ((0, 0), (.4, .39), (1, .985)), 1.08), 'listen': (((0, 52), (.5, 60), (.72, 72), (.85, 79), (1, 82)), ((0, 0), (.3, .33), (.5, .66), (.62, .775), (.75, .85), (1, 1)), 1.5), 'danger': (20, ((0, 0), (.3, .29), (.5, .5), (.62, .63), (.75, .765), (1, .98)), 1.5)}
-TONGUES = {'thermo-1': (40, 80, 150, 172)}   # a mouth inside the paint that turns: its tongue stays coral
+GOLD = ('star-0', 'spark')
+TONGUES = {'thermo-1': (40, 106, 150, 172)}   # a mouth inside the paint that turns: its tongue stays coral
 
 
 def tongue(L, C, box):
@@ -215,6 +219,9 @@ def hose(lab, name, role='read'):
         if name == 'toaster-0': w[:, :300] = 0
         new = curve(light)(L); paint = polar(new, np.minimum(C * curve(strength)(L), most), curve(hue)(new) + .12 * ((h - 33 + 180) % 360 - 180))
         out = out * (1 - w)[..., None] + paint * w[..., None]
+    if name in GOLD and role != 'listen':   # a gold star in another colour
+        w = own(55, 110, 14) * smooth(C, .085, .13); hue = {'read': 293, 'danger': 22}[role]
+        out = out * (1 - w)[..., None] + polar(curve(((0, 0), (.3, .29), (.6, .47), (.8, .66), (.9, .77), (1, 1)))(L), np.minimum(C * 1.0, .18), np.full_like(L, float(hue))) * w[..., None]
     if name.startswith('bop'):   # the black eye
         w = own(285, 345, 16) * smooth(C, .03, .06); eye = {'read': (.74, 306), 'listen': (.8, 330), 'danger': (.9, 318)}[role]
         out = out * (1 - w)[..., None] + polar(L * eye[0], C, np.full_like(L, float(eye[1]))) * w[..., None]
@@ -272,12 +279,12 @@ if __name__ == '__main__':
         for f in sorted(HOSE.glob('*.webp')):
             if f.stem.startswith('sfx') or (len(todo) > 1 and f.stem not in todo): continue
             src = CLEAN / 'hose' / (f.stem + '.png'); rgb, a = load(src if src.exists() else f); rgb = spread(rgb, a)
-            for role in ROLES: save_png(FULL / 'hose' / (f.stem + ('' if role == 'read' else '-' + role) + '.png'), to_rgb(hose(calm_colour(to_lab(rgb)), f.stem, role)), a)
+            for role in ROLES: save_png(FULL / 'hose' / (f.stem + ('' if role == ('listen' if f.stem in GOLD else 'read') else '-' + role) + '.png'), to_rgb(hose(calm_colour(to_lab(rgb)), f.stem, role)), a)
         sys.exit()
     for piece in todo:
         name, _, opt = piece.partition(':'); src = CLEAN / (name + '.png')
         if not src.exists(): src = next((COCKPIT / (name + e) for e in ('.webp', '.jpg') if (COCKPIT / (name + e)).exists()))
         rgb, a = load(src); lab = still_glass(calm_colour(to_lab(rgb))); kw = dict(o.split('=') for o in opt.split(',') if o)
-        out = cutin(calm_colour(to_lab(rgb)), **{**CUTINS[name.split('/')[0]], **kw}) if name.endswith('cutin') else with_cream(lab, cockpit(**kw), grey())
+        out = cutin(calm_colour(to_lab(rgb)), **{**CUTINS[name.split('/')[0]], **kw}) if name.endswith('cutin') else with_cream(lab, cockpit(**kw, plate=name.endswith('caution')), grey())
         if name in PANES: out = dark_glass(out, PANES[name], lab)
         save_png(FULL / 'cockpit' / (name + ('-' + '-'.join(kw.values()) if kw else '') + '.png'), to_rgb(out), a); print(piece)
