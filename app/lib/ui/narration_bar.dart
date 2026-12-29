@@ -231,7 +231,7 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
                   small: _small,
                   had: _over ? _had : null,
                   open: _curve,
-                  home: reel ? Offset(20 + 15.4 - 14 * .033, -line / 2 + 1.4) : null,
+                  home: reel ? Offset(20 + 15.4 - 14 * .033, -line / 2 + 1.4 - (SpeechWait.wide(context) ? 10 : 0)) : null,
                   head: head,
                   onStop: widget.onStop,
                 ),

@@ -57,6 +57,9 @@ class SpeechWait extends StatelessWidget {
   /// The bar alone is enough for the smallest screens.
   static bool fits(BuildContext context) => MediaQuery.sizeOf(context).height >= 340;
 
+  /// The stage is on the left and the numbers on the right.
+  static bool wide(BuildContext context) => MediaQuery.sizeOf(context).height < 520 || MediaQuery.sizeOf(context).width >= 660;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([app.narrator, app.narrator.speech, app.packs, app.settings]), builder: _build);
 
@@ -69,7 +72,7 @@ class SpeechWait extends StatelessWidget {
 
     // How much room there is, and what has to go when it is too little.
     final size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context), scaler = MediaQuery.textScalerOf(context), g = grow(context);
-    final low = size.height < 520, wide = low || size.width >= 660, all = min(720.0, size.width);
+    final low = size.height < 520, wide = SpeechWait.wide(context), all = min(720.0, size.width);
     final column = wide ? all * .52 - 24 : all - 40;
     double lines(String text, TextStyle style, double width) => (TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler)..layout(maxWidth: width)).height;
     double along(String text, TextStyle style, [double most = 9]) => (TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler.clamp(maxScaleFactor: most))..layout()).width;
@@ -144,7 +147,7 @@ class SpeechWait extends StatelessWidget {
 
     final body = wide
         ? Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 12),
+            padding: const EdgeInsets.only(top: 10, bottom: 12),
             child: Row(children: [
               SizedBox(width: all - column - 40, child: show),
               const SizedBox(width: 20),
@@ -156,7 +159,7 @@ class SpeechWait extends StatelessWidget {
             show,
             Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: parts),
           ]);
-    final most = size.height * .88 - pad.bottom - head, need = wide ? max(stage, fixed() - 20) + 16 : stage + fixed();
+    final most = size.height * .88 - pad.bottom - head, need = wide ? max(stage, fixed() - 20) + 22 : stage + fixed();
     return need <= most ? body : ConstrainedBox(constraints: BoxConstraints(maxHeight: most), child: SingleChildScrollView(child: body));
   }
 
