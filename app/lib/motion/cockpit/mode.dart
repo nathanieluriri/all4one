@@ -7,7 +7,7 @@ final cockpitMode = Control(
   Style.cockpit,
   'mode',
   words: ['kachi', 'shuchu'],
-  skins: [Skin<ToggleData>(CockpitMode.new)],
+  skins: [Skin<ToggleData>((d) => Center(widthFactor: 1, heightFactor: 1, child: CockpitMode(d)))],
   film: Film(
     (toy) => ToggleData(toy.on, onChanged: (v) => toy.on = v, label: 'Incognito', role: toy.role),
     acts: [...tap(.1, x: .335, y: .67, hold: .09), ...tap(3, x: .16, y: .67, hold: .09)],
@@ -153,7 +153,7 @@ class _CockpitModeState extends State<CockpitMode> with FxControl, Painted {
           _screen(deck, f, live);
         }));
     c.restore();
-    if (_since >= 0 && stage.strength.loud) cutIn(c, art, 'mode-cutin', Rect.fromLTWH(0, size.height * .1, size.width, size.width * .28), _since - .42, life: 1.4, rail: role.light);
+    if (_since >= 0) cutIn(c, art, 'mode-cutin', Rect.fromLTWH(0, size.height * .1, size.width, size.width * .28), _since - .42, life: 1.4, rail: role.light);
   }
 
   void _plateWith(Deck deck, Rect at, int f, bool live) {
@@ -223,7 +223,7 @@ class _CockpitModeState extends State<CockpitMode> with FxControl, Painted {
   Widget build(BuildContext context) {
     final change = d.onChanged, p = colors;
     return LayoutBuilder(builder: (context, room) {
-      final small = !(room.maxWidth.isFinite && room.maxWidth >= 240 && change != null);
+      final small = !(room.maxWidth.isFinite && room.maxWidth >= 240 && change != null && panelBox(_aspect, room).width >= 200);
       final size = small ? Size(min(room.maxWidth, 75), min(room.maxWidth, 75) / _plate) : panelBox(_aspect, room);
       if (small != _small) {
         _small = small;
@@ -238,33 +238,29 @@ class _CockpitModeState extends State<CockpitMode> with FxControl, Painted {
         return i < 0 ? null : i;
       }
 
-      return Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: Touch(
-          label: d.label,
-          toggled: _on,
-          button: false,
-          radius: small ? 10 : 20,
-          onDown: (at) {
-            _down = at;
-            _press(under() ?? (_on ? 0 : 1));
-          },
-          onTap: () {
-            final want = switch (under()) { final i? => i == 1, _ => !_on };
-            _down = null;
-            if (want != _on) return change(want);
-            // That key is down already: it only gives way.
-            Haptic.tick();
-            _keys[want ? 1 : 0].x = 1.6;
-          },
-          onUp: (_) => _press(-1),
-          onCancel: () {
-            _down = null;
-            _press(-1);
-          },
-          child: SizedBox(height: max(size.height, 44), width: size.width, child: Center(child: drawn)),
-        ),
+      return Touch(
+        label: d.label,
+        toggled: _on,
+        button: false,
+        radius: small ? 10 : 20,
+        onDown: (at) {
+          _down = at;
+          _press(under() ?? (_on ? 0 : 1));
+        },
+        onTap: () {
+          final want = switch (under()) { final i? => i == 1, _ => !_on };
+          _down = null;
+          if (want != _on) return change(want);
+          // That key is down already: it only gives way.
+          Haptic.tick();
+          _keys[want ? 1 : 0].x = 1.6;
+        },
+        onUp: (_) => _press(-1),
+        onCancel: () {
+          _down = null;
+          _press(-1);
+        },
+        child: SizedBox(height: max(size.height, 44), width: size.width, child: Center(child: drawn)),
       );
     });
   }

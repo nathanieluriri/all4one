@@ -2,6 +2,7 @@ import 'package:all4one/motion/art.dart';
 import 'package:all4one/motion/cockpit/checklist.dart';
 import 'package:all4one/motion/cockpit/dial.dart';
 import 'package:all4one/motion/cockpit/launch.dart';
+import 'package:all4one/motion/cockpit/loading.dart';
 import 'package:all4one/motion/cockpit/lock.dart';
 import 'package:all4one/motion/cockpit/mode.dart';
 import 'package:all4one/motion/controls.dart';
@@ -75,6 +76,26 @@ void main() {
         expect(MotionLook(places: {p: id}).at(p)?.id, id);
       }
     }
+  });
+
+  testWidgets('worn in a wide room they keep their own size, in a low one they fit', (t) async {
+    final worn = <(String, Object)>[
+      ('cockpit.launch', HoldData('Put every setting back', () {}, done: 'Done')),
+      ('cockpit.dial', AmountData(3, min: 0, max: 12, onChanged: (_) {})),
+      ('cockpit.checklist', const StepsData(['One', 'Two', 'Three', 'Four', 'Five'], 2)),
+      ('cockpit.lock', UnlockData(open: false, onOpened: () {})),
+      ('cockpit.mode', ToggleData(true, onChanged: (_) {})),
+    ];
+    for (final (id, data) in worn) {
+      for (final (w, h) in [(780.0, 590.0), (328.0, 200.0), (328.0, 110.0), (200.0, 90.0)]) {
+        await t.pumpWidget(frame(SizedBox(width: w, height: h, child: controls[id]!.wear(data))));
+        await art(t);
+        expect(t.takeException(), isNull, reason: '$id in $w by $h');
+        final own = t.getSize(find.byWidgetPredicate((x) => x.runtimeType.toString() == 'Cockpit${id[8].toUpperCase()}${id.substring(9)}'));
+        expect(own.width <= 460 && own.height <= h, isTrue, reason: '$id is $own in $w by $h');
+      }
+    }
+    await rest(t);
   });
 
   group('launch', () {
@@ -517,5 +538,17 @@ void main() {
       await t.pumpWidget(at(width: 75));
       expect(t.getSize(find.byType(Touch)).height, greaterThanOrEqualTo(44));
     });
+  });
+
+  testWidgets('the gauge says what it is and how far it is', (t) async {
+    final handle = t.ensureSemantics();
+    Widget at(double v) => frame(SizedBox(width: 340, child: CockpitLoading(ProgressData(v, label: 'Getting the voice', done: 'Ready'))));
+    await t.pumpWidget(at(.42));
+    await art(t);
+    expect(t.getSemantics(find.bySemanticsLabel('Getting the voice')), isSemantics(value: '42%'));
+    await t.pumpWidget(at(1));
+    expect(find.bySemanticsLabel('Ready'), findsOneWidget);
+    await rest(t);
+    handle.dispose();
   });
 }

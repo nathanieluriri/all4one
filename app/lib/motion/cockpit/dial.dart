@@ -10,7 +10,7 @@ final cockpitDial = Control(
   Style.cockpit,
   'dial',
   words: ['kachi', 'gogo', 'don'],
-  skins: [Skin<AmountData>(CockpitDial.new)],
+  skins: [Skin<AmountData>((d) => onlyPanel(CockpitDial(d)))],
   film: Film(
     (toy) => AmountData(.5 + toy.value * 2.5, min: .5, max: 3, steps: 50, usual: 1, label: 'Speed', say: (v) => '${v.toStringAsFixed((v * 10 - (v * 10).round()).abs() < .01 ? 1 : 2)}x', onChanged: (v) => toy.value = (v - .5) / 2.5, role: toy.role),
     start: (toy) => toy.value = .2,
@@ -217,11 +217,7 @@ class _CockpitDialState extends State<CockpitDial> with FxControl, Painted {
         if (hot && live) {
           if (f % 4 < 2) glow(c, deck.at('tri').inflate(18 * u), FxRole.listen.light);
           if (full && f % 4 < 2) glow(c, deck.at('caution').inflate(8 * u), role.light);
-          if (_k >= .9 && f % 4 > 1) {
-            for (final r in const [172.0, 158.0]) {
-              c.drawCircle(deck.spot('dial-pod', 'knob').center, r * u, flat(role.light.withValues(alpha: .4)));
-            }
-          }
+          if (_k >= .9 && f % 4 > 1) glow(c, Rect.fromCircle(center: deck.spot('dial-pod', 'knob').center, radius: 205 * u), role.light);
         }
         _pod(c, deck, f, live, on);
         _screen(c, deck, f, live, on);
@@ -239,7 +235,7 @@ class _CockpitDialState extends State<CockpitDial> with FxControl, Painted {
       }
     });
     // Below the number, which has to be read just now.
-    if (_since >= 0 && stage.strength.loud) cutIn(c, art, 'dial-cutin', Rect.fromLTWH(0, size.height * .485, size.width, size.width * .2), _since - .42, life: 1.4, rail: role.light);
+    if (_since >= 0) cutIn(c, art, 'dial-cutin', Rect.fromLTWH(0, size.height * .485, size.width, size.width * .2), _since - .42, life: 1.4, rail: role.light);
   }
 
   void _pod(Canvas c, Deck deck, int f, bool live, bool on) {
@@ -346,30 +342,27 @@ class _CockpitDialState extends State<CockpitDial> with FxControl, Painted {
         actions: {_By: CallbackAction<_By>(onInvoke: (i) => _nudge(i.by))},
         child: LayoutBuilder(builder: (context, room) {
           final size = panelBox(_aspect, room), pod = Rect.fromLTWH(size.width * .068, size.height * .17, size.width * .335, size.height * .545);
-          return Center(
-            heightFactor: 1,
-            child: SizedBox.fromSize(
-              size: size,
-              child: Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(child: staged(CustomPaint(painter: FxPainter((c, s) => _paint(c, s, p), frame)))),
-                Positioned.fromRect(
-                  rect: pod,
-                  child: Listener(
-                    onPointerDown: on ? (e) => _grab(e, e.localPosition + pod.topLeft) : null,
-                    onPointerMove: (e) => _drag(e, e.localPosition + pod.topLeft),
-                    onPointerUp: _let,
-                    onPointerCancel: _let,
-                    child: RawGestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      // On the dial a finger turns it, whatever the page round it would like to do.
-                      gestures: {if (on) EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(EagerGestureRecognizer.new, (_) {})},
-                      child: MouseRegion(cursor: on ? SystemMouseCursors.grab : MouseCursor.defer),
-                    ),
+          return SizedBox.fromSize(
+            size: size,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Positioned.fill(child: staged(CustomPaint(painter: FxPainter((c, s) => _paint(c, s, p), frame)))),
+              Positioned.fromRect(
+                rect: pod,
+                child: Listener(
+                  onPointerDown: on ? (e) => _grab(e, e.localPosition + pod.topLeft) : null,
+                  onPointerMove: (e) => _drag(e, e.localPosition + pod.topLeft),
+                  onPointerUp: _let,
+                  onPointerCancel: _let,
+                  child: RawGestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    // On the dial a finger turns it, whatever the page round it would like to do.
+                    gestures: {if (on) EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(EagerGestureRecognizer.new, (_) {})},
+                    child: MouseRegion(cursor: on ? SystemMouseCursors.grab : MouseCursor.defer),
                   ),
                 ),
-                if (_ring) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: PanelRing(c.accent)))),
-              ]),
-            ),
+              ),
+              if (_ring) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: PanelRing(c.accent)))),
+            ]),
           );
         }),
       ),

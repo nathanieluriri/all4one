@@ -10,7 +10,7 @@ final cockpitLaunch = Control(
   Style.cockpit,
   'launch',
   words: ['gakon', 'kyuin', 'hasshin'],
-  skins: [Skin<HoldData>(CockpitLaunch.new)],
+  skins: [Skin<HoldData>((d) => onlyPanel(CockpitLaunch(d)))],
   film: Film(
     (toy) => HoldData('Put every setting back', () => toy.count++, seconds: 1.8, done: 'All settings are back', role: toy.role),
     acts: [...tap(.1, x: .755, y: .4, hold: .1), ...tap(1.1, x: .755, y: .4, hold: .7), ...tap(2.9, x: .755, y: .4, hold: 2.2)],
@@ -215,15 +215,24 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
       final s = k < .11 ? lerp(.25, 1.1, a) : lerp(1.1, 1, b) + slow * .05 - go * .98;
       if (s < .06) return;
       final at = mid + Offset(w * (-.28 * (1 - a) + .015 * slow + .5 * go), high * (.34 * (1 - a) - .02 * slow - .56 * go));
+      final f = twelfth(t).toDouble();
       c
-        ..translate(at.dx, at.dy)
+        ..translate(at.dx + (hash(f) - .5) * w * .008, at.dy + (hash(f + 5) - .5) * w * .008)
         ..rotate(lean * (1 - go))
         ..scale(s);
       art.draw(c, 'launch-splash', Rect.fromCenter(center: Offset.zero, width: w * .97, height: high));
     });
+    after(_flight * .84, () {
+      if (!stage.strength.loud) return;
+      for (final (x, y, r) in const [(.42, .62, 13.0), (.6, .42, 11.0), (.76, .22, 9.0)]) {
+        front.puff(Offset(w * (x + rnd(-.03, .03)), h * (y + rnd(-.04, .04))), size: r * w / 340, n: 5, v: Offset(rnd(-16, 4), rnd(4, 18)), life: rnd(.45, .7));
+      }
+    });
     after(.2, () {
       Haptic.beat();
-      slam(front, 'hasshin', Offset(w * .52, h * .8), or: Offset(w * .52, -h * .1), size: w * .8, rot: -.07, life: 1.5, big: 1.6);
+      // A tall word stands higher, so that the line under the panel stays free.
+      final word = Words.of('hasshin'), tall = word == null ? 0.0 : word.fit(w * .8 * front.scale, stage.size.center(Offset.zero), 0).$1 * word.size.height / word.size.width;
+      slam(front, 'hasshin', Offset(w * .52, min(h * .8, h * .98 - tall / 2)), or: Offset(w * .52, -h * .1), size: w * .8, rot: -.07, life: 1.5, big: 1.6);
     });
   }
 
@@ -267,7 +276,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
         _rev(c, deck, p, f);
       }
     });
-    if (_gone && live && stage.strength.loud) cutIn(c, art, 'launch-cutin', Rect.fromLTWH(0, size.height * .17, size.width, size.width * .27), _since - .17, life: _busy ? 1.2 : 1.05, rail: role.light);
+    if (_gone && live) cutIn(c, art, 'launch-cutin', Rect.fromLTWH(0, size.height * .17, size.width, size.width * .27), _since - .17, life: _busy ? 1.2 : 1.05, rail: role.light);
   }
 
   /// The button, its lid, and the light that gathers in it.
@@ -388,7 +397,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
   @override
   Widget build(BuildContext context) {
     final c = context.c, p = colors, on = _on, look = T.titleM.copyWith(color: on ? c.text : c.text3, fontWeight: FontWeight.w700), stopped = Signs.of('stopped');
-    Widget line(String text, bool here, {IconPaths? icon, Color? color}) => ExcludeSemantics(
+    Widget says(String text, bool here, {IconPaths? icon, Color? color}) => ExcludeSemantics(
           child: Visibility(
             visible: here,
             maintainSize: true,
@@ -400,6 +409,7 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
             ]),
           ),
         );
+    Widget words(Widget child, {required bool low}) => low ? FittedBox(fit: BoxFit.scaleDown, child: child) : child;
     return Semantics(
       container: true,
       button: true,
@@ -411,27 +421,25 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
       onLongPress: on ? _fire : null,
       excludeSemantics: true,
       child: LayoutBuilder(builder: (context, room) {
-        final size = panelBox(_aspect, room);
-        return Center(
-          heightFactor: 1,
-          child: SizedBox(
-            width: size.width,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Stack(clipBehavior: Clip.none, children: [
-                CustomPaint(size: size, painter: FxPainter((c, s) => _paint(c, s, p), frame)),
-                // The button with its guard.
-                Positioned.fromRect(rect: Rect.fromLTWH(size.width * .6, size.height * .03, size.width * .31, size.height * .72), child: _hand(on)),
-                if (_ring) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: PanelRing(c.accent)))),
-              ]),
-              const SizedBox(height: 12),
-              // The longest of them keeps the place, so that nothing round it moves.
-              Stack(alignment: Alignment.center, children: [
-                line(d.label, !_stopped && !(_done && d.done != null), icon: d.icon),
-                line(stopped, _stopped),
-                if (d.done != null) line(d.done!, _done, icon: A4Icons.check, color: c.success),
-              ]),
+        // With little height the panel gives way first, then the words.
+        final line = MediaQuery.textScalerOf(context).scale(24), full = panelBox(_aspect, room.copyWith(maxHeight: double.infinity)), low = room.maxHeight < full.height + 12 + line, size = low ? panelBox(_aspect, room.copyWith(maxHeight: max(40, room.maxHeight - 12 - line))) : full;
+        return SizedBox(
+          width: size.width,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Stack(clipBehavior: Clip.none, children: [
+              CustomPaint(size: size, painter: FxPainter((c, s) => _paint(c, s, p), frame)),
+              // The button with its guard.
+              Positioned.fromRect(rect: Rect.fromLTWH(size.width * .6, size.height * .03, size.width * .31, size.height * .72), child: _hand(on)),
+              if (_ring) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: PanelRing(c.accent)))),
             ]),
-          ),
+            const SizedBox(height: 12),
+            // The longest of them keeps the place, so that nothing round it moves.
+            Flexible(flex: low ? 1 : 0, child: words(low: low, Stack(alignment: Alignment.center, children: [
+              says(d.label, !_stopped && !(_done && d.done != null), icon: d.icon),
+              says(stopped, _stopped),
+              if (d.done != null) says(d.done!, _done, icon: A4Icons.check, color: c.success),
+            ]))),
+          ]),
         );
       }),
     );

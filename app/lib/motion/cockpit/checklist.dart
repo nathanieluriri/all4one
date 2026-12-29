@@ -7,7 +7,7 @@ final cockpitChecklist = Control(
   Style.cockpit,
   'checklist',
   words: ['kachi', 'don'],
-  skins: [Skin<StepsData>(CockpitChecklist.new)],
+  skins: [Skin<StepsData>((d) => onlyPanel(CockpitChecklist(d)))],
   film: Film(
     (toy) => StepsData(const ['Download the voice', 'Unpack it', 'Try the first sentence', 'Ready to read'], toy.count, role: toy.role),
     acts: [for (final (i, t) in const [.1, .9, 1.7, 2.7].indexed) (t, (f) => f.toy.count = i + 1)],
@@ -39,6 +39,9 @@ class _CockpitChecklistState extends State<CockpitChecklist> with FxControl, Pai
   final _at = <int, double>{};
   double _t = 0, _idle = 99, _next = 0, _since = -1;
   _Plan? _plan;
+
+  /// Smaller than planned, where there is no room for the height it needs.
+  double _zoom = 1;
 
   StepsData get d => widget.data;
   int get _all => d.steps.length;
@@ -106,10 +109,10 @@ class _CockpitChecklistState extends State<CockpitChecklist> with FxControl, Pai
     Haptic.tick();
     if (strike() == 0) return;
     // Beside the words, not on them.
-    final r = plan.rows[i], key = plan.key(i);
+    final r = plan.rows[i], key = plan.key(i), z = _zoom;
     front
-      ..ticks(key.center, dir: pi * 1.1, n: 3, r: key.width * .72, len: 10, fan: .5, life: .26)
-      ..sfx('kachi', Offset(plan.block.right - b.width * .02, r.top - 4), size: min(88, b.width * .2), rot: -.12, life: .5);
+      ..ticks(key.center * z, dir: pi * 1.1, n: 3, r: key.width * .72 * z, len: 10, fan: .5, life: .26)
+      ..sfx('kachi', Offset(plan.block.right * z - b.width * .02, r.top * z - 4), size: min(88, b.width * .2), rot: -.12, life: .5);
   }
 
   _Row _state(int i) => i < _shown ? _Row.done : (i > _shown || _shown < _to ? _Row.waits : (d.failed ? _Row.failed : _Row.runs));
@@ -140,7 +143,7 @@ class _CockpitChecklistState extends State<CockpitChecklist> with FxControl, Pai
         _screen(deck, crt, f, live);
       }
     });
-    if (_since >= 0 && stage.strength.loud) cutIn(c, art, 'checklist-cutin', Rect.fromLTWH(0, size.height * .3, size.width, size.width * .27), _since - .42, life: 1.4, rail: role.light);
+    if (_since >= 0) cutIn(c, art, 'checklist-cutin', Rect.fromLTWH(0, size.height * .3, size.width, size.width * .27), _since - .42, life: 1.4, rail: role.light);
   }
 
   /// The sheet with a stretch of its sides in it as often as it takes: one stripe high, so nothing breaks, and on each
@@ -285,22 +288,19 @@ class _CockpitChecklistState extends State<CockpitChecklist> with FxControl, Pai
       final w = min(room.maxWidth.isFinite ? room.maxWidth : 340.0, 460.0), old = _plan, plan = old != null && old.same(w, scale, d.steps) ? old : _Plan(w, scale, d.steps);
       if (plan != old) old?.dispose();
       _plan = plan;
-      return Center(
-        heightFactor: 1,
-        child: CustomPaint(
-          size: Size(w, plan.height),
-          painter: FxPainter((c, s) => _paint(c, s, p, plan), frame),
-          child: SizedBox(
-            width: w,
-            height: plan.height,
-            child: Stack(children: [
-              for (var i = 0; i < _all; i++)
-                Positioned.fromRect(
-                  rect: plan.rows[i],
-                  child: Semantics(container: true, label: d.steps[i], checked: i < _to, liveRegion: i == min(_to, _all - 1), value: i == _to ? (d.failed ? Signs.of('caution') : '${_to + 1}/$_all') : null, child: const SizedBox.expand()),
-                ),
-            ]),
-          ),
+      final z = _zoom = min(1.0, room.maxHeight / plan.height);
+      return CustomPaint(
+        painter: FxPainter((c, s) => _paint(c..scale(z), Size(w, plan.height), p, plan), frame),
+        child: SizedBox(
+          width: w * z,
+          height: plan.height * z,
+          child: Stack(children: [
+            for (var i = 0; i < _all; i++)
+              Positioned.fromRect(
+                rect: plan.rows[i].topLeft * z & plan.rows[i].size * z,
+                child: Semantics(container: true, label: d.steps[i], checked: i < _to, liveRegion: i == min(_to, _all - 1), value: i == _to ? (d.failed ? Signs.of('caution') : '${_to + 1}/$_all') : null, child: const SizedBox.expand()),
+              ),
+          ]),
         ),
       );
     });

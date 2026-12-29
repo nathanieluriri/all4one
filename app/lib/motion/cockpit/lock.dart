@@ -7,7 +7,7 @@ final cockpitLock = Control(
   Style.cockpit,
   'lock',
   words: ['gachan', 'kaijo'],
-  skins: [Skin<UnlockData>(CockpitLock.new)],
+  skins: [Skin<UnlockData>((d) => onlyPanel(CockpitLock(d)))],
   film: Film(
     (toy) => UnlockData(open: toy.on, onOpened: () => toy.count++),
     acts: [(.1, (f) => f.toy.on = true), (2.4, (f) => f.toy.on = false)],
@@ -185,19 +185,16 @@ class _CockpitLockState extends State<CockpitLock> with FxControl, Painted {
         final w = min(min(room.maxWidth, room.maxHeight * 760 / 750), 200.0);
         size = Size(w, w / 760 * 750);
       }
-      return Center(
-        heightFactor: 1,
-        child: Semantics(
-          container: true,
-          liveRegion: true,
-          label: Signs.of(_open ? 'right' : 'lock'),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            // Who does not want to watch is in at once.
-            onTapDown: _open ? (_) => _tell() : null,
-            child: CustomPaint(size: size, painter: FxPainter((c, s) => _paint(c, s, p), frame)),
-          ),
+      return Semantics(
+        container: true,
+        liveRegion: true,
+        label: Signs.of(_open ? 'right' : 'lock'),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          // Who does not want to watch is in at once.
+          onTapDown: _open ? (_) => _tell() : null,
+          child: CustomPaint(size: size, painter: FxPainter((c, s) => _paint(c, s, p), frame)),
         ),
       );
     });

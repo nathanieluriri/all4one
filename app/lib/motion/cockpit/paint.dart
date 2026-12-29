@@ -143,6 +143,9 @@ Size panelBox(double aspect, BoxConstraints room, {double most = 460}) {
   return Size(w, w / aspect);
 }
 
+/// Keeps a control as large as its panel, wherever it is worn: what it throws is counted from its own corner.
+Widget onlyPanel(Widget child) => Center(heightFactor: 1, child: child);
+
 /// Draws the page of a control so that its sheet fills [size].
 void onPanel(Canvas c, Art art, String control, Size size, void Function(Deck deck) draw) {
   final page = art.book.page(control)!, sheet = page.parts['$control-sheet']!, deck = Deck(c, art, control, size.width / sheet.width * page.size.width);
@@ -331,10 +334,10 @@ abstract final class PixelText {
 
 // ---------------------------------------------------------------- reactions
 
-/// The two impact drawings, 84 thousandths each: the whole panel in two flat tones, then the other way round. Give it the
+/// The two impact drawings, 84 thousandths each (Calm has none): the whole panel in two flat tones, then the other way round. Give it the
 /// seconds since the hit; it answers false when they are over and [draw] was run as usual.
 bool impactFrames(Canvas c, Rect all, double since, FxColors p, void Function() draw) {
-  if (since < 0 || since >= .168) {
+  if (since < 0 || since >= .168 || !stage.strength.loud) {
     draw();
     return false;
   }
@@ -356,7 +359,7 @@ ui.ImageFilter _tones(Color light, Color dark) {
 /// The slanted band across the panel with a picture in it: it wipes in from the right, stays, and leaves to the left,
 /// while the picture drifts. [t] is the seconds since it began, [life] how long it takes.
 void cutIn(Canvas c, Art art, String name, Rect band, double t, {double life = 1.5, required Color rail}) {
-  if (t < 0 || t >= life) return;
+  if (t < 0 || t >= life || !stage.strength.loud) return;
   final p = (t / life * life * cockpitFps).floor() / (life * cockpitFps), inn = out(span(p, 0, .14)), gone = span(p, .8, 1) * span(p, .8, 1), w = band.width;
   // From the right edge to its place, then the right edge runs after it.
   final left = band.left + lerp(1, 0, inn) * w, right = band.left + lerp(.93, 0, gone) * w, lean = .07 * w;

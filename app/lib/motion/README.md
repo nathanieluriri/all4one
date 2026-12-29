@@ -144,7 +144,7 @@ class _CartoonRadioState extends State<CartoonRadio> with FxControl, Painted {
   List<String> get pictures => const ['radio-0', 'radio-1'];  // only what is really drawn, each one lies in memory
 ```
 
-`art` is null until all of them are decoded, some frames after the first. Until then paint nothing, but have your size and take taps. When the role changes, the old pictures stay until the new ones are there. `arrived()` is called once, for something that has to start by itself. Pictures that nobody holds leave the memory.
+`art` is null until all of them are decoded, some frames after the first. Until then paint nothing, but have your size and take taps. When the role changes, the old pictures stay until the new ones are there; when only your list changes, call `refresh()`. `arrived()` is called once, for something that has to start by itself. Pictures that nobody holds leave the memory.
 
 **Colours.** A picture is painted in violet and turned into amber, red or green when it is drawn, by a matrix in `art.json`; where that was not good enough, a role has a file of its own or a patch. You see nothing of this: `Art` was taken for a role and draws in it. `role:` of a single `place` overrides it. These have no role and are always the same: birds, bulb, trombone, note, check, pen, drop, puff, toast, balloon, the radio that is not picked, the tab that is, hands and shoes. `star-0` and `spark` were painted gold and turn violet in `read`; give them `role: FxRole.listen` if they shall be gold. There is no green: `FxRole.done` shows the violet picture, and `role.light` gives green light in the cockpit. Use `alert` with `FxRole.danger`.
 
@@ -226,7 +226,11 @@ cutIn(c, art, 'launch-cutin', Rect.fromLTWH(0, h * .15, w, h * .5), _since - .42
 | `mount(as:, on:, shadow:)` `write` `signs` `caution` | a part, another picture in its place, elsewhere; a word in a slot; all words of a sheet; the plate |
 | `Screen.draw` | light on a dark glass, `wide` units across. In it `block`, `line`, `warn`, `text` (coarse dots, any language), `snow`; `ink`, `soft`; `flash: true` turns it round |
 | `lamp` `glow` `lit` | a lamp that is on, round or a `cell`; light that falls on a part for a moment; a key lit through its paint |
-| `impactFrames` `cutIn` `shake` | the reactions; when they come is in `cockpit/loading.dart`: hit at 0, word at .16, band from .42 for 1.5 s |
+| `impactFrames` `cutIn` `shake` | the reactions; when they come is in `cockpit/loading.dart`: hit at 0, word at .168, band from .42 for 1.5 s. Calm has no impact and no band |
+| `slam(front, 'don', at)` | the word that falls onto the panel, 2.4 times too large first. Throw it at .168, after the impact |
+| `onlyPanel(control)` `panelBox(aspect, room)` `onPanel(c, art, 'launch', size, (deck) {...})` `PanelRing` | for the skin: the control stays as large as its panel; that size; its page moved so that the sheet fills it; its focus ring |
+| `deck.slice(part, from, to)` | only a piece of a part, for plates that have to be longer or shorter than they were painted (`checklist`, `mode`) |
+| `role.dye` | the light of the role behind the cream of a key, for `lit` |
 | `twelfth(t)` `hash(n)` | twelve drawings a second; the same number for the same `n` |
 | `art.turn(c, 'agent-idle', clip, t, color)` | the hologram. It is only light: draw `well` under it, or it cannot be seen on a light page |
 

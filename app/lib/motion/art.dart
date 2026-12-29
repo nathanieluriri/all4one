@@ -234,7 +234,7 @@ class Art {
       await book.open();
       if (_left) return;
       if (!_taken) _take();
-      await Future.wait([for (final n in names) ?_plate(n)?.coming]);
+      await Future.wait([for (final n in names) if (_plate(n)?.image == null) ?_plate(n)?.coming]);
     } finally {
       ArtBook._busy--;
     }

@@ -176,7 +176,9 @@ class _CockpitLoadingState extends State<CockpitLoading> with FxControl, Painted
         h = room.maxHeight;
         if (h >= 64) w = h * aspect;
       }
-      return Center(heightFactor: 1, child: CustomPaint(size: Size(w, h), painter: FxPainter((c, s) => _paint(c, s, p), frame)));
+      final picture = CustomPaint(size: Size(w, h), painter: FxPainter((c, s) => _paint(c, s, p), frame));
+      // The reel's panel says its own numbers.
+      return Center(heightFactor: 1, child: d is WaitData ? picture : Semantics(container: true, label: _full && d.done != null ? d.done : d.label, value: d.value == null || _full ? null : '${(d.value! * 100).floor()}%', child: picture));
     });
   }
 }
