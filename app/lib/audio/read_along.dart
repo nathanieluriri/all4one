@@ -26,6 +26,8 @@ class Lyrics {
   /// of the text.
   final bool exact, fromEbook;
 
+  late final String whole = paras.join('\n');
+
   int wordAt(int ms) {
     var lo = 0, hi = words.length - 1;
     while (lo < hi) {
@@ -122,7 +124,7 @@ bool loadAnchors(Pairing pair, int n) {
 /// Lyrics made by the speech model, for audiobooks with no ebook.
 Lyrics? lyricsFromSpeech(Library lib, Item audio, int n) {
   final row = lib.store.words(audio.id, n);
-  if (row == null || row.$1 != 'heard' || row.$2.isEmpty) return null;
+  if (row == null || !const {'heard', 'told'}.contains(row.$1) || row.$2.isEmpty) return null;
   final paras = <StringBuffer>[StringBuffer()];
   final words = <SungWord>[];
   var last = 0;

@@ -1,54 +1,64 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
+import 'package:all4one/audio/phrases.dart';
+import 'package:all4one/audio/read_along.dart';
 import 'package:all4one/buddy/buddy.dart';
-import 'package:all4one/theme/tokens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+Lyrics _lyrics(String text, {Map<int, int> pauses = const {}}) {
+  final words = <SungWord>[];
+  var at = 0;
+  for (final (i, m) in RegExp(r'\S+').allMatches(text).indexed) {
+    words.add(SungWord(0, m.start, m.end, at, at + 300));
+    at += 300 + (pauses[i] ?? 40);
+  }
+  return Lyrics([text], words, exact: true, fromEbook: false);
+}
+
 void main() {
-  test('planted feet keep still between steps and never cross the ink', () {
-    for (final s in [Species.silk, Species.pip]) {
-      final w = Walker(s)..scale = 1;
-      w.ink = (x, {required above}) => above ? 82.0 : 118.0;
-      w.place(const Offset(100, 100));
-      var still = 0;
-      List<Offset> feet() => [for (final f in w.pose.feet) f + w.at];
-      var last = feet();
-      for (var i = 0; i < 240; i++) {
-        w.step(1 / 60, Offset(100 + i * 1.2, 100));
-        final now = feet();
-        for (var k = 0; k < now.length; k++) {
-          if ((now[k] - last[k]).distance < .01) still++;
-          expect(now[k].dy, inInclusiveRange(84.9, 115.1));
-        }
-        last = now;
+  test('walks to the word, jumps to the next line and rests when paused', () {
+    for (final s in Species.values) {
+      final w = Walker(s)..size = 48;
+      w.place(const Offset(20, 100));
+      for (var i = 0; i < 120; i++) {
+        w.step(1 / 60, Offset(20 + i * 1.5, 100));
       }
-      expect(still, greaterThan(240));
-      expect((w.at.dx - 386).abs(), lessThan(14));
+      expect((w.at.dx - 200).abs(), lessThan(40));
+      w.step(1 / 60, const Offset(20, 140));
+      expect(w.hopping, isTrue);
+      for (var i = 0; i < 90; i++) {
+        w.step(1 / 60, const Offset(20, 140), awake: false);
+      }
+      expect(w.at, const Offset(20, 140));
+      expect(w.resting, isTrue);
     }
   });
 
-  test('draws', () async {
-    final out = Platform.environment['A4_PICTURE'];
-    if (out == null) return;
-    final rec = ui.PictureRecorder(), c = Canvas(rec);
-    c.drawRect(const Rect.fromLTWH(0, 0, 1200, 900), Paint()..color = A4Colors.night.canvas);
-    for (final (i, s) in Species.values.indexed) {
-      for (var k = 0; k < 3; k++) {
-        c
-          ..save()
-          ..translate(200 + k * 400, 90 + i * 170)
-          ..scale(4);
-        final p = Pose(s, rail: s == Species.silk && k == 2)
-          ..time = k * .4
-          ..travel = k * 5
-          ..moving = k / 2;
-        paintBuddy(c, p, A4Colors.night, ring: k == 2 ? A4Colors.night.canvas : null);
-        c.restore();
+  testWidgets('every buddy has its pictures', (t) async {
+    await t.runAsync(() async {
+      for (final s in Species.values) {
+        final b = await BuddySheet.load(s);
+        for (final k in ['walk', 'idle', 'listen', 'air', 'sleep', 'turn']) {
+          expect(b.count(k), greaterThan(3), reason: '$s $k');
+        }
       }
+    });
+  });
+
+  test('lines break where a reader breathes', () {
+    List<String> cut(Lyrics l) => [for (final p in phrasesOf(l)) p.text];
+    expect(cut(_lyrics('Call me Ishmael. Some years ago, never mind how long precisely, having little or no money in my purse, I thought I would sail about a little.')), [
+      'Call me Ishmael.',
+      'Some years ago, never mind how long precisely,',
+      'having little or no money in my purse,',
+      'I thought I would sail about a little.',
+    ]);
+    expect(cut(_lyrics('the wind was cold and nobody spoke', pauses: {3: 1200})), ['the wind was cold', 'and nobody spoke']);
+    for (final p in phrasesOf(_lyrics('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'))) {
+      expect(p.text.length, lessThan(73));
+      expect(p.text.substring(p.spots.first.$1, p.spots.first.$2), isNot(contains(' ')));
     }
-    final img = await rec.endRecording().toImage(1200, 900);
-    File(out).writeAsBytesSync((await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
+    final narrow = phrasesOf(_lyrics('However little known the feelings or views of such a man may be on his first entering a neighbourhood'), most: 260, wide: (t) => t.length * 10);
+    expect([for (final p in narrow) p.text], everyElement(hasLength(lessThan(27))));
+    expect(narrow.length, lessThan(7));
   });
 }

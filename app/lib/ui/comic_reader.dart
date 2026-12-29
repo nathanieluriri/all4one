@@ -900,13 +900,13 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
             onPrevious: many ? () => _go(_parts[_parts[_part].a == _p ? max(0, _part - 1) : _part].a) : () => _go(0),
             onNext: many ? (_part + 1 < _parts.length ? () => _go(_parts[_part + 1].a) : null) : () => _go(_spread(count - 1).first),
             tools: [
-              Tool(A4Icons.smartphone, 'Reading mode', () => _openLook(0)),
-              Tool(A4Icons.crop, look.crop ? 'Show the borders' : 'Crop borders', () {
+              Tool(A4Icons.smartphone, 'Mode', () => _openLook(0), tip: 'Reading mode'),
+              Tool(A4Icons.crop, look.crop ? 'Uncrop' : 'Crop', () {
                 _set('crop', !look.crop);
                 showNote(look.crop ? 'Blank borders are trimmed' : 'Whole pages are shown');
               }, color: look.crop ? c.accent : null),
               Tool(A4Icons.rotate3d, 'Rotation', _rotate),
-              Tool(A4Icons.settings, 'More settings', () => _openLook(1)),
+              Tool(A4Icons.settings, 'Settings', () => _openLook(1)),
             ],
           ),
         ]),

@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../audio/matcher.dart';
 import '../audio/media_keys.dart';
+import '../audio/live.dart';
 import '../audio/narrator.dart';
 import '../audio/packs.dart';
 import '../audio/player.dart';
@@ -64,7 +65,8 @@ class App {
     if (old != null) unawaited(old.pause());
   }
 
-  late final mediaKeys = MediaKeys(lib, sound);
+  late final live = Live(lib, settings, p.join(dir, 'art'));
+  late final mediaKeys = MediaKeys(lib, sound, live);
 
   final navigator = GlobalKey<NavigatorState>();
   BuildContext get rootContext => navigator.currentContext!;

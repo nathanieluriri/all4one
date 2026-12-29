@@ -24,9 +24,15 @@ class Settings extends ChangeNotifier {
 
   void set(String key, Object? value) {
     if (_v[key] == value) return;
+    note(key, value);
+    notifyListeners();
+  }
+
+  /// Remembers something that nothing on the screen depends on.
+  void note(String key, Object? value) {
+    if (_v[key] == value) return;
     value == null ? _v.remove(key) : _v[key] = value;
     _store.setSetting(key, value);
-    notifyListeners();
   }
 
   Object? raw(String key) => _v[key];
@@ -45,7 +51,7 @@ class Settings extends ChangeNotifier {
   String get dateFormat => _get('dateFormat', 'd MMM y');
   bool get incognito => _get('incognito', false);
   bool get hideUnsortedTip => _get('hideUnsortedTip', false);
-  bool get sortImports => _get('sortImports', false);
+  bool get sortImports => _get('sortImports', true);
   String get librarySort => _get('librarySort', 'opened');
   Set<String> get libraryFilter => Set.of((_get<List<dynamic>>('libraryFilter', const [])).cast<String>());
   bool get finishedNotice => _get('finishedNotice', true);
@@ -83,8 +89,13 @@ class Settings extends ChangeNotifier {
 
   bool get buddyOn => _get('buddyOn', true);
   String get buddy => _get('buddy', 'silk');
-  String get buddySize => _get('buddySize', 'small');
+  String get buddySize => _get('buddySize', 'medium');
   bool get buddyReduceMotion => _get('buddyReduceMotion', true);
+
+  bool get liveProgress => _get('liveProgress', true);
+
+  /// Minutes after midnight, or null when no reminder is wanted.
+  int? get nudgeAt => _get<int?>('nudgeAt', null);
 
   /// Unlocks what Pro will hold, without a purchase. Nothing is sold yet.
   bool get proPreview => _get('proPreview', false);

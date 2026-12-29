@@ -1,265 +1,196 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' as ui;
 
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../theme/icon.dart';
-import '../theme/tokens.dart';
-import 'shapes.g.dart';
+enum Species {
+  silk('Silk', 'A fluffy jumping spider', .97, .27),
+  pip('Pip', 'A curious little gecko', 1.0, .23),
+  inko('Inko', 'A bookworm with glasses', .8, .04),
+  tako('Tako', 'An octopus, all arms', .55, .2),
+  lumen('Lumen', 'A firefly that lights the way', 0, 0);
 
-enum Species { silk, pip, inko, tako, lumen }
+  const Species(this.title, this.line, this.stride, this.sole);
+  final String title, line;
 
-Species speciesOf(String name) => Species.values.firstWhere((s) => s.name == name, orElse: () => Species.silk);
+  /// How far one round of steps goes, in body lengths of the 3D model. The
+  /// firefly beats its wings by the clock instead.
+  final double stride;
 
-/// One leg at the size it has next to 24 px text, measured from the middle of
-/// the body.
-class Leg {
-  const Leg(this.hip, this.rest, this.upper, this.lower, this.bend, this.group);
-  final Offset hip, rest;
-  final double upper, lower, bend;
-  final int group;
+  /// How far the feet nearest to the reader reach below the middle ones.
+  final double sole;
+  bool get flies => stride == 0;
 }
 
-const _silk = [
-  Leg(Offset(6, -3.2), Offset(32.8, -12), 22.2, 12.9, -1, 0),
-  Leg(Offset(3.9, -5.5), Offset(13.8, -12), 11.1, 7.2, -1, 1),
-  Leg(Offset(-4.9, -5.5), Offset(-16.7, -12), 11.2, 7.3, 1, 0),
-  Leg(Offset(-7.1, -3.3), Offset(-37.9, -12), 22.4, 13.1, 1, 1),
-  Leg(Offset(6.1, 3), Offset(31.8, 12.1), 22.2, 11.8, 1, 1),
-  Leg(Offset(3.9, 5.4), Offset(18.5, 12.3), 10.5, 6.7, 1, 0),
-  Leg(Offset(-4.9, 5.3), Offset(-17.6, 12.1), 10.3, 6.4, -1, 1),
-  Leg(Offset(-7.1, 3), Offset(-35.8, 12.2), 22.3, 11.9, -1, 0),
-];
+Species speciesOf(String name) => Species.values.asNameMap()[name] ?? Species.silk;
 
-/// On the player's rail there is more room above and below.
-const _silkRail = [
-  Leg(Offset(9, -9.2), Offset(36.6, -13), 12.7, 20.5, 1, 0),
-  Leg(Offset(1.6, -8.6), Offset(12.6, -20.6), 6.6, 12.3, 1, 1),
-  Leg(Offset(1.6, -8.6), Offset(-10.4, -20.6), 6.6, 13.2, -1, 0),
-  Leg(Offset(-7.6, -11), Offset(-34.4, -12.6), 11, 20.4, -1, 1),
-  Leg(Offset(9, 9.2), Offset(36.6, 13), 12.7, 20.5, -1, 1),
-  Leg(Offset(1.6, 8.6), Offset(12.6, 20.6), 6.6, 12.3, -1, 0),
-  Leg(Offset(1.6, 8.6), Offset(-10.4, 20.6), 6.6, 13.2, 1, 1),
-  Leg(Offset(-7.6, 11), Offset(-34.4, 12.6), 11, 20.4, 1, 0),
-];
+class _Shot {
+  const _Shot(this.from, this.to);
 
-const _pip = [
-  Leg(Offset(7.3, -1.7), Offset(26, -3.3), 9.2, 13.2, -1, 0),
-  Leg(Offset(7.3, 1.6), Offset(24.4, 2.1), 9.2, 11.3, 1, 1),
-  Leg(Offset(-15.9, -1.4), Offset(-26.2, -2.8), 8.6, 10.5, 1, 1),
-  Leg(Offset(-15.4, 1), Offset(-23.2, 1.7), 8.4, 10.4, -1, 0),
-];
-
-List<Leg> legsOf(Species s, {bool rail = false}) => switch (s) {
-      Species.silk => rail ? _silkRail : _silk,
-      Species.pip => _pip,
-      _ => const [],
-    };
-
-/// Everything needed to draw a buddy at one moment. Feet are measured from the
-/// body, at text size 24.
-class Pose {
-  Pose(this.species, {this.travel = 0, this.time = 0, this.moving = 0, this.rail = false, List<Offset>? feet})
-      : feet = feet ?? [for (final l in legsOf(species, rail: rail)) l.rest];
-  final Species species;
-  final bool rail;
-  double travel, time, moving;
-  List<Offset> feet;
+  /// The part of the sheet, and where it goes for a buddy of size 1 that
+  /// stands at 0, 0.
+  final Rect from, to;
 }
 
-Offset _knee(Offset hip, Offset foot, double a, double b, double bend) {
-  final d = foot - hip;
-  final len = d.distance.clamp(.01, a + b - .01);
-  final along = (a * a - b * b + len * len) / (2 * len);
-  final h = sqrt(max(0, a * a - along * along));
-  final u = d / d.distance;
-  return hip + u * along + Offset(-u.dy, u.dx) * -h * bend;
-}
+/// All the pictures of one buddy, made from its 3D model by tool/buddies.
+class BuddySheet {
+  BuddySheet._(this.image, this._shots, this.unit);
+  final ui.Image image;
+  final Map<String, List<_Shot>> _shots;
 
-final _tail = parseSvgPath(pipTail);
-final _arms = [for (final (_, path) in takoArms) parseSvgPath(path)];
+  /// One unit of the model for a buddy of size 1.
+  final double unit;
 
-/// Draws [p] around the origin, facing right. [ring] leaves a thin gap around
-/// the body where it lies over something, as on the player's rail.
-void paintBuddy(Canvas c, Pose p, A4Colors colors, {Color? ring}) {
-  final body = Paint()..color = colors.listen;
-  final dark = Paint()..color = Dye.amber700;
-  final paper = Paint()..color = Dye.paper;
-  final ink = Paint()..color = Dye.ink;
-  void ball(double x, double y, double w, double h, Paint f) => c.drawOval(Rect.fromCenter(center: Offset(x, y), width: w, height: h), f);
-  void eye(double x, double y, double d) {
-    ball(x, y, d, d, paper);
-    ball(x + d * .22, y - d * .02, d * .55, d * .55, ink);
+  static Future<BuddySheet> load(Species s) async {
+    final j = jsonDecode(await rootBundle.loadString('assets/buddies/${s.name}.json')) as Map<String, dynamic>;
+    final all = j['shots'] as Map<String, dynamic>;
+    final first = ((all['idle'] as List).first as List).cast<num>();
+    // Wings take up room, but they don't make a buddy big.
+    final mass = sqrt(first[2] * first[3]) * (s.flies ? .78 : 1);
+    final sharp = WidgetsBinding.instance.platformDispatcher.views.fold(1.0, (a, v) => max(a, v.devicePixelRatio));
+    final data = await ui.ImmutableBuffer.fromAsset('assets/buddies/${s.name}.webp');
+    final about = await ui.ImageDescriptor.encoded(data);
+    final k = min(1.0, max(200, 92 * sharp) / mass);
+    final codec = await about.instantiateCodec(targetWidth: (about.width * k).round());
+    final image = (await codec.getNextFrame()).image;
+    final shrink = image.width / about.width;
+    codec.dispose();
+    about.dispose();
+    data.dispose();
+    final x = j['x'] as num, y = j['y'] as num;
+    return BuddySheet._(image, {
+      for (final MapEntry(:key, :value) in all.entries)
+        key: [
+          for (final f in value as List)
+            if ((f as List).cast<num>() case [final a, final b, final w, final h, final l, final t])
+              _Shot(Rect.fromLTWH(a * shrink, b * shrink, w * shrink, h * shrink), Rect.fromLTWH((l - x) / mass, (t - y) / mass, w / mass, h / mass)),
+        ],
+    }, (j['unit'] as num) / mass);
   }
 
-  void cut(double x, double y, double w, double h) {
-    if (ring != null) ball(x, y, w + 4, h + 4, Paint()..color = ring);
+  int count(String kind) => _shots[kind]?.length ?? 0;
+  Rect box(String kind) => _shots[kind]!.first.to;
+
+  void draw(Canvas c, String kind, double phase, {double alpha = 1, bool blend = false}) {
+    final l = _shots[kind]!, at = (phase % 1) * l.length, i = at.floor() % l.length;
+    void one(int i, double a) => c.drawImageRect(image, l[i].from, l[i].to, Paint()
+      ..filterQuality = FilterQuality.medium
+      ..color = Color.fromRGBO(0, 0, 0, a));
+    final rest = at - i;
+    final (shut, share) = _blinks[kind] ?? (-9, 0.0);
+    // Eyes shut in an instant: that picture is never melted into the others.
+    if (blend && i == shut && rest < share) return one(i, alpha);
+    if (blend && (i == shut || i == shut - 1)) {
+      one(shut - 1, alpha);
+      return one(shut + 1, alpha * (rest + (i == shut ? 1 : 0)) / 2);
+    }
+    one(i, alpha);
+    if (blend && rest > .02) one((i + 1) % l.length, alpha * rest);
   }
 
-  void bone(Offset a, Offset b, double w, [Paint? f]) => c.drawLine(
-      a,
-      b,
-      Paint()
-        ..color = (f ?? body).color
-        ..strokeWidth = w
-        ..strokeCap = StrokeCap.round);
+  /// The picture with shut eyes, and for how much of its time it shows.
+  static const _blinks = {'idle': (8, .42), 'listen': (4, .7)};
+}
 
-  final legs = legsOf(p.species, rail: p.rail);
-  final sway = sin(p.travel * .22);
-  switch (p.species) {
-    case Species.silk:
-      for (final (i, l) in legs.indexed) {
-        final reach = l.upper + l.lower - .3, d = p.feet[i] - l.hip;
-        final foot = d.distance > reach ? l.hip + d / d.distance * reach : p.feet[i], k = _knee(l.hip, foot, l.upper, l.lower, l.bend);
-        bone(l.hip, k, 2.25);
-        bone(k, foot, 1.8);
-      }
-      cut(-8, -.1, 22.5, 19.5);
-      ball(-8, -.1, 22.5, 19.5, body);
-      ball(-9.6, -.2, 7.8, 6.6, dark);
-      cut(7, -.2, 15, 13.8);
-      ball(7, -.2, 15, 13.8, body);
-      eye(8.5, -2.9, 5.7);
-      eye(11.8, 1.6, 4.8);
-    case Species.pip:
-      c
-        ..save()
-        ..translate(-23, 2)
-        ..rotate(sway * .12 * p.moving)
-        ..translate(-43.6, -8.8)
-        ..scale(.677)
-        ..drawPath(_tail, body)
-        ..restore();
-      for (final (i, l) in legs.indexed) {
-        final reach = l.upper + l.lower - .3, d = p.feet[i] - l.hip;
-        final foot = d.distance > reach ? l.hip + d / d.distance * reach : p.feet[i], k = _knee(l.hip, foot, l.upper, l.lower, l.bend);
-        bone(l.hip, k, 3.9);
-        bone(k, foot, 3.1);
-        final d2 = foot - k, a = atan2(d2.dy, d2.dx);
-        for (final fan in const [-.55, 0.0, .55]) {
-          ball(foot.dx + cos(a + fan) * 4.8, foot.dy + sin(a + fan) * 4.8, 4.5, 4.5, body);
-        }
-      }
-      cut(-4.6, -.1, 37.2, 16.4);
-      ball(-4.6, -.1, 37.2, 16.4, body);
-      for (final x in const [-13.5, -4.6, 4.4]) {
-        ball(x, -.1, 4.2, 4.2, dark);
-      }
-      cut(19.2, -.1, 20.8, 15.5);
-      ball(19.2, -.1, 20.8, 15.5, body);
-      eye(22.2, -4.5, 6);
-      eye(22.2, 4.4, 6);
-    case Species.inko:
-      // An inchworm: the back catches up as the arch rises, then the front reaches.
-      final arch = (.55 + .45 * cos(p.travel * .3)) * 9;
-      final half = 21.4 + (9 - arch) * .55;
-      double top(double t) => -sin(t * pi) * arch;
-      final head = Offset(half + 5, 1 + top(.96) * .3);
-      for (var i = 0; i < 8; i++) {
-        final t = i / 7;
-        ball(-half + t * half * 2, 3.8 + top(t), 9.1, 9.1, body);
-      }
-      cut(head.dx, head.dy + 1, 11.4, 11.4);
-      ball(head.dx, head.dy + 1, 11.4, 11.4, body);
-      for (final x in const [.7, 3.3]) {
-        ball(head.dx + x, head.dy + 1.2, 3.4, 3.4, paper);
-        ball(head.dx + x + .5, head.dy + 1.5, 1.9, 1.9, ink);
-        c.drawCircle(
-            Offset(head.dx + x, head.dy + 1.2),
-            2.15,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = .9
-              ..color = Dye.ink);
-      }
-    case Species.tako:
-      final bob = sin(p.time * 2.2) * .5;
-      c
-        ..save()
-        ..translate(0, bob);
-      for (var i = 0; i < 8; i++) {
-        final ((x, y), _) = takoArms[i % 4];
-        final turn = sin(p.time * 3 + i * 1.3) * (.05 + .1 * p.moving);
-        c
-          ..save()
-          ..scale(i < 4 ? 1 : -1, 1)
-          ..rotate(turn)
-          ..translate(x, y - 2)
-          ..drawPath(_arms[i % 4], body)
-          ..restore();
-      }
-      cut(0, -2, 18.8, 15.2);
-      ball(0, -2, 18.8, 15.2, body);
-      ball(-2.6, -6.2, 4.5, 3, Paint()..color = Dye.amber500);
-      ball(-3.2, -1.2, 4.1, 3.8, paper);
-      ball(-2.8, -1.1, 2.2, 2.1, ink);
-      ball(3.2, -1.2, 4.1, 3.8, paper);
-      ball(3.6, -1.1, 2.2, 2.1, ink);
-      c.restore();
-    case Species.lumen:
-      final beat = .62 + .38 * sin(p.time * (14 + 10 * p.moving)).abs();
-      final glow = .28 + .14 * (sin(p.time * 2.4) * .5 + .5);
-      c
-        ..save()
-        ..translate(0, sin(p.time * 2.8) * 1.1);
-      ball(-12.5, 1, 16.2, 16.2, Paint()..color = colors.listen.withValues(alpha: glow));
-      void wing(double x, double y, double turn) {
-        c
-          ..save()
-          ..translate(x, y)
-          ..rotate(turn)
-          ..scale(1, beat);
-        ball(6.5, -3.85, 13, 7.7, Paint()..color = Dye.paper.withValues(alpha: .85));
-        c.restore();
-      }
+/// Holds the pictures of the buddy in use and lets go of the others.
+class BuddyShelf extends ChangeNotifier {
+  /// Waits for the pictures. They may be let go again a few seconds later.
+  Future<BuddySheet?> need(Species s) async {
+    for (var i = 0; i < 200 && of(s) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+    return _ready[s];
+  }
 
-      wing(-9.6, 5.5 - 6.4 * .4, -32 * pi / 180 - .4);
-      wing(2.6, -2.6, 32 * pi / 180 - .5);
-      ball(-12.5, 1, 11.2, 11.2, Paint()..color = Dye.amber300);
-      ball(0, 1.6, 14.4, 8.1, dark);
-      ball(10, 1.2, 6.9, 6.9, dark);
-      ball(11.2, .6, 3.2, 3.2, paper);
-      ball(11.6, .7, 1.7, 1.7, ink);
-      c.restore();
+  final _ready = <Species, BuddySheet>{};
+  final _busy = <Species>{};
+  final _used = <Species, DateTime>{};
+  Timer? _tidy;
+
+  BuddySheet? of(Species s) {
+    _used[s] = DateTime.now();
+    if (_ready[s] case final sheet?) return sheet;
+    if (_busy.add(s)) {
+      BuddySheet.load(s).then((sheet) {
+        _ready[s] = sheet;
+        notifyListeners();
+        _tidy ??= Timer.periodic(const Duration(seconds: 4), (_) => _sweep());
+      }).catchError((Object e) {
+        debugPrint('buddy: $e');
+        // Another try may work, but not at once.
+        Timer(const Duration(seconds: 5), () => _busy.remove(s));
+      });
+    }
+    return null;
+  }
+
+  void _sweep() {
+    if (_ready.length > 1) {
+      final keep = _ready.keys.reduce((a, b) => _used[a]!.isAfter(_used[b]!) ? a : b);
+      for (final s in _ready.keys.toList()) {
+        if (s == keep || DateTime.now().difference(_used[s]!).inSeconds < 4) continue;
+        _ready.remove(s)!.image.dispose();
+        _busy.remove(s);
+      }
+    }
+    if (_ready.length < 2) {
+      _tidy?.cancel();
+      _tidy = null;
+    }
   }
 }
 
-class _Foot {
-  Offset at = Offset.zero, from = Offset.zero, to = Offset.zero;
-  double t = 1;
-  bool get stepping => t < 1;
-}
+final buddyShelf = BuddyShelf();
 
-/// Moves a buddy after a target: the body eases along, planted feet step when
-/// they fall behind, half of them at a time.
+/// Moves a buddy after a target. It walks along a line, jumps to the next one,
+/// looks around when there is nothing to do and falls asleep after a while.
 class Walker extends ChangeNotifier {
-  Walker(this.species, {this.rail = false}) {
-    _feet = [for (final _ in legsOf(species, rail: rail)) _Foot()];
-    pose = Pose(species, rail: rail);
-  }
-
+  Walker(this.species, {this.listens = false});
   final Species species;
-  final bool rail;
-  late final List<_Foot> _feet;
-  late final Pose pose;
+
+  /// Whether it puts its headphones on while standing still.
+  final bool listens;
+
+  /// Where the feet are.
   Offset at = Offset.zero;
-  double scale = 1;
+
+  /// About the width and height of the body.
+  double size = 48;
   bool shown = false;
 
-  Offset _dropFrom = Offset.zero;
-  double _drop = 1;
+  String _kind = 'idle';
+  double _phase = 0, _since = 0, _clock = 0;
+  double _v = 0, _still = 9, _steps = 0, _squash = 0, _lift = 0;
+  double _face = 1, _turn = 1;
+  Offset _from = Offset.zero, _to = Offset.zero;
+  double _hop = 1, _hopLength = .4, _hopHigh = 0;
+  bool _pop = false;
+  double _held = 0;
 
-  /// The nearest ink above and below a point, or null where there is none.
-  double? Function(double x, {required bool above})? ink;
+  bool get resting => _hop >= 1 && _turn >= 1 && _squash.abs() < .01 && _still > .3;
+  bool get hopping => _hop < 1;
+
+  /// Where a jump started, where it ends and how far it got.
+  double get hopFrom => _from.dy;
+  double get hopTo => _to.dy;
+  double get hopPart => _pop ? (_hop < _gone ? 0 : 1) : Curves.easeInOut.transform(_hop);
+
+  /// The moment of a jump out of sight when it is at neither end.
+  static const _gone = .40;
+
+  /// How far its nearest feet reach below [at].
+  double get sole => species.sole * (buddyShelf.of(species)?.unit ?? .4) * size;
 
   void place(Offset p) {
     at = p;
-    _drop = 1;
-    for (final (i, l) in legsOf(species, rail: rail).indexed) {
-      _feet[i]
-        ..at = _rest(l)
-        ..t = 1;
-    }
-    _settle();
+    _v = 0;
+    _hop = 1;
+    _lift = 0;
+    _still = 9;
     shown = true;
     notifyListeners();
   }
@@ -270,144 +201,326 @@ class Walker extends ChangeNotifier {
     notifyListeners();
   }
 
-  Offset _rest(Leg l, [double lead = 0]) {
-    final x = at.dx + l.rest.dx * scale + lead;
-    var y = at.dy + l.rest.dy * scale;
-    final up = l.rest.dy < 0, stop = species == Species.silk ? 3.0 : 4.0;
-    final edge = ink?.call(x, above: up);
-    if (edge != null) y = up ? max(y, edge + stop * scale) : min(y, edge - stop * scale);
-    return Offset(x, y);
+  /// Comes into sight on the spot.
+  void appear(Offset p) {
+    place(p);
+    _leap(p, .5, size * .16, pop: true);
+    _hop = _gone;
   }
 
-  void _settle() {
-    pose.feet = [for (final f in _feet) (f.at - at) / scale];
+  /// Jumps to a place nearby.
+  void leap(Offset to) => _leap(to, .46, size * .42);
+
+  /// A jump on the spot, for when someone taps it.
+  void cheer({double high = .55}) {
+    if (_hop < 1) return;
+    _leap(at, .55, size * high);
   }
 
-  /// [target] is where the body should be. [dt] is in seconds.
-  void step(double dt, Offset target) {
+  void _leap(Offset to, double length, double high, {bool pop = false}) {
+    _pop = pop;
+    _from = at;
+    _to = to;
+    _hop = 0;
+    _hopLength = length;
+    _hopHigh = high;
+    _v = 0;
+    if (!species.flies) _squash = 1;
+    if (!pop && (to.dx - at.dx).abs() > size) _face = to.dx < at.dx ? -1 : 1;
+  }
+
+  /// [target] is where the feet should be. [dt] is in seconds. [awake] is false
+  /// while the book is paused. With more [pull] it hurries.
+  void step(double dt, Offset target, {bool awake = true, double pull = 11}) {
     if (dt <= 0) return;
     if (!shown) return place(target);
-    pose.time += dt;
-    final before = at;
-    if ((target.dy - at.dy).abs() > 6 && _drop >= 1) {
-      _dropFrom = at;
-      _drop = 0;
-    }
-    if (_drop < 1) {
-      // Over to the start of the next line.
-      _drop = min(1, _drop + dt / .3);
-      at = Offset.lerp(_dropFrom, target, Curves.easeInOut.transform(_drop))!;
-      for (final (i, l) in legsOf(species, rail: rail).indexed) {
-        _feet[i]
-          ..at = Offset.lerp(_feet[i].at, _rest(l), min(1, dt * 14 + (_drop >= 1 ? 1 : 0)))!
-          ..t = 1;
+    _clock += dt;
+    _squash *= exp(-dt / .07);
+    final sheet = buddyShelf.of(species);
+    if (_hop < 1) {
+      _hop = min(1, _hop + dt / _hopLength);
+      // It lands where it was going, and jumps again if the words moved on.
+      _to = Offset(target.dx + (_to.dx - target.dx) * exp(-dt * 16), _to.dy);
+      at = Offset.lerp(_from, _to, hopPart)!;
+      if (_pop) {
+        if (hopPart == 1) _face = 1;
+        final far = _hop < _gone ? _hop / _gone : 1 - (_hop - _gone) / (1 - _gone);
+        _lift = far * far * _hopHigh;
+      } else {
+        _lift = sin(_hop * pi) * _hopHigh;
       }
-      pose.moving = 1;
+      if (_hop >= 1) {
+        _lift = 0;
+        _still = .1;
+        _squash = species.flies ? 0 : 1;
+      }
     } else {
-      at = Offset(at.dx + (target.dx - at.dx) * (1 - exp(-dt / .09)), at.dy + (target.dy - at.dy) * (1 - exp(-dt / .05)));
-      final v = (at.dx - before.dx) / dt;
-      pose
-        ..travel += (at.dx - before.dx).abs() / scale
-        ..moving = pose.moving + ((v.abs() > 4 * scale ? 1 : 0) - pose.moving) * min(1, dt * 8);
-      final legs = legsOf(species, rail: rail);
-      final idle = !_feet.any((f) => f.stepping);
-      double behind(int i) {
-        final hip = at + legs[i].hip * scale;
-        final far = (_feet[i].at - hip).distance > (legs[i].upper + legs[i].lower) * scale * .99;
-        return (_feet[i].at - _rest(legs[i])).distance / scale + (far ? 6 : 0);
-      }
-
-      if (idle && legs.isNotEmpty) {
-        var worst = 0;
-        for (var i = 1; i < legs.length; i++) {
-          if (behind(i) > behind(worst)) worst = i;
-        }
-        if (behind(worst) > 7) {
-          for (final (i, l) in legs.indexed) {
-            if (l.group != legs[worst].group || behind(i) < 2.5) continue;
-            _feet[i]
-              ..from = _feet[i].at
-              ..to = _rest(l, (v * .1).clamp(-9 * scale, 9 * scale))
-              ..t = 0;
+      final far = target - at;
+      if (far.dx.abs() > size * (far.dy.abs() > 3 ? 1.6 : 9)) {
+        // Right across the page it would run over the words, so it hops out of
+        // sight at one end and in at the other.
+        _leap(target, .34, size * .3, pop: true);
+      } else if (far.dy.abs() > 3) {
+        _leap(target, (.26 + far.distance / 1600).clamp(.28, .42), size * (species.flies ? .08 : far.dy > 3 ? .18 : .42));
+      } else {
+        final w = pull;
+        final d = at.dx - target.dx, k = (_v + w * d) * dt, e = exp(-w * dt);
+        final x = target.dx + (d + k) * e;
+        _v = (_v - w * k) * e;
+        final went = x - at.dx;
+        at = Offset(x, target.dy);
+        if (_v.abs() > size * .10) {
+          _still = 0;
+          final way = _v < 0 ? -1.0 : 1.0;
+          if (way != _face && _turn >= 1 && _v.abs() > size * .4) {
+            _face = way;
+            _turn = 0;
+          }
+        } else {
+          _still += dt;
+          // Back to facing the text once it stands.
+          if (_face < 0 && _still > .35 && _turn >= 1) {
+            _face = 1;
+            _turn = 0;
           }
         }
-      }
-      for (final (i, l) in legs.indexed) {
-        final f = _feet[i];
-        if (!f.stepping) continue;
-        f.t = min(1, f.t + dt / .12);
-        final lift = sin(f.t * pi) * 4 * scale * (l.rest.dy < 0 ? 1 : -1);
-        f.at = Offset.lerp(f.from, f.to, Curves.easeOut.transform(f.t))!.translate(0, lift);
+        final stride = max(.3, species.stride) * (sheet?.unit ?? .4) * size;
+        _steps += min(went.abs() / stride, dt * 3);
       }
     }
-    _settle();
+    _held = awake ? 0 : _held + dt;
+    _turn = min(1, _turn + dt / .22);
+    final (kind, phase) = _now(awake);
+    if (kind != _kind) {
+      // A little squash covers the change from one pose to the next.
+      if (!species.flies && _squash < .35) _squash = .35;
+      _kind = kind;
+      _since = _clock;
+    }
+    _phase = kind == _kind && !const {'walk', 'air'}.contains(kind) ? _loop(kind) : phase;
     notifyListeners();
   }
 
-  Rect get bounds => Rect.fromCenter(center: at, width: 84 * scale, height: 30 * scale);
+  double _loop(String kind) => (_clock - _since) / switch (kind) { 'listen' => 3.4, 'sleep' => 4.6, _ => 5.6 };
+
+  (String, double) _now(bool awake) {
+    if (species.flies && (_hop < 1 || _still < .3)) return ('walk', _clock * 1.6);
+    if (_hop < 1) return ('air', _hop * .999);
+    if (_still < .16) return ('walk', _steps);
+    if (!awake && _held > 40) return ('sleep', 0);
+    return (listens && awake ? 'listen' : 'idle', 0);
+  }
+
+  /// How far it reaches to either side of its feet.
+  double get half {
+    final sheet = buddyShelf.of(species);
+    if (sheet == null) return size * .7;
+    final a = sheet.box('walk'), b = sheet.box('listen');
+    return size * max(max(-a.left, a.right), max(-b.left, b.right));
+  }
+
+  /// The space it takes up on the page.
+  Rect get bounds {
+    final b = buddyShelf.of(species)?.box('idle') ?? const Rect.fromLTRB(-.7, -.8, .7, .1);
+    return Rect.fromLTRB(at.dx + b.left * size, at.dy - _lift + b.top * size, at.dx + b.right * size, at.dy - _lift + b.bottom * size);
+  }
+
+  /// By [day], on a light page, its glow leaves the words black.
+  void paint(Canvas c, {bool day = false}) {
+    final sheet = shown ? buddyShelf.of(species) : null;
+    if (sheet == null) return;
+    var grown = 1.0;
+    if (_pop && _hop < 1) grown = _hop < _gone ? 1 - Curves.easeIn.transform(_hop / _gone) : Curves.easeOutBack.transform((_hop - _gone) / (1 - _gone));
+    if (grown < .05) return;
+    c
+      ..save()
+      ..translate(at.dx, at.dy - _lift + (species.flies ? size * .15 : 0));
+    if (grown != 1) {
+      c
+        ..translate(0, -size * .3)
+        ..scale(grown)
+        ..translate(0, size * .3);
+    }
+    if (species.flies) {
+      // Its light falls on whatever is behind it.
+      final at = Offset(-size * .42 * _face, -size * .34), far = size * 1.05;
+      c.drawCircle(at, far, Paint()
+        ..blendMode = day ? BlendMode.multiply : BlendMode.srcOver
+        ..shader = ui.Gradient.radial(at, far, [Color.fromRGBO(255, 196, 92, .30 + .07 * sin(_clock * 2.2)), const Color(0x00FFC45C)]));
+    }
+    if (_turn < 1) {
+      final n = sheet.count('turn'), i = (_turn * n * 2).floor().clamp(0, n * 2 - 1);
+      final late = i >= n;
+      c.scale(size * (late ? _face : -_face), size);
+      sheet.draw(c, 'turn', (late ? n * 2 - 1 - i : i) / n);
+      c.restore();
+      return;
+    }
+    // A jump comes a little closer to the reader.
+    final near = 1 + (_hop < 1 && !_pop && !species.flies ? sin(_hop * pi) * .09 : 0);
+    c.scale(size * near * _face * (1 + _squash * .10), size * near * (1 - _squash * .15));
+    // Wings beat too fast to melt one picture into the next.
+    sheet.draw(c, _kind, _phase, blend: _kind != 'air' && !species.flies);
+    c.restore();
+  }
 }
 
-/// The buddy as the picker shows it, standing free of any text.
+/// Calls [onTick] for every frame while something moves, and only about 30 times
+/// a second while the buddy just breathes, so the screen can rest in between.
+class Beat {
+  Beat(TickerProvider vsync, this.onTick) {
+    _ticker = vsync.createTicker((_) => _tick());
+  }
+
+  /// Gets the seconds since the last call and answers whether all is calm.
+  final bool Function(double dt) onTick;
+  late final Ticker _ticker;
+  final _watch = Stopwatch();
+  Timer? _wait;
+  bool _on = false;
+
+  void start() {
+    if (_on) return;
+    _on = true;
+    _watch
+      ..reset()
+      ..start();
+    _ticker.start();
+  }
+
+  void stop() {
+    _on = false;
+    _wait?.cancel();
+    _watch.stop();
+    if (_ticker.isActive) _ticker.stop();
+  }
+
+  /// For when something starts to move by itself.
+  void wake() {
+    if (!_on || _ticker.isActive) return;
+    _wait?.cancel();
+    _ticker.start();
+  }
+
+  void _tick() {
+    final dt = min(.05, _watch.elapsedMicroseconds / 1e6);
+    _watch.reset();
+    var calm = false;
+    try {
+      calm = dt > 0 && onTick(dt);
+    } on Object catch (e, s) {
+      // One bad frame must not stop the ones after it.
+      debugPrint('beat: $e\n$s');
+    }
+    if (!calm || !_on) return;
+    _ticker.stop();
+    _wait = Timer(const Duration(milliseconds: 26), wake);
+  }
+
+  void dispose() {
+    stop();
+    _ticker.dispose();
+  }
+}
+
+/// A buddy standing by itself. It is a still picture unless [live].
 class BuddyPicture extends StatelessWidget {
-  const BuddyPicture(this.species, {super.key, this.size = 68});
+  const BuddyPicture(this.species, {super.key, this.size = 68, this.live = false, this.listens = false, this.even = false});
   final Species species;
   final double size;
+  final bool live, listens;
+
+  /// Makes long, flat buddies look as big as the others beside them.
+  final bool even;
+
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _Portrait(species, context.c));
+  Widget build(BuildContext context) {
+    final still = Image.asset('assets/buddies/${species.name}_big.webp',
+        width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium, cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1, 900), excludeFromSemantics: true, gaplessPlayback: true);
+    if (!live) return Transform.scale(scale: even && species == Species.pip ? 1.06 : 1, child: Padding(padding: EdgeInsets.all(size * .06), child: still));
+    return SizedBox.square(dimension: size, child: LiveBuddy(species, listens: listens, still: Padding(padding: EdgeInsets.all(size * .06), child: still)));
+  }
 }
 
-class _Portrait extends CustomPainter {
-  _Portrait(this.species, this.colors);
+class LiveBuddy extends StatefulWidget {
+  const LiveBuddy(this.species, {super.key, this.listens = false, this.still, this.fill = .62, this.day = false});
   final Species species;
-  final A4Colors colors;
+  final bool listens;
+  final Widget? still;
+
+  /// How much of the box the body takes.
+  final double fill;
+
+  /// Whether it stands on a light page.
+  final bool day;
+  @override
+  State<LiveBuddy> createState() => _LiveBuddyState();
+}
+
+class _LiveBuddyState extends State<LiveBuddy> with SingleTickerProviderStateMixin {
+  late final _beat = Beat(this, _tick);
+  late Walker _walker = _new();
+
+  Walker _new() => Walker(widget.species, listens: widget.listens)..shown = true;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 68);
-    final color = {
-      'a': colors.listen, 'b': colors.dark ? Dye.amber500 : Dye.amber700, 'd': Dye.amber700, 'p': Dye.paper, 'i': Dye.ink, 't': Dye.amber300,
-      'w': (colors.dark ? Dye.paper : Dye.amber300).withValues(alpha: .4), 'g': colors.listen.withValues(alpha: .35), //
-    };
-    if (species == Species.tako) {
-      for (final (x, y, d) in takoPortraitArms) {
-        final arm = parseSvgPath(d).shift(Offset(x, y));
-        canvas
-          ..drawPath(arm, Paint()..color = color['a']!)
-          ..save()
-          ..translate(68, 0)
-          ..scale(-1, 1)
-          ..drawPath(arm, Paint()..color = color['a']!)
-          ..restore();
-      }
-    }
-    if (species == Species.pip) {
-      canvas
-        ..save()
-        ..translate(pipPortraitTail.$1, pipPortraitTail.$2)
-        ..scale(.3377)
-        ..drawPath(_tail, Paint()..color = color['a']!)
-        ..restore();
-    }
-    for (final (kind, x, y, w, h, turn, c) in portraits[species.name]!) {
-      canvas
-        ..save()
-        ..translate(x, y)
-        ..rotate(turn * pi / 180);
-      final box = Rect.fromLTWH(0, 0, w, h), paint = Paint()..color = color[c]!;
-      switch (kind) {
-        case 'R':
-          canvas.drawRRect(RRect.fromRectAndRadius(box, Radius.circular(h / 2)), paint);
-        case 'S':
-          canvas.drawOval(box.deflate(.32), paint
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = .64);
-        default:
-          canvas.drawOval(box, paint);
-      }
-      canvas.restore();
-    }
+  void initState() {
+    super.initState();
+    buddyShelf
+      ..addListener(_ready)
+      ..of(widget.species);
+    _beat.start();
+  }
+
+  void _ready() => setState(() {});
+
+  @override
+  void didUpdateWidget(LiveBuddy old) {
+    super.didUpdateWidget(old);
+    if (old.species != widget.species || old.listens != widget.listens) _walker = _new()..appear(Offset.zero);
   }
 
   @override
-  bool shouldRepaint(_Portrait old) => old.species != species || old.colors != colors;
+  void dispose() {
+    buddyShelf.removeListener(_ready);
+    _beat.dispose();
+    super.dispose();
+  }
+
+  bool _tick(double dt) {
+    _walker.step(dt, Offset.zero);
+    return _walker.resting;
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () {
+          _walker.cheer(high: .22);
+          _beat.wake();
+        },
+        excludeFromSemantics: true,
+        child: buddyShelf.of(widget.species) == null
+            ? widget.still ?? const SizedBox.expand()
+            : RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _LivePainter(_walker, widget.fill, widget.day))),
+      );
+}
+
+class _LivePainter extends CustomPainter {
+  _LivePainter(this.walker, this.fill, this.day) : super(repaint: walker);
+  final Walker walker;
+  final double fill;
+  final bool day;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final b = buddyShelf.of(walker.species)?.box('idle');
+    if (b == null) return;
+    final tall = max(b.height, buddyShelf.of(walker.species)!.box('listen').height);
+    walker.size = min(size.width * fill * 1.42 / b.width, size.height * fill * 1.36 / tall);
+    canvas.translate(size.width / 2 - b.center.dx * walker.size, size.height * .55 - b.center.dy * walker.size);
+    walker.paint(canvas, day: day);
+  }
+
+  @override
+  bool shouldRepaint(_LivePainter old) => old.walker != walker || old.fill != fill || old.day != day;
 }

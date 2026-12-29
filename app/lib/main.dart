@@ -12,6 +12,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'data/settings.dart';
 import 'demo/demo.dart';
+import 'demo/frames.dart';
 import 'platform/files.dart';
 import 'platform/one_window.dart';
 import 'theme/tokens.dart';
@@ -34,6 +35,7 @@ Future<void> main(List<String> args) async {
   if (desktop) await _window();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   runApp(const All4one());
+  if (demo) measureFrames();
   unawaited(app.mediaKeys.start());
   final first = [...given, ...await Files.listen()];
   Files.incoming.listen((f) => importPaths(f, move: true, open: true));
@@ -125,11 +127,28 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       app.player.savePlace(quiet: true);
+      unawaited(app.live.nudge());
       unawaited(app.sync.run());
       if (Platform.isAndroid && app.settings.pinHash != null) setState(() => _locked = true);
     } else if (state == AppLifecycleState.resumed) {
       _sync();
     }
+  }
+
+  static final _themes = <A4Colors, ThemeData>{};
+  static ThemeData _theme(A4Colors c) {
+    final base = c.dark ? Brightness.dark : Brightness.light;
+    return ThemeData(
+    brightness: base,
+    colorScheme: ColorScheme.fromSeed(seedColor: c.accent, brightness: base, surface: c.surface, primary: c.accent, onPrimary: c.onAccent),
+    scaffoldBackgroundColor: c.canvas,
+    fontFamily: 'Reddit Sans',
+    textSelectionTheme: TextSelectionThemeData(cursorColor: c.accent, selectionColor: c.accent.withValues(alpha: .35), selectionHandleColor: c.accent),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(6)),
+      textStyle: T.bodyS.copyWith(color: c.text),
+    ),
+  );
   }
 
   @override
@@ -144,7 +163,6 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
         ThemePick.system => bright == Brightness.light ? A4Colors.day : A4Colors.night,
         _ => A4Colors.night,
       };
-      final base = c.dark ? Brightness.dark : Brightness.light;
       return A4Theme(
         colors: c,
         child: MaterialApp(
@@ -152,17 +170,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
           navigatorKey: app.navigator,
           debugShowCheckedModeBanner: false,
           scrollBehavior: const _Scroll(),
-          theme: ThemeData(
-            brightness: base,
-            colorScheme: ColorScheme.fromSeed(seedColor: c.accent, brightness: base, surface: c.surface, primary: c.accent, onPrimary: c.onAccent),
-            scaffoldBackgroundColor: c.canvas,
-            fontFamily: 'Reddit Sans',
-            textSelectionTheme: TextSelectionThemeData(cursorColor: c.accent, selectionColor: c.accent.withValues(alpha: .35), selectionHandleColor: c.accent),
-            tooltipTheme: TooltipThemeData(
-              decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(6)),
-              textStyle: T.bodyS.copyWith(color: c.text),
-            ),
-          ),
+          theme: _themes[c] ??= _theme(c),
           builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
             value: (c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
               statusBarColor: const Color(0x00000000),

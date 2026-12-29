@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import '../audio/packs.dart';
+import '../data/fmt.dart' show bytes;
 import '../data/models.dart';
 import 'app.dart';
 import 'pack_sheet.dart';
@@ -19,7 +22,8 @@ Future<void> startMatching(BuildContext context, Item audio) async {
 
 /// Writes down the words of an audiobook that has no ebook.
 Future<bool> startTranscribing(BuildContext context, Item audio) async {
-  if (!await needPack(context, Pack.ears, title: 'Transcribe the audio', body: 'all4one writes down what it hears, one chapter at a time, starting with the one you\'re on. Expect a few mistakes. $_model')) return false;
+  if (!await needPack(context, Pack.ears, title: 'Transcribe the audio', body: 'all4one writes down what it hears, one chapter at a time, starting with the one you\'re on. Expect a few mistakes. $_model It also gets ${bytes(Pack.points.bytes)} more to add capital letters and full stops.')) return false;
+  unawaited(app.packs.download(Pack.points));
   audio.extra['hear'] = true;
   app.lib.store.putItem(audio);
   return true;

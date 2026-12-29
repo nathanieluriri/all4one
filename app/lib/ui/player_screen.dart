@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../audio/packs.dart';
 import '../audio/player.dart';
 import '../audio/read_along.dart';
 import '../buddy/buddy.dart';
@@ -19,11 +19,15 @@ import 'app.dart';
 import 'book_stats_screen.dart';
 import 'buddies.dart';
 import 'covers.dart';
+import 'fall.dart';
+import 'guide.dart';
 import 'item_actions.dart';
+import 'listening_settings.dart' show openBuddies;
 import 'lyrics_view.dart';
 import 'marks_sheet.dart';
 import 'matching.dart';
 import 'open.dart';
+import 'pack_sheet.dart';
 import 'shell.dart';
 import 'widgets.dart';
 
@@ -41,7 +45,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Lyrics? _lyrics;
   int _of = -1, _job = 0;
   String? _book;
-  bool _loading = false;
+  bool _loading = false, _plain = false;
+  HSLColor? _hue;
+  Object? _seenState;
 
   // Smooth time between the engine's reports.
   final _clock = Stopwatch()..start();
@@ -86,8 +92,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _lyrics = null;
       unawaited(_doc?.close());
       _doc = null;
+      final book = _book;
+      unawaited(coverColor(app.lib.titleOf(p.item!)).then((h) => mounted && _book == book ? setState(() => _hue = h) : null));
     }
     if (_along && _of != p.chapterIndex) _load();
+    // Where the voice is changes all the time, and is drawn by the parts that
+    // show it. The whole page only follows what changes now and then.
+    final state = (p.item, p.chapterIndex, p.playing, p.speed, p.sleepLabel, p.problem, p.pairing, p.total);
+    if (state != _seenState) setState(() => _seenState = state);
   }
 
   Future<void> _load() async {
@@ -99,6 +111,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _doc ??= await Document.open(app.lib, pair.text);
         l = await lyricsFromEbook(pair, _doc!, n);
       }
+      if (l == null && app.matcher.plain(audio, n)) await app.matcher.polish(audio, n);
       l ??= lyricsFromSpeech(app.lib, audio, n);
     } on Object catch (e) {
       debugPrint('lyrics: $e');
@@ -107,6 +120,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       _lyrics = l;
       _loading = false;
+      _plain = l != null && !l.fromEbook && app.matcher.plain(audio, n);
     });
     if (pair != null || app.matcher.wants(audio)) unawaited(app.matcher.ask(audio, pair, n).then((did) => did && mounted && _of == n ? _load() : null));
   }
@@ -166,6 +180,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _more(BuildContext context) => openMenu(context, [
         MenuItem('Speed and sound', A4Icons.gauge, () => openSheet<void>(this.context, (_) => const SoundSheet())),
+        MenuItem('Reading buddy', A4Icons.sparkles, () => openBuddies(this.context)),
         MenuItem('Bookmark this moment', A4Icons.bookmark, _bookmark),
         if (p.text != null) MenuItem('Read from here', A4Icons.bookOpen, _read),
         MenuItem('Book page', A4Icons.info, () {
@@ -191,19 +206,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([p, app.settings, app.matcher]),
+        listenable: Listenable.merge([app.settings, app.matcher]),
         builder: (context, _) {
           final c = context.c, i = p.item;
           if (i == null) return ColoredBox(color: c.canvas);
           final size = MediaQuery.sizeOf(context);
           final wide = size.width >= 900;
-          return ColoredBox(
-            color: c.canvas,
+          return Fall(
+            _back(0),
+            _back(1),
             child: SafeArea(child: wide ? _wide(context, i) : (_along ? _alongView(context, i) : _cover(context, i, size))),
           );
         },
       );
 
+  Widget _left(A4Colors c) => ListenableBuilder(
+        listenable: p,
+        builder: (context, _) => Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', textAlign: TextAlign.center, style: T.labelM.copyWith(color: c.text3)),
+      );
   Widget _close(BuildContext context) => IconBtn(A4Icons.chevronDown, 'Close the player', () => Navigator.maybePop(context), color: context.c.text);
   Widget _dots() => Builder(builder: (context) => IconBtn(A4Icons.ellipsisVertical, 'More options', () => _more(context), color: context.c.text));
 
@@ -225,14 +245,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       Expanded(
         child: LayoutBuilder(builder: (context, box) {
           final linked = p.pairing != null;
-          final g = grow(context), room = box.maxHeight - 364 - 130 * (g - 1) - (linked ? 12 : 0) - (t.title.length * g > 26 ? 32 * g : 0);
-          final cover = min(room / 1.5, min(size.width * .62, 206.5));
+          final g = grow(context), room = box.maxHeight - 394 - 130 * (g - 1) - (linked ? 12 : 0) - (t.title.length * g > 26 ? 32 * g : 0);
+          final cover = min(room / 1.5, min(size.width * .72, 300.0));
           return SingleChildScrollView(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: box.maxHeight),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const SizedBox(height: 12),
-                if (cover > 60) ...[Center(child: Cover(t, width: cover, radius: 10.5)), const SizedBox(height: 24)],
+                if (cover > 60) ...[Center(child: _Raised(Cover(t, width: cover, radius: 10.5))), const SizedBox(height: 24)],
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 28),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -252,9 +272,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ]),
                 ),
                 SizedBox(height: linked ? 0 : 20),
-                Scrubber(p),
+                Scrubber(p, back: _back(.66)),
                 const SizedBox(height: 10),
-                Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', textAlign: TextAlign.center, style: T.labelM.copyWith(color: c.text3)),
+                _left(c),
                 const SizedBox(height: 18),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: Controls(p, big: 76)),
                 const SizedBox(height: 24),
@@ -311,7 +331,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
               (context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: A4Button('Bookmark ${timer(p.ms)}', _bookmark, icon: A4Icons.plus, look: Look.listenTonal, expand: true),
+                  child: ListenableBuilder(
+                    listenable: p,
+                    builder: (context, _) => A4Button('Bookmark ${timer(p.ms)}', () {
+                      Navigator.pop(context);
+                      _bookmark();
+                    }, icon: A4Icons.plus, look: Look.listenTonal, expand: true),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Flexible(child: MarksSheet(i, only: MarkKind.bookmark, onGo: (s) => p.seek(s.place['ms'] as int? ?? -9999))),
@@ -332,11 +358,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ? ''
             : l.fromEbook
                 ? 'Text from your linked ${p.text?.badge ?? 'ebook'}${l.exact ? '' : ' · timing estimated'}'
-                : 'Text made from the audio · may hold mistakes';
+                : 'Written from the audio, may have mistakes';
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       A4Icon2(l?.fromEbook ?? true ? A4Icons.link : A4Icons.audioLines, l?.fromEbook ?? true ? c.accent : c.listenText, size: 16),
       const SizedBox(width: 8),
       Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text2))),
+      if (l != null && !l.fromEbook && busy == null && _plain)
+        ListenableBuilder(
+          listenable: app.packs,
+          builder: (context, _) => Tap(
+            radius: 8,
+            onTap: () async {
+              if (await needPack(context, Pack.points, title: 'Add punctuation', body: 'Puts capital letters, commas and full stops into the text, so each line reads as one thought. It is downloaded once and works offline.')) unawaited(_load());
+            },
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Text(app.packs.progress(Pack.points) != null ? 'Getting ready' : 'Add punctuation', style: T.labelM.copyWith(color: c.listenText))),
+          ),
+        ),
       if (l != null && l.fromEbook && !l.exact && busy == null)
         Tap(
           radius: 8,
@@ -346,9 +383,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ]);
   }
 
+  Color _back(double at) => backAt(_hue, context.c, at);
+
   Widget _words(BuildContext context, Item i) {
     final l = _lyrics;
-    if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek);
+    if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek, back: _back);
     if (_loading) return const SizedBox();
     final busy = app.matcher.busy(i, p.chapterIndex);
     return Empty(A4Icons.audioLines, busy != null ? 'Listening to this chapter' : 'No text for this chapter', busy ?? 'The linked ebook has no matching part here. The audio keeps playing.');
@@ -380,7 +419,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Column(children: [
           const SizedBox(height: 12),
-          ThinSlider(p),
+          ThinSlider(p, back: _back(.82)),
           const SizedBox(height: 10),
           Controls(p, big: 64),
           const SizedBox(height: 4),
@@ -411,7 +450,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               builder: (context, box) => SingleChildScrollView(
                 child: Column(children: [
                   const SizedBox(height: 8),
-                  Cover(t, width: ((box.maxHeight - 420) / 1.5).clamp(110, 230), radius: 10.5),
+                  _Raised(Cover(t, width: ((box.maxHeight - 420) / 1.5).clamp(110, 230), radius: 10.5)),
                   const SizedBox(height: 20),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -425,9 +464,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ]),
                     ),
                   ),
-                  Scrubber(p),
+                  Scrubber(p, buddy: !_along, back: _back(.62)),
                   const SizedBox(height: 10),
-                  Text('Book ${percent(p.progress)} · ${span(p.leftMs ~/ 1000)} left', style: T.labelM.copyWith(color: c.text3)),
+                  _left(c),
                   const SizedBox(height: 14),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: Controls(p, big: 72)),
                   const SizedBox(height: 10),
@@ -453,6 +492,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ),
     ]);
   }
+}
+
+class _Raised extends StatelessWidget {
+  const _Raised(this.child);
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(10.5), boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, context.c.dark ? .45 : .20), blurRadius: 28, offset: const Offset(0, 10))]),
+        child: child,
+      );
 }
 
 class _NeedsText extends StatelessWidget {
@@ -500,73 +549,87 @@ class _NeedsText extends StatelessWidget {
 /// The rail with a tick for every minute of the chapter and the buddy walking
 /// behind the thumb.
 class Scrubber extends StatefulWidget {
-  const Scrubber(this.p, {super.key});
+  const Scrubber(this.p, {super.key, this.buddy = true, this.back});
   final Player p;
+  final bool buddy;
+
+  /// The colour of the page behind it.
+  final Color? back;
   @override
   State<Scrubber> createState() => _ScrubberState();
 }
 
 class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
-  Duration _last = Duration.zero;
+  late final _beat = Beat(this, _tick);
   Walker? _walker;
-  double _x = 0, _w = 1;
+  double _x = 0, _w = 1, _last = 0;
   double? _drag;
-  final _paint = ValueNotifier(0);
+  final _paint = ValueNotifier(0), _steps = ValueNotifier(0);
 
   @override
   void initState() {
     super.initState();
-    _ticker.start();
+    _beat.start();
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _beat.dispose();
     _paint.dispose();
+    _steps.dispose();
     super.dispose();
   }
 
+  bool _leads = false;
   double get _part => _drag ?? widget.p.part.clamp(0, 1);
 
-  void _tick(Duration t) {
-    final dt = min(.05, (t - _last).inMicroseconds / 1e6);
-    _last = t;
-    final to = 9 + (_w - 18) * _part;
-    final s = app.settings, on = s.buddyOn && buddyOpen(s.buddy);
-    final before = _x;
-    _x = to;
+  bool _tick(double dt) {
+    final s = app.settings, on = widget.buddy && s.buddyOn && buddyOpen(s.buddy), to = 9 + (_w - 18) * _part;
+    if ((_x - to).abs() > .2) {
+      _x = to;
+      _paint.value++;
+    }
     if (!on) {
-      if (_walker != null || before != _x) _paint.value++;
+      if (_walker != null) _steps.value++;
       _walker = null;
-      return;
+      return true;
     }
     final kind = speciesOf(s.buddy), fresh = _walker?.species != kind;
-    final w = _walker = fresh ? Walker(kind, rail: true) : _walker!;
-    final target = Offset(max(10, _x - 55), 0);
-    final far = (w.at.dx - target.dx).abs();
-    if (fresh) {
-      w.place(target);
-    } else if (far > .3 || widget.p.playing || w.pose.moving > .02) {
-      MediaQuery.disableAnimationsOf(context) && s.buddyReduceMotion ? w.place(target) : w.step(dt, target);
-    } else {
-      return;
-    }
-    _paint.value++;
+    final w = _walker = fresh ? Walker(kind, listens: true) : _walker!;
+    w.size = 80 * Guide.sizeOf(s.buddySize);
+    // Behind the thumb, or in front of it while there is no room behind.
+    final behind = _x - w.size * .86, first = behind < w.size * (_leads ? .74 : .60), turned = first != _leads;
+    _leads = first;
+    final target = Offset(first ? _x + w.size * .92 : behind, 0);
+    if (turned && !fresh && _drag == null) w.leap(target);
+    if (fresh || MediaQuery.disableAnimationsOf(context) && s.buddyReduceMotion) w.place(target);
+    // Out of the way when the thumb comes at it.
+    w.step(dt, target, awake: widget.p.playing, pull: (w.at.dx > target.dx + 6) != first ? 26 : 11);
+    _steps.value++;
+    return w.resting && (w.at.dx - target.dx).abs() < 1;
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.c, p = widget.p;
-    final minutes = p.chapterLengthMs ~/ 60000;
     void at(double dx, {bool end = false}) {
       final v = ((dx - 28 - 9) / (_w - 18)).clamp(0.0, 1.0);
       setState(() => _drag = end ? null : v);
+      _beat.wake();
       if (end) p.seekInChapter((v * p.chapterLengthMs).round());
     }
 
-    double last = 0;
-    final here = ((_drag ?? p.part) * p.chapterLengthMs).round().clamp(0, p.chapterLengthMs);
+    int spot() => ((_drag ?? p.part) * p.chapterLengthMs).round().clamp(0, p.chapterLengthMs);
+    final rail = LayoutBuilder(builder: (context, box) {
+      _w = box.maxWidth - 56;
+      final size = Size(box.maxWidth, _railAt + 16);
+      return Stack(clipBehavior: Clip.none, children: [
+        RepaintBoundary(child: CustomPaint(size: size, painter: _RailPainter(this, c, p.chapterLengthMs))),
+        RepaintBoundary(child: CustomPaint(size: size, painter: _StepsPainter(this, c, widget.back ?? c.canvas))),
+      ]);
+    });
+    return ListenableBuilder(listenable: p, child: rail, builder: (context, rail) {
+    final here = spot();
     return Semantics(
       slider: true,
       label: 'Place in the chapter',
@@ -577,15 +640,22 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
       onDecrease: p.back,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (d) => at(last = d.localPosition.dx),
-        onHorizontalDragUpdate: (d) => at(last = d.localPosition.dx),
-        onHorizontalDragEnd: (_) => at(last, end: true),
-        onTapUp: (d) => at(d.localPosition.dx, end: true),
+        onHorizontalDragStart: (d) => at(_last = d.localPosition.dx),
+        onHorizontalDragUpdate: (d) => at(_last = d.localPosition.dx),
+        onHorizontalDragEnd: (_) => at(_last, end: true),
+        onHorizontalDragCancel: () => setState(() => _drag = null),
+        onTapUp: (d) {
+          final b = _walker;
+          if (b != null && d.localPosition.dy < _railAt - 14 && b.bounds.shift(const Offset(28, _railAt)).inflate(4).contains(d.localPosition)) {
+            b.cheer();
+            _beat.wake();
+            unawaited(openBuddies(context));
+            return;
+          }
+          at(d.localPosition.dx, end: true);
+        },
         child: Column(children: [
-          LayoutBuilder(builder: (context, box) {
-            _w = box.maxWidth - 56;
-            return CustomPaint(size: Size(box.maxWidth, 82), painter: _RailPainter(this, c, minutes));
-          }),
+          rail!,
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
             child: Row(children: [
@@ -597,54 +667,74 @@ class _ScrubberState extends State<Scrubber> with SingleTickerProviderStateMixin
         ]),
       ),
     );
+    });
   }
 }
 
-class _RailPainter extends CustomPainter {
-  _RailPainter(this.s, this.c, this.minutes) : super(repaint: s._paint);
+/// How far down the rail is, which leaves the buddy room to stand and jump.
+const _railAt = 96.0;
+
+class _StepsPainter extends CustomPainter {
+  _StepsPainter(this.s, this.c, this.back) : super(repaint: Listenable.merge([s._steps, s._paint]));
   final _ScrubberState s;
   final A4Colors c;
-  final int minutes;
+  final Color back;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.translate(28, 58);
+    canvas
+      ..save()
+      ..translate(28, _railAt - 1);
+    s._walker?.paint(canvas, day: !c.dark);
+    canvas.restore();
+    // The thumb stays in front, also where the two meet at the start.
+    final at = Offset(28 + 9 + (s._w - 18) * s._part, _railAt);
+    canvas
+      ..drawCircle(at, 12, Paint()..color = back)
+      ..drawCircle(at, 9, Paint()..color = c.listen);
+  }
+
+  @override
+  bool shouldRepaint(_StepsPainter old) => old.s != s || old.c != c || old.back != back;
+}
+
+class _RailPainter extends CustomPainter {
+  _RailPainter(this.s, this.c, this.length) : super(repaint: s._paint);
+  final _ScrubberState s;
+  final A4Colors c;
+  final int length;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(28, _railAt);
     final w = s._w, x = 9 + (w - 18) * s._part;
     final on = Paint()..color = c.listen, off = Paint()..color = c.track;
     canvas
       ..drawRRect(RRect.fromLTRBR(0, -2, w, 2, const Radius.circular(2)), off)
       ..drawRRect(RRect.fromLTRBR(0, -2, x, 2, const Radius.circular(2)), on);
-    final step = minutes <= 40 ? 1 : (minutes <= 120 ? 5 : 15);
-    for (var m = step; m < s.widget.p.chapterLengthMs / 60000; m += step) {
-      final t = w * m * 60000 / s.widget.p.chapterLengthMs;
+    final minutes = length ~/ 60000, step = minutes <= 40 ? 1 : (minutes <= 120 ? 5 : 15);
+    for (var m = step; m < length / 60000; m += step) {
+      final t = w * m * 60000 / length;
       if (t > w - 3) break;
+      if ((t - x).abs() < 15) continue;
       canvas.drawRRect(RRect.fromLTRBR(t - 1, -5, t + 1, 5, const Radius.circular(1)), t < x ? on : off);
     }
-    if (s._walker case final b? when b.shown) {
-      canvas
-        ..save()
-        ..translate(b.at.dx, 0);
-      paintBuddy(canvas, b.pose, c, ring: c.canvas);
-      canvas.restore();
-    }
-    canvas
-      ..drawCircle(Offset(x, 0), 12, Paint()..color = c.canvas)
-      ..drawCircle(Offset(x, 0), 9, on);
   }
 
   @override
-  bool shouldRepaint(_RailPainter old) => true;
+  bool shouldRepaint(_RailPainter old) => old.s != s || old.c != c || old.length != length;
 }
 
 class ThinSlider extends StatelessWidget {
-  const ThinSlider(this.p, {super.key});
+  const ThinSlider(this.p, {super.key, this.back});
   final Player p;
+  final Color? back;
   @override
   Widget build(BuildContext context) {
     final c = context.c;
     void at(double dx, double w) => p.seekInChapter((((dx - 7) / (w - 14)).clamp(0.0, 1.0) * p.chapterLengthMs).round());
     return LayoutBuilder(
-      builder: (context, box) => Semantics(
+      builder: (context, box) => ListenableBuilder(listenable: p, builder: (context, _) => Semantics(
         slider: true,
         label: 'Place in the chapter',
         value: '${timer(p.chapterMs)} of ${timer(p.chapterLengthMs)}',
@@ -667,7 +757,7 @@ class ThinSlider extends StatelessWidget {
                   child: Container(
                     width: 18,
                     height: 18,
-                    decoration: BoxDecoration(color: c.listen, shape: BoxShape.circle, border: Border.all(color: c.canvas, width: 2)),
+                    decoration: BoxDecoration(color: c.listen, shape: BoxShape.circle, border: Border.all(color: back ?? c.canvas, width: 2)),
                   ),
                 ),
               ]),
@@ -680,7 +770,7 @@ class ThinSlider extends StatelessWidget {
             ]),
           ]),
         ),
-      ),
+      )),
     );
   }
 }
@@ -728,7 +818,7 @@ class Controls extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c, s = app.settings;
     // Narrow phones and large text get the same row, a little smaller.
-    final need = 240 + 114 * MediaQuery.textScalerOf(context).scale(12) / 12;
+    final need = 212 + 150 * MediaQuery.textScalerOf(context).scale(12) / 12;
     return SizedBox(
       height: 80,
       child: LayoutBuilder(
@@ -737,12 +827,15 @@ class Controls extends StatelessWidget {
           child: SizedBox(
             width: max(box.maxWidth, need),
             height: 80,
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        SpeedPill(p.speed, () => openSheet<void>(context, (_) => const SoundSheet())),
+            // The two ends are never the same width, and play stays in the middle.
+            child: Row(children: [
+        Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: SpeedPill(p.speed, () => openSheet<void>(context, (_) => const SoundSheet())))),
         Skip(A4Icons.rotateCcw, s.skipBack, 'Back ${s.skipBack} seconds', p.back),
+        SizedBox(width: max(0, (min(box.maxWidth, 420) - 340) * .16)),
         IconBtn(p.playing ? A4Icons.pause : A4Icons.play, p.playing ? 'Pause' : 'Play', p.toggle, size: big * .42, box: big, color: A4Colors.night.inverse, back: c.listen),
+        SizedBox(width: max(0, (min(box.maxWidth, 420) - 340) * .16)),
         Skip(A4Icons.rotateCw, s.skipForward, 'Forward ${s.skipForward} seconds', p.forward),
-        SleepPill(label: p.sleepLabel, onTap: () => openSheet<void>(context, (_) => SleepSheet(value: p.sleep, onPick: p.setSleep, chapter: true))),
+        Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: SleepPill(label: p.sleepLabel, onTap: () => openSheet<void>(context, (_) => SleepSheet(value: p.sleep, onPick: p.setSleep, chapter: true))))),
       ]),
           ),
         ),

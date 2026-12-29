@@ -21,11 +21,11 @@ class NarrationBar extends StatelessWidget {
           final c = context.c, n = app.narrator;
           final state = n.problem != null
               ? 'STOPPED'
-              : n.waiting
-                  ? 'GETTING READY'
-                  : n.playing
-                      ? 'NARRATING · ON DEVICE'
-                      : 'PAUSED';
+              : !n.playing
+                  ? 'PAUSED'
+                  : n.waiting
+                      ? 'GETTING READY'
+                      : 'NARRATING · ON DEVICE';
           return Container(
             decoration: BoxDecoration(color: c.surface2, borderRadius: const BorderRadius.vertical(top: Radius.circular(20))),
             clipBehavior: Clip.antiAlias,
@@ -94,6 +94,39 @@ class NarrationBar extends StatelessWidget {
           );
         },
       );
+}
+
+/// Buttons that float above the voice's bar. With [over], the color of the page,
+/// the lines behind them fade out instead of being cut through.
+class FloatingBars extends StatelessWidget {
+  const FloatingBars({super.key, this.over, required this.children});
+  final Color? over;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        if (over case final c?)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .35, 1], colors: [c.withValues(alpha: 0), c.withValues(alpha: .92), c])),
+              ),
+            ),
+          ),
+        Padding(padding: EdgeInsets.only(top: over == null ? 0 : 28, bottom: 12), child: Center(heightFactor: 1, child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: children))),
+      ]);
+}
+
+/// Shows when the page was moved away from the words being said.
+class VoiceAway extends StatelessWidget {
+  const VoiceAway({super.key, required this.onBack, required this.onHere});
+  final VoidCallback onBack, onHere;
+
+  @override
+  Widget build(BuildContext context) => Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+        A4Button('Back to the voice', onBack, icon: A4Icons.headphones, look: Look.listen),
+        A4Button('Listen from here', onHere, icon: A4Icons.play, look: Look.listenTonal),
+      ]);
 }
 
 class _Sleep extends StatelessWidget {

@@ -629,7 +629,15 @@ class Field extends StatelessWidget {
 double grow(BuildContext context) => max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
 
 /// A sheet on phones and a dialog on wide windows.
+/// How many sheets are open. Short notes go to the top then, off their buttons.
+final _sheets = ValueNotifier<int>(0);
+
 Future<V?> openSheet<V>(BuildContext context, WidgetBuilder builder, {double width = 480, bool center = false, bool tall = false, double? share}) {
+  _sheets.value++;
+  return _openSheet<V>(context, builder, width, center, tall, share).whenComplete(() => _sheets.value--);
+}
+
+Future<V?> _openSheet<V>(BuildContext context, WidgetBuilder builder, double width, bool center, bool tall, double? share) {
   final c = context.c;
   Widget themed(BuildContext context, Widget child) => A4Theme(
     colors: c,
@@ -835,11 +843,13 @@ Future<V?> openDialog<V>(BuildContext context, String title, WidgetBuilder body,
 
 Future<String?> askText(BuildContext context, String title, {String text = '', String? hint, String yes = 'Save', int lines = 1, bool secret = false}) {
   final field = TextEditingController(text: text)..selection = TextSelection(baseOffset: 0, extentOffset: text.length);
-  final c = context.c;
+  final c = context.c, stuck = ValueNotifier(false);
   return showDialog<String>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: .6),
-    builder: (context) => A4Theme(
+    builder: (context) => ListenableBuilder(listenable: field, builder: (context, child) => PopScope(
+      // A tap beside it doesn't throw away what was written.
+      canPop: field.text == text, onPopInvokedWithResult: (did, _) => did ? null : stuck.value = true, child: child!), child: A4Theme(
       colors: c,
       child: Padding(
         padding: MediaQuery.viewInsetsOf(context),
@@ -862,6 +872,7 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
                     child: TextField(
                       controller: field,
                       autofocus: true,
+                      onTapOutside: (_) {},
                       obscureText: secret,
                       keyboardType: secret ? TextInputType.number : null,
                       minLines: 1,
@@ -874,6 +885,15 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
                       ),
                       onSubmitted: lines > 1 ? null : (v) => Navigator.pop(context, v.trim()),
                     ),
+                  ),
+                  ValueListenableBuilder(
+                    valueListenable: stuck,
+                    builder: (context, on, _) => on
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text('Not saved yet. $yes it, or press Cancel to leave it.', style: T.bodyS.copyWith(color: c.text2)),
+                          )
+                        : const SizedBox(),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -889,7 +909,7 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
           ),
         ),
       ),
-    ),
+    )),
   );
 }
 
@@ -979,7 +999,50 @@ void showNote(String text, {String? action, VoidCallback? onAction}) {
   _noteEnd = Timer(Duration(seconds: action == null ? 4 : 7), () => _note.value = null);
 }
 
+/// How far short notes stay above the bottom. The page on top decides.
 final noteLift = ValueNotifier<double>(16);
+double _shellLift = 16;
+final _lifts = <_NoteLiftState>[];
+void _relift() => noteLift.value = _lifts.lastOrNull?.widget.by ?? _shellLift;
+void liftNotes(double by) {
+  _shellLift = by;
+  _relift();
+}
+
+/// Keeps short notes above what a page has at its bottom.
+class NoteLift extends StatefulWidget {
+  const NoteLift(this.by, {super.key});
+  final double by;
+  @override
+  State<NoteLift> createState() => _NoteLiftState();
+}
+
+class _NoteLiftState extends State<NoteLift> {
+  void _later() => WidgetsBinding.instance.addPostFrameCallback((_) => _relift());
+
+  @override
+  void initState() {
+    super.initState();
+    _lifts.add(this);
+    _later();
+  }
+
+  @override
+  void didUpdateWidget(NoteLift old) {
+    super.didUpdateWidget(old);
+    if (old.by != widget.by) _later();
+  }
+
+  @override
+  void dispose() {
+    _lifts.remove(this);
+    _later();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
 
 class NoteLayer extends StatelessWidget {
   const NoteLayer({super.key, required this.child});
@@ -990,13 +1053,15 @@ class NoteLayer extends StatelessWidget {
     children: [
       child,
       ListenableBuilder(
-        listenable: Listenable.merge([_note, noteLift]),
+        listenable: Listenable.merge([_note, noteLift, _sheets]),
         builder: (context, _) {
           final n = _note.value, c = context.c;
+          final up = _sheets.value > 0, pad = MediaQuery.paddingOf(context);
           return Positioned(
             left: 8,
             right: 8,
-            bottom: noteLift.value + MediaQuery.paddingOf(context).bottom,
+            top: up ? pad.top + 8 : null,
+            bottom: up ? null : noteLift.value + pad.bottom,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
               child: n == null

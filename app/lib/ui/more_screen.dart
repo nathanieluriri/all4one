@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -47,13 +49,13 @@ class MoreScreen extends StatelessWidget {
                   onTap: () => s.set('incognito', !s.incognito),
                 ),
                 const Rule(),
-                A4Row('Tabs and tags', icon: A4Icons.tag, sub: 'Group your library your way', chevron: true, onTap: () => goTo(const TabsScreen())),
+                A4Row('Edit tabs', icon: A4Icons.tag, sub: 'Group your library your way', chevron: true, onTap: () => goTo(const TabsScreen())),
                 A4Row(
                   'Reading buddy',
                   icon: A4Icons.sparkles,
                   sub: s.buddyOn ? '${buddyNames[s.buddy]} · walks along while you listen' : 'Off',
                   chevron: true,
-                  onTap: () => goTo(const ListeningSettings()),
+                  onTap: () => goTo(const BuddySettings()),
                 ),
                 A4Row('Sync', icon: A4Icons.refreshCw, sub: syncLine(), chevron: true, onTap: () => goTo(const SyncScreen())),
                 const Rule(),
@@ -83,8 +85,8 @@ class _Topic {
   final Widget page;
 }
 
-const _topics = [
-  _Topic('General', 'App language, notifications', A4Icons.slidersHorizontal, GeneralSettings()),
+final _topics = [
+  _Topic('General', Platform.isAndroid ? 'App language, notifications, daily reminder' : 'App language, messages, incognito mode', A4Icons.slidersHorizontal, const GeneralSettings()),
   _Topic('Appearance', 'Theme, cover size, date format', A4Icons.sun, AppearanceSettings()),
   _Topic('Library', 'Tabs, import folders, file types', A4Icons.libraryBig, LibrarySettings()),
   _Topic('Reader', 'Reading mode, display, navigation', A4Icons.bookOpen, ReaderSettings()),

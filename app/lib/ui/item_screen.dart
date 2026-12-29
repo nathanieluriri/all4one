@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import '../data/fmt.dart';
 import '../data/models.dart';
@@ -26,6 +27,13 @@ class ItemScreen extends StatefulWidget {
 
 class _ItemScreenState extends State<ItemScreen> {
   bool _newest = false, _looking = false, _wholeStory = false;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   Future<void> _lookUp(Item i) async {
     setState(() => _looking = true);
@@ -80,29 +88,25 @@ class _ItemScreenState extends State<ItemScreen> {
         color: c.canvas,
         child: Stack(
           children: [
-            Positioned(left: 0, right: 0, top: 0, height: 380, child: _Backdrop(i)),
-            SafeArea(
-              bottom: false,
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 380,
+              child: ListenableBuilder(
+                listenable: _scroll,
+                builder: (context, child) => Transform.translate(offset: Offset(0, -max(0.0, _scroll.hasClients ? _scroll.offset : 0.0)), child: child),
+                child: _Backdrop(i),
+              ),
+            ),
+            Positioned.fill(
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 860),
                   child: CustomScrollView(
+                    controller: _scroll,
                     slivers: [
-                      SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: 64,
-                          child: Row(
-                            children: [
-                              const SizedBox(width: 4),
-                              IconBtn(A4Icons.arrowLeft, 'Back', () => Navigator.maybePop(context)),
-                              const Spacer(),
-                              IconBtn(A4Icons.pencil, 'Edit details', () => openSheet<void>(context, (_) => EditDetails(i), tall: true, share: .7)),
-                              MoreBtn(() => _menu(i)),
-                              const SizedBox(width: 4),
-                            ],
-                          ),
-                        ),
-                      ),
+                      SliverToBoxAdapter(child: SizedBox(height: 64 + MediaQuery.paddingOf(context).top)),
                       SliverToBoxAdapter(child: head),
                       if (chapters.isNotEmpty)
                         SliverToBoxAdapter(
@@ -140,11 +144,72 @@ class _ItemScreenState extends State<ItemScreen> {
                 ),
               ),
             ),
+            Positioned(left: 0, right: 0, top: 0, child: _bar(i)),
           ],
         ),
       );
     },
   );
+
+  /// Clear over the cover, solid once the page is scrolled, with the title when
+  /// the big one is gone.
+  Widget _bar(Item i) {
+    final c = context.c, top = MediaQuery.paddingOf(context).top;
+    return ListenableBuilder(
+      listenable: _scroll,
+      builder: (context, child) {
+        final y = _scroll.hasClients ? _scroll.offset : 0.0, on = (y / 56).clamp(0, 1).toDouble(), named = y > 96;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.canvas.withValues(alpha: on),
+            border: Border(bottom: BorderSide(color: c.line.withValues(alpha: c.line.a * on))),
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(top: top),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: SizedBox(
+                  height: 64,
+                  child: Row(children: [
+                    const SizedBox(width: 4),
+                    IconBtn(A4Icons.arrowLeft, 'Back', () => Navigator.maybePop(context)),
+                    Expanded(
+                      child: ExcludeSemantics(
+                        child: AnimatedOpacity(
+                          opacity: named ? 1 : 0,
+                          duration: const Duration(milliseconds: 160),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleM.copyWith(color: c.text)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    child!,
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: Row(children: [
+        IconBtn(A4Icons.pencil, 'Edit details', () => openSheet<void>(context, (_) => EditDetails(i), tall: true, share: .7)),
+        MoreBtn(() => _menu(i)),
+        const SizedBox(width: 4),
+      ]),
+    );
+  }
+
+  /// "Letter 2 · 2 of 28"
+  String _spot(Item i) {
+    if (i.kind != Kind.ebook && i.kind != Kind.audio) return i.place$;
+    final list = app.lib.store.chapters(i.id);
+    if (i.unit >= list.length) return i.place$;
+    final name = chapterName(list[i.unit].title, i.unit);
+    return name.length > 28 || name == 'Chapter ${i.unit + 1}' ? i.place$ : '$name · ${i.unit + 1} of ${list.length}';
+  }
 
   Widget _head(BuildContext context, Item i, bool wide) {
     final c = context.c;
@@ -154,7 +219,7 @@ class _ItemScreenState extends State<ItemScreen> {
     final status = i.finished
         ? 'Finished'
         : started
-        ? '${i.isAudio ? 'Listening' : 'Reading'} · ${i.place$}'
+        ? '${i.isAudio ? 'Listening' : 'Reading'} · ${_spot(i)}'
         : 'Not started';
     final narrating = app.sound.value?.item?.id == i.id && (app.sound.value?.playing ?? false);
     return Column(
@@ -320,7 +385,7 @@ class _ItemScreenState extends State<ItemScreen> {
         ),
         if (i.pair != null)
           A4Button('Listen', () => openPlayer(context, app.lib.audioOf(i)!), icon: A4Icons.headphones, look: Look.listen)
-        else if (i.kind == Kind.ebook)
+        else if (i.kind == Kind.ebook || i.kind == Kind.pdf)
           A4Button('Listen', () => openBook(context, i, narrate: true), icon: A4Icons.headphones, look: Look.listen),
       ],
     );
@@ -355,8 +420,12 @@ class _ItemScreenState extends State<ItemScreen> {
       return out;
     }
     final lens = ((i.extra['lens'] as List?) ?? const []).cast<int>();
-    int global(int s, int o) => lens.take(s).fold(0, (a, b) => a + b) + o;
-    final total = lens.fold(0, (a, b) => a + b);
+    final starts = [0];
+    for (final l in lens) {
+      starts.add(starts.last + l);
+    }
+    int global(int s, int o) => starts[s.clamp(0, lens.length)] + o;
+    final total = starts.last;
     final here = i.place?['s'] == null ? 0 : global(i.place!['s'] as int, i.place!['o'] as int);
     final leaves = list.where((c) => c.depth >= 0).toList();
     var n = -1;

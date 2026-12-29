@@ -109,6 +109,27 @@ class _ShellState extends State<Shell> {
   final _depth = ValueNotifier(0);
   late final _watch = _Depth(_depth);
   bool _dropping = false;
+  final _node = FocusNode(debugLabel: 'shell');
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_hold);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_hold);
+    _node.dispose();
+    super.dispose();
+  }
+
+  /// Takes the keyboard back when a reader or the player closes.
+  void _hold() {
+    final now = FocusManager.instance.primaryFocus;
+    if (!mounted || now == _node || now is! FocusScopeNode || now.ancestors.contains(_node)) return;
+    if (ModalRoute.of(context)?.isCurrent ?? false) _node.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +147,7 @@ class _ShellState extends State<Shell> {
       builder: (context, _) {
         final top = _depth.value == 0 && !shellBusy.value;
         final sound = app.sound.value;
-        WidgetsBinding.instance.addPostFrameCallback((_) => noteLift.value = wide ? (sound == null ? 16 : 88) : (top ? 76 + (sound == null ? 12 : 88) : 16));
+        WidgetsBinding.instance.addPostFrameCallback((_) => liftNotes(wide ? (sound == null ? 16 : 88) : (top ? 76 + (sound == null ? 12 : 88) : sound == null || shellBusy.value ? 16 : 88)));
         if (wide) {
           return Row(
             children: [
@@ -147,12 +168,15 @@ class _ShellState extends State<Shell> {
             Expanded(
               child: Stack(
                 children: [
-                  nav,
+                  MediaQuery.removePadding(context: context, removeBottom: !top && sound != null && !shellBusy.value, child: nav),
                   if (top && sound != null) Positioned(left: 8, right: 8, bottom: 12, child: MiniPlayer(sound)),
                 ],
               ),
             ),
-            if (top) _NavBar(),
+            if (top)
+              _NavBar()
+            else if (sound != null && !shellBusy.value)
+              SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 8), child: MiniPlayer(sound))),
           ],
         );
       },
@@ -201,6 +225,7 @@ class _ShellState extends State<Shell> {
               _go(i),
       },
       child: Focus(
+        focusNode: _node,
         autofocus: true,
         child: ColoredBox(color: context.c.canvas, child: body),
       ),

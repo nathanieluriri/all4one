@@ -22,6 +22,9 @@ class Pack {
   /// A small English speech recogniser that also says when each word was said.
   static final ears = Pack('zipformer-en', '$_from/asr-models/sherpa-onnx-zipformer-small-en-2023-06-26.tar.bz2', 112232184,
       (n) => n.endsWith('.int8.onnx') || n == 'tokens.txt');
+
+  /// Adds capital letters and punctuation to what the recogniser heard.
+  static final points = Pack('punct-en', '$_from/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2', 30667839, (n) => n == 'model.int8.onnx' || n == 'bpe.vocab');
 }
 
 class PackStore extends ChangeNotifier {

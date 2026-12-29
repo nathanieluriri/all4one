@@ -6,9 +6,12 @@ import '../theme/tokens.dart';
 import 'widgets.dart';
 
 class Tool {
-  const Tool(this.icon, this.label, this.onTap, {this.color});
+  const Tool(this.icon, this.label, this.onTap, {this.color, this.tip});
   final IconPaths icon;
+
+  /// A word or two under the icon, and a longer explanation if it needs one.
   final String label;
+  final String? tip;
   final VoidCallback onTap;
   final Color? color;
 }
@@ -36,6 +39,7 @@ class ReaderChrome extends StatelessWidget {
     this.rtl = false,
     this.lift = 0,
     this.bottom = true,
+    this.step = 'chapter',
   });
   final bool show, marked, rtl, bottom;
   final String title, sub;
@@ -47,11 +51,14 @@ class ReaderChrome extends StatelessWidget {
   final String? left, right;
   final double lift;
 
+  /// What the arrows beside the slider skip.
+  final String step;
+
   @override
   Widget build(BuildContext context) {
     final c = context.c, pad = MediaQuery.paddingOf(context);
     final wide = MediaQuery.sizeOf(context).width >= Gap.wide;
-    final glass = c.surface2.withValues(alpha: .97);
+    final glass = c.surface2;
     final still = MediaQuery.disableAnimationsOf(context);
     Widget slide(Widget w, double dy) => IgnorePointer(
           ignoring: !show,
@@ -63,7 +70,7 @@ class ReaderChrome extends StatelessWidget {
           ),
         );
     final slider = Row(children: [
-      _Side(rtl ? A4Icons.skipForward : A4Icons.skipBack, rtl ? 'Next chapter' : 'Previous chapter', rtl ? onNext : onPrevious, glass),
+      _Side(rtl ? A4Icons.skipForward : A4Icons.skipBack, rtl ? 'Next $step' : 'Previous $step', rtl ? onNext : onPrevious, glass),
       const SizedBox(width: 8),
       Expanded(
         child: Container(
@@ -94,9 +101,10 @@ class ReaderChrome extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 8),
-      _Side(rtl ? A4Icons.skipBack : A4Icons.skipForward, rtl ? 'Previous chapter' : 'Next chapter', rtl ? onPrevious : onNext, glass),
+      _Side(rtl ? A4Icons.skipBack : A4Icons.skipForward, rtl ? 'Previous $step' : 'Next $step', rtl ? onPrevious : onNext, glass),
     ]);
     return Stack(children: [
+      if (bottom) Positioned(left: 0, top: 0, child: NoteLift(show ? 136 + lift : 64 + lift)),
       Positioned(
         left: 0,
         right: 0,
@@ -131,7 +139,7 @@ class ReaderChrome extends StatelessWidget {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: wide ? 520 : double.infinity),
                     child: Row(children: [
-                      for (final t in tools) Expanded(child: Center(child: IconBtn(t.icon, t.label, t.onTap, color: t.color))),
+                      for (final t in tools) Expanded(child: _ToolBtn(t)),
                     ]),
                   ),
                 ),
@@ -141,6 +149,30 @@ class ReaderChrome extends StatelessWidget {
           ),
         ),
     ]);
+  }
+}
+
+class _ToolBtn extends StatelessWidget {
+  const _ToolBtn(this.t);
+  final Tool t;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Tap(
+      radius: 12,
+      tip: t.tip ?? t.label,
+      onTap: t.onTap,
+      child: SizedBox(
+        height: 60,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          A4Icon(t.icon, size: 22, color: t.color ?? c.icon),
+          const SizedBox(height: 4),
+          ExcludeSemantics(
+            child: FittedBox(fit: BoxFit.scaleDown, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Text(t.label, maxLines: 1, style: T.labelS.copyWith(color: t.color ?? c.text2, letterSpacing: 0, fontWeight: FontWeight.w500)))),
+          ),
+        ]),
+      ),
+    );
   }
 }
 

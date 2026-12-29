@@ -1,7 +1,7 @@
 name: all4one
 description: Reads every book, comic, paper and audiobook you own.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.4
@@ -48,6 +48,7 @@ flutter:
     - assets/fonts/OFL-atkinsonhyperlegiblenext.txt
     - assets/fonts/OFL-literata.txt
     - assets/licences/
+    - assets/buddies/
   fonts:
     - family: Reddit Sans
       fonts:

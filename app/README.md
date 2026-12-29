@@ -47,9 +47,18 @@ flutter test integration_test/app_test.dart -d linux
 - `lib/audio`: audiobook player, narration, matching a recording to its text, media keys
 - `lib/data`: library, places, stats, sync, settings (SQLite)
 - `lib/ui`: screens
-- `lib/buddy`: the five reading buddies, drawn in code
+- `lib/buddy`: the five reading buddies: how they walk, jump, rest and listen
+- `tool/buddies`: their 3D models (Blender's Python module) and the script that packs the pictures
 - `native`: libarchive, bzip2 and the LZMA SDK, for cbr, cb7 and tar comics
 - `android`, `windows/runner/native`: file picking, system voices and media controls
+
+## The buddies
+
+Each buddy is a 3D model in `tool/buddies`, rendered to small pictures that the app plays back. That costs a phone about as much as drawing an icon. `.github/workflows/buddies.yml` renders them again when a model changes and leaves the files on a draft release; copy them to `assets/buddies`.
+
+## Notifications
+
+On Android the player shows the cover with the buddy, and Android 16 also gets a live progress bar that the buddy walks along, which phones with an island or a status chip can show there. A daily reminder is off until someone picks a time in Settings, General.
 
 ## Speech
 
@@ -58,5 +67,6 @@ The natural voices (Kokoro, 126 MB) and the English listener that matches a reco
 ## Not real yet
 
 - Pro has no payment behind it. "Try Pro for free" turns it on.
+- Reading groups and nudges between friends need a server and are not built yet.
 - Sync writes one small file per device into a folder the reader picks, such as a Syncthing or cloud drive folder. There is no all4one server.
 - `android/app/test.p12` is a public key for test builds only. A store release needs a private key kept out of this repository.

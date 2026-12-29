@@ -5,63 +5,89 @@ import '../theme/tokens.dart';
 import 'app.dart';
 import 'widgets.dart';
 
-const buddyNames = {'silk': 'Silk', 'pip': 'Pip', 'inko': 'Inko', 'tako': 'Tako', 'lumen': 'Lumen'};
+final buddyNames = {for (final s in Species.values) s.name: s.title};
 const proBuddies = {'pip', 'tako'};
 bool buddyOpen(String id) => !proBuddies.contains(id) || app.settings.proPreview;
 
-/// The row of five buddies. Pro ones open the Pro sheet.
+/// The buddy in use, moving, over a row of all five. Pro ones open the Pro sheet.
 class BuddyPicker extends StatelessWidget {
   const BuddyPicker({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.c, s = app.settings;
+  Widget build(BuildContext context) => ListenableBuilder(listenable: app.settings, builder: (context, _) => _picker(context));
+
+  Widget _picker(BuildContext context) {
+    final c = context.c, s = app.settings, now = speciesOf(s.buddy);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: Row(children: [
-            for (final (i, e) in buddyNames.entries.indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(
-                child: Tap(
-                  radius: 12,
-                  label: '${e.value}${proBuddies.contains(e.key) ? ', comes with Pro' : ''}',
-                  selected: s.buddyOn && s.buddy == e.key,
-                  onTap: () {
-                    if (!buddyOpen(e.key)) {
-                      openPro(context);
-                      return;
-                    }
-                    s
-                      ..set('buddy', e.key)
-                      ..set('buddyOn', true);
-                  },
-                  child: Column(children: [
-                    AspectRatio(
-                      aspectRatio: 1,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.surface2,
-                          borderRadius: BorderRadius.circular(12),
-                          border: s.buddyOn && s.buddy == e.key ? Border.all(color: c.listen, width: 2) : null,
-                        ),
-                        child: LayoutBuilder(builder: (context, box) => BuddyPicture(speciesOf(e.key), size: box.maxWidth)),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text(e.value, style: T.labelM.copyWith(color: s.buddyOn && s.buddy == e.key ? c.listenText : c.text2)),
-                      if (proBuddies.contains(e.key)) ...[const SizedBox(width: 3), A4Icon(A4Icons.crown, size: 12, color: c.text2)],
-                    ]),
-                  ]),
+          child: Column(children: [
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: s.buddyOn ? 1 : .35,
+              child: Container(
+                height: 176,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: RadialGradient(center: const Alignment(0, -.1), radius: 1.1, colors: [Color.lerp(c.surface2, c.listen, c.dark ? .16 : .22)!, c.surface2]),
                 ),
+                child: Stack(children: [
+                  Positioned.fill(bottom: 30, child: LiveBuddy(now, listens: true, day: !context.c.dark, still: Padding(padding: const EdgeInsets.all(18), child: BuddyPicture(now, size: 110)))),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 12,
+                    child: Text('${now.title} · ${now.line}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: T.labelM.copyWith(color: c.text2)),
+                  ),
+                ]),
               ),
-            ],
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              for (final (i, b) in Species.values.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: _tile(context, b, s.buddyOn && b == now)),
+              ],
+            ]),
           ]),
         ),
       ),
+    );
+  }
+
+  Widget _tile(BuildContext context, Species b, bool on) {
+    final c = context.c, s = app.settings, pro = proBuddies.contains(b.name);
+    return Tap(
+      radius: 12,
+      label: '${b.title}${pro ? ', comes with Pro' : ''}',
+      selected: on,
+      onTap: () {
+        if (!buddyOpen(b.name)) {
+          openPro(context);
+          return;
+        }
+        s
+          ..set('buddy', b.name)
+          ..set('buddyOn', true);
+      },
+      child: Column(children: [
+        AspectRatio(
+          aspectRatio: 1,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            decoration: BoxDecoration(color: on ? c.listenBox : c.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: on ? c.listen : c.surface2, width: 2)),
+            child: LayoutBuilder(builder: (context, box) => BuddyPicture(b, size: box.maxWidth, even: true)),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(b.title, style: T.labelM.copyWith(color: on ? c.listenText : c.text2)),
+          if (pro) ...[const SizedBox(width: 3), A4Icon(A4Icons.crown, size: 12, color: c.text2)],
+        ]),
+      ]),
     );
   }
 }
@@ -96,7 +122,7 @@ class _ProSheet extends StatelessWidget {
               alignment: Alignment.center,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
-              child: OverflowBox(maxHeight: 220, maxWidth: 220, child: BuddyPicture(s, size: s == Species.tako ? 190 : 200)),
+              child: BuddyPicture(s, size: 104),
             ),
             const SizedBox(height: 6),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [

@@ -50,6 +50,7 @@ class LookPreview extends StatelessWidget {
           height: s.readerLine,
           color: ink.text,
           fontWeight: FontWeight.w400,
+          decoration: TextDecoration.none,
         ),
       ),
     );

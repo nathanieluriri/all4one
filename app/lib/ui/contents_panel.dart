@@ -1,21 +1,21 @@
-import 'dart:async';
 import 'dart:math';
 
 import '../data/fmt.dart';
 import '../data/models.dart';
 import '../reader/document.dart';
 import '../reader/piece.dart';
-import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
+import 'found.dart';
 import 'marks_sheet.dart';
 import 'widgets.dart';
 
 /// Contents and search. A panel on the left in wide windows, a sheet on phones.
-Future<Run?> openContents(BuildContext context, Document doc, Item item, {required int s, required int o, bool search = false}) {
+/// Gives a place, or the places that were found.
+Future<Object?> openContents(BuildContext context, Document doc, Item item, {required int s, required int o, bool search = false}) {
   final panel = ContentsPanel(doc: doc, item: item, s: s, o: o, search: search);
-  if (MediaQuery.sizeOf(context).width < Gap.wide) return openSheet<Run>(context, (_) => panel, tall: true);
+  if (MediaQuery.sizeOf(context).width < Gap.wide) return openSheet<Object>(context, (_) => panel, tall: true);
   final c = context.c;
-  return showGeneralDialog<Run>(
+  return showGeneralDialog<Object>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close the contents',
@@ -33,12 +33,6 @@ Future<Run?> openContents(BuildContext context, Document doc, Item item, {requir
   );
 }
 
-class _Hit {
-  _Hit(this.run, this.before, this.match, this.after, this.where);
-  final Run run;
-  final String before, match, after, where;
-}
-
 class ContentsPanel extends StatefulWidget {
   const ContentsPanel({super.key, required this.doc, required this.item, required this.s, required this.o, this.search = false});
   final Document doc;
@@ -50,11 +44,7 @@ class ContentsPanel extends StatefulWidget {
 }
 
 class _ContentsPanelState extends State<ContentsPanel> {
-  final _query = TextEditingController();
-  final _hits = <_Hit>[];
-  int _job = 0, _tab = 0;
-  bool _searching = false;
-  Timer? _wait;
+  int _tab = 0;
   late final ScrollController _list;
   Document get d => widget.doc;
 
@@ -70,116 +60,43 @@ class _ContentsPanelState extends State<ContentsPanel> {
 
   @override
   void dispose() {
-    _job++;
-    _wait?.cancel();
-    _query.dispose();
     _list.dispose();
     super.dispose();
   }
 
-  void _typed(String q) {
-    _wait?.cancel();
-    _wait = Timer(const Duration(milliseconds: 250), () => _find(q.trim()));
-    setState(() {});
-  }
-
-  Future<void> _find(String q) async {
-    final job = ++_job;
-    setState(() {
-      _hits.clear();
-      _searching = q.length > 1;
-    });
-    if (q.length < 2) return;
-    final want = RegExp(RegExp.escape(q).replaceAll(RegExp(r"['’]"), "['’]").replaceAll(RegExp(r'\s+'), r'\s+'), caseSensitive: false, unicode: true);
-    for (var s = 0; s < d.sections && _hits.length < 500; s++) {
-      final doc = await d.doc(s);
-      if (job != _job || !mounted) return;
-      for (final b in doc.blocks) {
-        for (final m in want.allMatches(b.text)) {
-          final (before, after) = around(b.text, m.start, m.end);
-          final ch = d.chapters.isEmpty ? '' : chapterName(d.chapters[d.chapterAt(s, b.start + m.start)].title, 0);
-          _hits.add(_Hit(Run(s, b.start + m.start, b.start + m.end), before, m[0]!, after,
-              '${ch.isEmpty ? '' : '$ch · '}${percent(d.progress(s, b.start + m.start))}'));
-        }
+  Future<void> _find(Found<Run> f) async {
+    final d = this.d;
+    for (var s = 0; s < d.sections && !f.stop; s++) {
+      for (final b in (await d.doc(s)).blocks) {
+        f.look(b.text, (m) => Run(s, b.start + m.start, b.start + m.end), (m) {
+          final o = b.start + m.start, ch = d.chapters.isEmpty ? '' : chapterName(d.chapters[d.chapterAt(s, o)].title, 0);
+          return '${ch.isEmpty ? '' : '$ch · '}${percent(d.progress(s, o))}';
+        });
       }
       if (s % 3 == 0) {
-        setState(() {});
+        f.more();
         await Future<void>.delayed(Duration.zero);
       }
     }
-    if (job == _job && mounted) setState(() => _searching = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c, q = _query.text.trim();
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        padding: const EdgeInsets.only(left: 14, right: 4),
-        height: 48,
-        decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(24)),
-        child: Row(children: [
-          A4Icon2(A4Icons.search, c.text2, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: _query,
-              autofocus: widget.search,
-              cursorColor: c.accent,
-              style: T.bodyL.copyWith(color: c.text),
-              onChanged: _typed,
-              decoration: InputDecoration.collapsed(hintText: 'Search in this book', hintStyle: T.bodyL.copyWith(color: c.text3)),
-            ),
-          ),
-          if (q.isNotEmpty)
-            IconBtn(A4Icons.x, 'Clear', () {
-              _query.clear();
-              _typed('');
-            }, size: 18, box: 40),
-        ]),
-      ),
-      if (q.length > 1)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-          child: Text(_searching ? 'Searching. ${_hits.length} so far' : _hits.isEmpty ? 'Nothing found for “$q”' : '${_hits.length >= 500 ? 'First 500 places' : many(_hits.length, 'place')}',
-              style: T.labelM.copyWith(color: c.text3)),
-        )
-      else
+    final c = context.c, s = widget.s, o = widget.o;
+    return FindPanel<Run>(
+      hint: 'Search in this book',
+      none: '',
+      focus: widget.search,
+      shrink: true,
+      search: _find,
+      ahead: (r) => r.section > s || r.section == s && r.from >= o,
+      idle: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: Seg(const {0: 'Contents', 1: 'Saved'}, _tab, (v) => setState(() => _tab = v)),
         ),
-      Flexible(
-        child: q.length > 1
-            ? ListView.builder(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                itemCount: _hits.length,
-                itemBuilder: (context, i) {
-                  final h = _hits[i];
-                  return Tap(
-                    onTap: () => Navigator.pop(context, h.run),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text.rich(
-                          TextSpan(style: T.bodyM.copyWith(color: c.text2), children: [
-                            TextSpan(text: h.before),
-                            TextSpan(text: h.match, style: TextStyle(color: c.accent, fontWeight: FontWeight.w700)),
-                            TextSpan(text: h.after),
-                          ]),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(h.where, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text3)),
-                      ]),
-                    ),
-                  );
-                },
-              )
-            : _tab == 1
+        Flexible(
+          child: _tab == 1
                 ? MarksSheet(widget.item, bare: true, onGo: (s) {
                     final p = s.place;
                     if (p['s'] != null) Navigator.pop(context, Run(p['s'] as int, p['o'] as int, p['e'] as int? ?? p['o'] as int));
@@ -209,7 +126,8 @@ class _ContentsPanelState extends State<ContentsPanel> {
                       );
                     },
                   ),
-      ),
-    ]);
+        ),
+      ],
+    );
   }
 }

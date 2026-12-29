@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../audio/player.dart';
+import '../buddy/buddy.dart' show Species;
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/sync.dart';
@@ -220,6 +223,35 @@ void _show(Library lib, String id) {
   app.sound.value = p;
 }
 
+const _song = 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. '
+    'However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, '
+    'that he is considered as the rightful property of some one or other of their daughters. "My dear Mr. Bennet," said his lady to him one day, "have you heard that Netherfield Park is let at last?" '
+    'Mr. Bennet replied that he had not. "But it is," returned she; "for Mrs. Long has just been here, and she told me all about it." Mr. Bennet made no answer. '
+    '"Do not you want to know who has taken it?" cried his wife impatiently. "You want to tell me, and I have no objection to hearing it." This was invitation enough.';
+
+/// Runs the read-along page over a silent clock.
+void _sing(Library lib, {bool slow = false}) {
+  _show(lib, 'pride');
+  final p = app.player, n = p.chapterIndex, from = p.chapters[n].a;
+  final row = <Object>[];
+  var at = from + 600;
+  for (final w in _song.split(' ')) {
+    final long = 110 + w.length * 42;
+    row.addAll([w, at, at + long]);
+    at += long + (RegExp(r'[.?!]"?$').hasMatch(w) ? 620 : w.endsWith(',') ? 260 : 25);
+  }
+  lib.store.setWords('pride', n, 'told', row);
+  p.item!.pair = null;
+  p
+    ..reloadPairing()
+    ..ms = from + 300;
+  if (slow) p.speed = .25;
+  final clock = Stopwatch()..start();
+  Timer.periodic(const Duration(milliseconds: 200), (_) => p
+    ..ms = from + 300 + clock.elapsedMilliseconds ~/ (slow ? 4 : 1)
+    ..reloadPairing());
+}
+
 /// Opens the frame named in A4_GO, for taking pictures of it.
 Future<void> goDemo() async {
   final go = Platform.environment['A4_GO'] ?? '';
@@ -227,6 +259,13 @@ Future<void> goDemo() async {
   final context = shellNav.currentContext!;
   final [name, ...rest] = go.split(':');
   if (name.startsWith('empty')) return lib.remove([for (final i in lib.everything) i.id]);
+  for (final s in Species.values) {
+    if (rest.contains(s.name)) {
+      app.settings
+        ..set('proPreview', true)
+        ..set('buddy', s.name);
+    }
+  }
   if (rest.contains('p')) _show(lib, 'pride');
   switch (name) {
     case 'item':
@@ -267,6 +306,11 @@ Future<void> goDemo() async {
       await openBook(context, i, place: at == null ? null : {'s': at[0], 'o': at[1], 'page': at[0], 'ms': at[0]}, narrate: name == 'narrate');
     case 'along':
       final a = lib.everything.where((i) => i.isAudio).reduce((a, b) => a.addedAt.isAfter(b.addedAt) ? a : b);
+      if (rest.contains('hear')) {
+        a
+          ..extra['hear'] = true
+          ..pair = null;
+      }
       app.use(app.player);
       await app.player.open(a, at: int.tryParse(rest.elementAtOrNull(0) ?? ''));
       if (context.mounted) await openSound(context, app.player, along: true);
@@ -280,6 +324,15 @@ Future<void> goDemo() async {
     case 'needs':
       _show(lib, 'pride');
       unawaited(openSound(context, app.player));
+    case 'sing':
+      _sing(lib, slow: rest.contains('slow'));
+      openSound(context, app.player, along: true);
+    case 'art':
+      for (final id in ['pride', 'hound', 'dracula']) {
+        app.settings.set('buddy', const {'pride': 'silk', 'hound': 'inko', 'dracula': 'lumen'}[id]);
+        debugPrint(await app.live.artwork(lib[id]!));
+        debugPrint(await app.live.banner(lib[id]!));
+      }
     case 'player':
       _show(lib, rest.first);
       openSound(context, app.player);

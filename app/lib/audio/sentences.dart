@@ -44,6 +44,12 @@ List<Sentence> sentencesOf(SectionDoc doc) {
           if (m.end > 50 && z - a - m.end > 25) at = m.end;
         }
         if (at < 0 && z - a <= 320) break;
+        if (at < 0) {
+          // Where a reader would take a breath.
+          for (final m in RegExp(r'\s(?=(?:and|but|or|nor|which|who|whom|whose|that|when|where|while|because|until|than|as|if|to whom|in which|of which|for which)\s)').allMatches(t.substring(a, min(z, a + 250)))) {
+            if (m.end > 80 && z - a - m.end > 40) at = m.end;
+          }
+        }
         if (at < 0) at = max(120, t.substring(a, min(z, a + 260)).lastIndexOf(' '));
         out.add(Sentence(b.start + a, b.start + a + at, t.substring(a, a + at).trim(), start: start, end: end));
         a += at;

@@ -17,6 +17,9 @@ class Run {
 
 class PageMarks extends ChangeNotifier {
   List<(Run, Color)> highlights = const [];
+
+  /// The highlights that have a note.
+  List<Run> notes = const [];
   Run? selection, flash, sentence, word;
   Color selectionColor = const Color(0x55A98BFF);
   Color flashColor = const Color(0x66E8C547);
@@ -26,12 +29,10 @@ class PageMarks extends ChangeNotifier {
   void changed() => notifyListeners();
 }
 
-/// Draws something between the page and its words, such as the reading buddy.
-abstract class Underlay implements Listenable {
+/// Something that moves over the words, such as the reading buddy. It has a layer
+/// of its own, so the page isn't drawn again for every step.
+abstract class Companion implements Listenable {
   void paint(Canvas canvas, PieceState piece);
-
-  /// Where the words need a gap around them so both stay readable.
-  Rect? get cut;
 }
 
 /// Finds the piece of text under a point, whatever the page looks like.
@@ -58,14 +59,14 @@ class Pieces {
 }
 
 class Piece extends StatefulWidget {
-  const Piece({super.key, required this.section, required this.layout, required this.slices, required this.marks, required this.pieces, required this.look, this.under, this.height});
+  const Piece({super.key, required this.section, required this.layout, required this.slices, required this.marks, required this.pieces, required this.look, this.over, this.height});
   final int section;
   final SectionLayout layout;
   final List<Slice> slices;
   final PageMarks marks;
   final Pieces pieces;
   final PageLook look;
-  final Underlay? under;
+  final Companion? over;
   final double? height;
 
   @override
@@ -74,6 +75,13 @@ class Piece extends StatefulWidget {
 
 class PieceState extends State<Piece> {
   RenderBox? get _box => mounted ? context.findRenderObject() as RenderBox? : null;
+
+  /// How far the edges of the screen are from the left of the text.
+  (double left, double right) get side {
+    final x = _box?.localToGlobal(Offset.zero).dx ?? 0;
+    return (x, MediaQuery.sizeOf(context).width - x);
+  }
+
   bool get onStage {
     var on = true;
     context.visitAncestorElements((e) {
@@ -129,7 +137,14 @@ class PieceState extends State<Piece> {
     if (l.text.isEmpty) return Run(widget.section, o, o);
     var a = (o - l.start).clamp(0, l.text.length - 1), b = a;
     bool letter(int i) => RegExp(r"[\p{L}\p{N}\p{M}'’-]", unicode: true).hasMatch(l.text[i]);
-    if (!letter(a) && a > 0 && letter(a - 1)) a = b = a - 1;
+    if (!letter(a)) {
+      for (var d = 1; d < 40; d++) {
+        final near = [a - d, a + d].where((i) => i >= 0 && i < l.text.length && letter(i)).firstOrNull;
+        if (near == null) continue;
+        a = b = near;
+        break;
+      }
+    }
     while (a > 0 && letter(a - 1)) {
       a--;
     }
@@ -161,6 +176,9 @@ class PieceState extends State<Piece> {
     final l = s.laid[x.index];
     return l.picture != null && Rect.fromLTWH(l.x + l.pictureX, x.y, l.pictureSize.width, l.pictureSize.height).contains(p) ? l.block : null;
   }
+
+  /// Whether there is nothing on it but a picture.
+  bool get bare => widget.slices.every((x) => s.laid[x.index].tp == null || s.laid[x.index].block.text.trim().isEmpty);
 
   /// Boxes of the words between two offsets, in this piece's coordinates.
   List<Rect> boxes(int from, int to) {
@@ -199,7 +217,8 @@ class PieceState extends State<Piece> {
       readOnly: true,
       child: CustomPaint(
         size: Size(s.width, widget.height ?? double.infinity),
-        painter: _PiecePainter(this, widget.under == null ? widget.marks : Listenable.merge([widget.marks, widget.under!])),
+        painter: _PiecePainter(this, widget.marks),
+        child: widget.over == null ? null : RepaintBoundary(child: CustomPaint(size: Size(s.width, widget.height ?? double.infinity), painter: _CompanionPainter(this, widget.over!))),
       ),
     );
   }
@@ -227,14 +246,18 @@ class _PiecePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final m = p.widget.marks, k = p.widget.look;
     final tall = m.textSize * 1.44;
+    _runs(canvas, m.sentence, m.band, pad: 4, tall: tall, round: 4);
     for (final (r, color) in m.highlights) {
       _runs(canvas, r, color, tall: min(tall * 1.05, m.textSize * k.line));
     }
+    for (final r in m.notes) {
+      if (r.section != p.widget.section) continue;
+      final last = p.boxes(max(r.from, r.to - 1), r.to).lastOrNull;
+      if (last != null) paintNoteSign(canvas, last.centerRight.translate(0, -tall * .42), m.textSize * .62);
+    }
     _runs(canvas, m.flash, m.flashColor, pad: 2, tall: tall);
     _runs(canvas, m.selection, m.selectionColor);
-    _runs(canvas, m.sentence, m.band, pad: 4, tall: tall, round: 4);
-    _runs(canvas, m.word, m.wordBox, pad: 4, tall: tall, round: 4);
-    p.widget.under?.paint(canvas, p);
+    _runs(canvas, m.word, m.wordBox, pad: 2.5, tall: tall, round: 4);
 
     for (final x in slices) {
       final l = layout.laid[x.index];
@@ -257,8 +280,6 @@ class _PiecePainter extends CustomPainter {
           ..save()
           ..clipRect(Rect.fromLTWH(-40, x.y, size.width + 80, h));
       }
-      final cut = p.widget.under?.cut;
-      if (cut != null && cut.top < x.y + h && cut.bottom > x.y) _halo(canvas, l, at, cut, k);
       tp.paint(canvas, at);
       if (x.from == 0) l.marker?.paint(canvas, Offset(l.x - l.marker!.width - m.textSize * .5, x.y));
       for (final (t, o) in l.raised) {
@@ -276,44 +297,42 @@ class _PiecePainter extends CustomPainter {
     }
   }
 
-  /// A thin gap around the letters where the buddy stands behind them.
-  void _halo(Canvas canvas, Laid l, Offset at, Rect cut, PageLook k) {
-    final m = p.widget.marks;
-    final around = TextPainter(
-      text: _stroke(l.tp!.text!, m.sentence == null ? m.paper : m.band),
-      textDirection: l.tp!.textDirection,
-      textAlign: l.tp!.textAlign,
-      strutStyle: l.tp!.strutStyle,
-    );
-    if (l.shift > 0) around.setPlaceholderDimensions([PlaceholderDimensions(size: l.tp!.inlinePlaceholderBoxes!.first.toRect().size, alignment: PlaceholderAlignment.top)]);
-    around.layout(minWidth: l.tp!.width, maxWidth: l.tp!.width);
-    canvas
-      ..save()
-      ..clipRect(cut.inflate(3));
-    around.paint(canvas, at);
-    canvas.restore();
-  }
-
-  InlineSpan _stroke(InlineSpan s, Color band) {
-    if (s is! TextSpan) return s;
-    final st = s.style;
-    return TextSpan(
-      text: s.text,
-      style: st == null
-          ? null
-          : TextStyle(
-              fontFamily: st.fontFamily, fontSize: st.fontSize, height: st.height, fontWeight: st.fontWeight, fontStyle: st.fontStyle, letterSpacing: st.letterSpacing,
-              leadingDistribution: st.leadingDistribution,
-              foreground: Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 4
-                ..strokeJoin = StrokeJoin.round
-                ..color = band,
-            ),
-      children: [for (final c in s.children ?? const <InlineSpan>[]) _stroke(c, band)],
-    );
-  }
-
   @override
   bool shouldRepaint(_PiecePainter old) => old.layout != layout || old.slices != slices || old.p.widget.look != p.widget.look;
+}
+
+class _CompanionPainter extends CustomPainter {
+  _CompanionPainter(this.p, this.over) : super(repaint: over);
+  final PieceState p;
+  final Companion over;
+
+  @override
+  void paint(Canvas canvas, Size size) => over.paint(canvas, p);
+
+  @override
+  bool shouldRepaint(_CompanionPainter old) => old.over != over;
+}
+
+/// A little sheet of paper at the end of words that have a note.
+void paintNoteSign(Canvas c, Offset at, double size) {
+  final r = Rect.fromLTWH(at.dx - size * .1, at.dy - size * .55, size, size), fold = size * .38;
+  final sheet = Path()
+    ..moveTo(r.left, r.top)
+    ..lineTo(r.right, r.top)
+    ..lineTo(r.right, r.bottom - fold)
+    ..lineTo(r.right - fold, r.bottom)
+    ..lineTo(r.left, r.bottom)
+    ..close();
+  final line = Paint()
+    ..color = const Color(0xFF4A3200)
+    ..strokeWidth = size * .09;
+  c
+    ..drawPath(sheet, Paint()..color = const Color(0xFFFFC95C))
+    ..drawPath(Path()
+      ..moveTo(r.right - fold, r.bottom)
+      ..lineTo(r.right - fold, r.bottom - fold)
+      ..lineTo(r.right, r.bottom - fold)
+      ..close(), Paint()..color = const Color(0xFFE09A1E))
+    ..drawLine(r.topLeft + Offset(size * .22, size * .32), r.topLeft + Offset(size * .78, size * .32), line)
+    ..drawLine(r.topLeft + Offset(size * .22, size * .56), r.topLeft + Offset(size * .6, size * .56), line);
 }
