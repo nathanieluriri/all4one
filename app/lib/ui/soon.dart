@@ -59,19 +59,21 @@ class LinesSoon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Stack(children: [
-        Positioned.fill(child: CustomPaint(painter: _Lines(ink.withValues(alpha: .09), size, margin, top, width))),
+        Positioned.fill(child: CustomPaint(painter: _Lines(ink.withValues(alpha: .09), size, margin, top, width, spin))),
         if (spin) Positioned.fill(child: Center(child: Moment(label, size: 72))),
       ]);
 }
 
 class _Lines extends CustomPainter {
-  const _Lines(this.color, this.size, this.margin, this.top, this.width);
+  const _Lines(this.color, this.size, this.margin, this.top, this.width, this.gap);
   final Color color;
+  final bool gap;
   final double size, margin, top, width;
 
   @override
   void paint(Canvas c, Size s) {
     final w = min(width, s.width - margin * 2), left = (s.width - w) / 2, step = size * 1.7, high = size * .62, paint = Paint()..color = color;
+    if (gap) c.saveLayer(Offset.zero & s, Paint());
     var y = top;
     for (var i = 0; y + step < s.height - 50; i++) {
       // Paragraphs of five to seven lines, the last one short.
@@ -80,6 +82,10 @@ class _Lines extends CustomPainter {
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(left + from, y, w * long - from, high), Radius.circular(high / 2)), paint);
       y += step + (last ? size * .5 : 0);
     }
+    if (!gap) return;
+    final room = Rect.fromCircle(center: s.center(Offset.zero), radius: 110);
+    c.drawRect(room, Paint()..blendMode = BlendMode.dstOut..shader = const RadialGradient(colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)], stops: [0, .4, 1]).createShader(room));
+    c.restore();
   }
 
   @override

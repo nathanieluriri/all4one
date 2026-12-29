@@ -237,8 +237,8 @@ Future<void> lookUpWord(BuildContext context, String text, String? language, {Re
       try {
         final r = await _define(w);
         if (r.isNotEmpty) return r;
-      } on HttpException {
-        continue;
+      } on HttpException catch (e) {
+        if (e.message != 'status 404') rethrow;
       }
     }
     return const [];
