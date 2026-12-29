@@ -814,11 +814,11 @@ Future<bool> confirm(
     false;
 
 /// Lays a card over the page, with nothing in it but [body] and its padding.
-Future<V?> _overlay<V>(BuildContext context, EdgeInsets padding, WidgetBuilder body, FxRole role) {
+Future<V?> _overlay<V>(BuildContext context, EdgeInsets padding, WidgetBuilder body, FxRole role, [double width = 340]) {
   final c = context.c, skin = Motion.read(context).at(Place.dialog);
   Widget inside(BuildContext context) => Padding(padding: padding, child: Material(type: MaterialType.transparency, child: Builder(builder: body)));
   if (skin != null) {
-    return Navigator.of(context, rootNavigator: true).push(SkinDialogRoute<V>(context: context, skin: skin, role: role, card: (context) => A4Theme(colors: c, child: inside(context))));
+    return Navigator.of(context, rootNavigator: true).push(SkinDialogRoute<V>(context: context, skin: skin, role: role, width: width, card: (context) => A4Theme(colors: c, child: inside(context))));
   }
   return showDialog<V>(
     context: context,
@@ -828,7 +828,7 @@ Future<V?> _overlay<V>(BuildContext context, EdgeInsets padding, WidgetBuilder b
       child: Center(
         child: SingleChildScrollView(
           child: Container(
-            width: 340,
+            width: width,
             margin: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(28)),
             child: inside(context),
@@ -839,7 +839,7 @@ Future<V?> _overlay<V>(BuildContext context, EdgeInsets padding, WidgetBuilder b
   );
 }
 
-Future<V?> openCard<V>(BuildContext context, WidgetBuilder body) => _overlay<V>(context, const EdgeInsets.all(24), body, FxRole.read);
+Future<V?> openCard<V>(BuildContext context, WidgetBuilder body, {double pad = 24, double width = 340, bool danger = false}) => _overlay<V>(context, EdgeInsets.all(pad), body, danger ? FxRole.danger : FxRole.read, width);
 
 Future<V?> openDialog<V>(BuildContext context, String title, WidgetBuilder body, List<(String, V)> actions, {bool danger = false}) {
   final c = context.c;
@@ -882,7 +882,7 @@ Future<V?> openDialog<V>(BuildContext context, String title, WidgetBuilder body,
 
 Future<String?> askText(BuildContext context, String title, {String text = '', String? hint, String? yes, int lines = 1, bool secret = false}) {
   final field = TextEditingController(text: text)..selection = TextSelection(baseOffset: 0, extentOffset: text.length);
-  final c = context.c, stuck = ValueNotifier(false), ok = yes ?? t('common.save');
+  final c = context.c, stuck = ValueNotifier(false), ok = yes ?? t('common.save'), place = lines > 1 ? Place.write : Place.field, sends = lines > 1 && Motion.read(context).at(place) != null;
   return showDialog<String>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: .6),
@@ -893,8 +893,8 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
       child: Padding(
         padding: MediaQuery.viewInsetsOf(context),
         child: Center(
-          child: Container(
-            width: 340,
+          child: SingleChildScrollView(child: Container(
+            width: min(340, MediaQuery.sizeOf(context).width - 24),
             decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(28)),
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
             child: Material(
@@ -905,7 +905,7 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
                 children: [
                   Text(title, style: T.titleL.copyWith(color: c.text)),
                   const SizedBox(height: 12),
-                  Placed(Place.field, FieldData(field, hint: hint, lines: lines, auto: true, secret: secret, number: secret, onSubmit: lines > 1 ? null : (v) => Navigator.pop(context, v.trim())), plain: (context, _) => Container(
+                  Placed(place, FieldData(field, hint: hint, lines: lines, auto: true, secret: secret, number: secret, onSubmit: lines > 1 && !sends ? null : (v) => Navigator.pop(context, v.trim())), plain: (context, _) => Container(
                     decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     child: TextField(
@@ -945,7 +945,7 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
                 ],
               ),
             ),
-          ),
+          )),
         ),
       ),
     )),
@@ -1035,11 +1035,26 @@ final _note = ValueNotifier<Note?>(null);
 Timer? _noteEnd;
 
 /// A short message at the bottom of the window, with at most one action.
-void showNote(String text, {String? action, VoidCallback? onAction}) {
+void showNote(String text, {String? action, VoidCallback? onAction, int? seconds}) {
   _noteEnd?.cancel();
+  _many.value = const [];
   _note.value = Note(text, action: action, onAction: onAction);
-  _noteEnd = Timer(Duration(seconds: action == null ? 4 : 7), () => _note.value = null);
+  _noteEnd = Timer(Duration(seconds: seconds ?? (action == null ? 4 : 7)), () => _note.value = null);
 }
+
+final _many = ValueNotifier<List<Note>>(const []);
+
+/// Several messages that belong together, the most important one first.
+void showNotes(List<Note> notes) {
+  if (notes.isEmpty) return;
+  if (notes.length == 1) return showNote(notes.single.text, action: notes.single.action, onAction: notes.single.onAction);
+  _noteEnd?.cancel();
+  _note.value = null;
+  _many.value = notes;
+  _noteEnd = Timer(const Duration(seconds: 12), () => _many.value = const []);
+}
+
+void _drop(Note n) => _many.value = [for (final x in _many.value) if (x != n) x];
 
 /// How far short notes stay above the bottom. The page on top decides.
 final noteLift = ValueNotifier<double>(16);
@@ -1090,36 +1105,52 @@ class NoteLayer extends StatelessWidget {
   const NoteLayer({super.key, required this.child});
   final Widget child;
 
+  static final _stays = ValueNotifier(false);
+
   @override
   Widget build(BuildContext context) => Stack(
     children: [
       child,
       ListenableBuilder(
-        listenable: Listenable.merge([_note, noteLift, _sheets]),
+        listenable: Listenable.merge([_note, _many, noteLift, _sheets]),
         builder: (context, _) {
-          final n = _note.value, look = Motion.of(context), skin = look.at(Place.note);
+          final n = _note.value, look = Motion.of(context), skin = look.at(Place.note), pile = look.at(Place.notes), all = _many.value;
           final up = _sheets.value > 0, pad = MediaQuery.paddingOf(context);
+          Widget text(Widget child) => Material(type: MaterialType.transparency, child: DefaultTextStyle(style: T.bodyM.copyWith(color: context.c.text), child: child));
+          final one = skin == null
+              ? AnimatedSwitcher(duration: const Duration(milliseconds: 180), child: n == null ? const SizedBox(width: double.infinity) : Center(key: ValueKey(n), child: _plain(context, n)))
+              : Leaving(
+                  seconds: look.reduced ? 0 : skin.leave,
+                  here: n != null,
+                  builder: (context, leaving) => Center(
+                    key: ValueKey(n),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: text(skin.wear(NoteData(n!.text, action: n.action, onAction: n.onAction == null ? null : () => _answer(n), leaving: leaving, close: () => _note.value = null))!),
+                    ),
+                  ),
+                );
           return Positioned(
             left: 8,
             right: 8,
             top: up ? pad.top + 8 : null,
             bottom: up ? null : noteLift.value + pad.bottom,
-            child: skin == null
-                ? AnimatedSwitcher(duration: const Duration(milliseconds: 180), child: n == null ? const SizedBox(width: double.infinity) : Center(key: ValueKey(n), child: _plain(context, n)))
-                : Leaving(
-                    seconds: look.reduced ? 0 : skin.leave,
-                    here: n != null,
-                    builder: (context, leaving) => Center(
-                      key: ValueKey(n),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: DefaultTextStyle(style: T.bodyM.copyWith(color: context.c.text), child: skin.wear(NoteData(n!.text, action: n.action, onAction: n.onAction == null ? null : () => _answer(n), leaving: leaving, close: () => _note.value = null))!),
-                        ),
-                      ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (pile != null)
+                Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: text(pile.wear(NotesData([for (final n in all) NoteData(n.text, action: n.action, onAction: n.onAction == null ? null : () => _answer(n), leaving: _stays, close: () => _drop(n))], clear: t('common.clear'), onClear: () => _many.value = const []))!),
                     ),
                   ),
+                )
+              else
+                for (final n in all) Padding(padding: const EdgeInsets.only(bottom: 8), child: Center(heightFactor: 1, child: _plain(context, n))),
+              one,
+            ]),
           );
         },
       ),
@@ -1128,6 +1159,7 @@ class NoteLayer extends StatelessWidget {
 
   static void _answer(Note n) {
     _note.value = null;
+    _drop(n);
     n.onAction?.call();
   }
 

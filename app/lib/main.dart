@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -298,4 +299,8 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
 
 class _Scroll extends MaterialScrollBehavior {
   const _Scroll();
+
+  // The mouse of a test machine stands in for a finger.
+  @override
+  Set<PointerDeviceKind> get dragDevices => demo ? PointerDeviceKind.values.toSet() : super.dragDevices;
 }

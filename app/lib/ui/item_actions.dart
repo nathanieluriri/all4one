@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import '../data/fmt.dart';
@@ -5,6 +6,9 @@ import '../data/importer.dart';
 import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/open_library.dart';
+import '../motion/data.dart';
+import '../motion/haptics.dart';
+import '../motion/style.dart';
 import '../platform/files.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
@@ -13,21 +17,54 @@ import 'app.dart';
 import 'covers.dart';
 import 'widgets.dart';
 
+/// One book goes at once, and can be brought back for a moment. More have to be held.
 Future<bool> deleteBooks(BuildContext context, List<Item> items) async {
-  final ok = await confirm(
-    context,
-    title: items.length == 1 ? t('item.delete.title', {'title': items.first.title}) : t('item.delete.titleMany', {'n': items.length}),
-    body: t('item.delete.body', {'n': items.length}),
-    yes: t('common.delete'),
-    danger: true,
-  );
-  if (!ok) return false;
+  if (items.length > 1 && !(await openCard<bool>(context, (_) => _DeleteMany(items), danger: true) ?? false)) return false;
   if (app.sound.value case final s? when items.any((i) => i.id == s.item?.id || i.pair == s.item?.id)) await s.close();
-  await app.lib.remove([
+  final ids = [
     for (final i in items) ...[i.id, ?i.pair],
-  ]);
-  showNote(t('item.deleted', {'n': items.length}));
+  ];
+  app.lib.hide(ids);
+  final end = Timer(const Duration(seconds: 8), () => app.lib.remove(ids));
+  showNote(
+    items.length == 1 ? t('item.deletedOne', {'title': items.first.title}) : t('item.deleted', {'n': items.length}),
+    action: t('common.undo'),
+    onAction: () {
+      end.cancel();
+      app.lib.unhide(ids);
+    },
+    seconds: 8,
+  );
   return true;
+}
+
+class _DeleteMany extends StatelessWidget {
+  const _DeleteMany(this.items);
+  final List<Item> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    void gone() {
+      Haptic.beat();
+      // The fire is worth a look, but nobody has to wait for it.
+      Future.delayed(Duration(milliseconds: Motion.of(context).reduced ? 200 : 1500), () => context.mounted ? Navigator.pop(context, true) : null);
+    }
+
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(header: true, child: Text(t('item.delete.titleMany', {'n': items.length}), style: T.titleL.copyWith(color: c.text))),
+      const SizedBox(height: 8),
+      Text(t('item.delete.body', {'n': items.length}), style: T.bodyM.copyWith(color: c.text2)),
+      const SizedBox(height: 16),
+      Placed(
+        Place.delete,
+        HoldData(t('item.delete.hold'), gone, seconds: 1.4, icon: A4Icons.trash2, items: [for (final i in items) i.title], done: t('common.deleted')),
+        plain: (context, d) => A4Button(t('common.delete'), () => Navigator.pop(context, true), icon: A4Icons.trash2, look: Look.danger, expand: true),
+      ),
+      const SizedBox(height: 8),
+      A4Button(t('common.cancel'), () => Navigator.pop(context, false), look: Look.text, expand: true),
+    ]);
+  }
 }
 
 /// Lets the user pick the other half of a pair from the library or from files.
@@ -191,7 +228,10 @@ class _EditDetailsState extends State<EditDetails> {
         await Importer.setCover(app.lib, i, await fetchCover(widget.found!.coverId!));
       }
     } on Object {
-      showNote(t('item.edit.coverFailed'));
+      showNote(t('item.edit.coverFailed'), action: t('item.edit.pickPicture'), onAction: () async {
+        final p = await Files.pickPicture();
+        if (p != null) await Importer.setCover(app.lib, i, await File(p).readAsBytes());
+      });
     }
   }
 

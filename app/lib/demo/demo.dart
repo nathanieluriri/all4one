@@ -8,6 +8,8 @@ import 'package:flutter/rendering.dart';
 import '../audio/packs.dart';
 import '../audio/player.dart';
 import '../buddy/buddy.dart' show Species;
+import '../data/importer.dart' show ImportState;
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/sync.dart';
@@ -22,6 +24,10 @@ import '../ui/book_stats_screen.dart';
 import '../ui/buddies.dart';
 import '../ui/about_screen.dart' show appVersion;
 import '../ui/item_actions.dart';
+import '../ui/keys_sheet.dart';
+import '../ui/library_screen.dart';
+import '../ui/nook.dart' show nookSees;
+import '../ui/party.dart';
 import '../ui/language_page.dart';
 import '../data/open_library.dart';
 import '../ui/more_screen.dart';
@@ -34,7 +40,7 @@ import '../ui/splash.dart' show Opening;
 import '../ui/sync_screen.dart';
 import '../ui/tabs_screen.dart';
 import '../ui/voice_sheet.dart';
-import '../ui/widgets.dart' show openCard, openSheet;
+import '../ui/widgets.dart' show BuildContext, Note, openCard, openSheet, showNotes;
 import 'wait.dart';
 
 /// `--dart-define=DEMO=true` fills the app with the sample library from
@@ -312,6 +318,74 @@ Future<void> demoShot(double at) async {
   if (demoOpening().$2.last == at) exit(0);
 }
 
+/// The moments of the library: search:moby, filter, next, surprise, party:frank, delete, undo, drop, land, pull, notes,
+/// alarm, full, keys, coming:4:23.
+Future<bool> _goHome(BuildContext context, String name, List<String> rest) async {
+  final lib = app.lib, all = lib.titles.toList();
+  Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+  switch (name) {
+    case 'search':
+      librarySearch.value = true;
+      await wait(300);
+      libraryQuery.text = rest.join(':');
+      lib.changed();
+    case 'filter':
+      await openSheet<void>(context, (_) => const FilterSheet());
+    case 'next':
+      await openNext(context);
+    case 'surprise':
+      await openSurprise(context);
+    case 'party':
+      final i = lib[rest.first]!;
+      if (rest.contains('series')) {
+        i
+          ..series = 'Gothic nights'
+          ..seriesNo = 1;
+        lib['dracula']!
+          ..series = 'Gothic nights'
+          ..seriesNo = 2;
+      }
+      lib.setStatus([i], Status.finished);
+      bookFinished(i);
+    case 'delete':
+      await deleteBooks(context, all.take(int.tryParse(rest.firstOrNull ?? '') ?? 7).toList());
+    case 'undo':
+      await deleteBooks(context, [lib['time']!]);
+    case 'drop' || 'land':
+      dropDemo!(true, const []);
+      for (var k = 0; k < 20; k++) {
+        nookSees.value = Offset(700.0 - k * 22, 300 + 20.0 * k);
+        await wait(40);
+      }
+      if (name == 'land') dropDemo!(false, ['Dracula.epub', 'Emma.pdf', 'Little Nemo.cbz']);
+    case 'pull':
+      await libraryPull.currentState!.go();
+    case 'notes':
+      showNotes([
+        Note(t('import.added', {'n': 12})),
+        Note(t('import.paired', {'title': 'Frankenstein'}), action: t('common.open'), onAction: () {}),
+        Note(t('import.failed', {'n': 2}), action: t('import.why'), onAction: () {}),
+      ]);
+    case 'alarm':
+      await showAlarm(context, 'Treasure Island.epub', t('import.damaged'));
+    case 'full':
+      await showAlarm(context, 'Treasure Island.epub', t('import.noSpace'));
+    case 'keys':
+      await showKeys(context);
+    case 'coming':
+      final n = int.tryParse(rest.elementAtOrNull(1) ?? '') ?? 23;
+      for (var k = int.parse(rest.first); k < n; k++) {
+        app.importer.state.value = ImportState(k, n, const ['Dune.epub', 'Emma.epub', 'Persuasion.m4b', 'Middlemarch.epub'][k % 4]);
+        await wait(rest.contains('stay') ? 1 << 30 : 700);
+        lib.add(Item(id: 'new$k', kind: Kind.ebook, fmt: 'epub', title: const ['Dune', 'Emma', 'Persuasion', 'Middlemarch'][k % 4], author: 'New', addedAt: clock().add(Duration(minutes: k)))..units = 12);
+      }
+      app.importer.state.value = null;
+    default:
+      return false;
+  }
+  return true;
+}
+
 /// Opens the frame named in A4_GO, for taking pictures of it.
 Future<void> goDemo() async {
   final go = Platform.environment['A4_GO'] ?? '';
@@ -319,6 +393,7 @@ Future<void> goDemo() async {
   final context = shellNav.currentContext!;
   final [name, ...rest] = go.split(':');
   if (name.startsWith('empty')) return lib.remove([for (final i in lib.everything) i.id]);
+  if (await _goHome(context, name, rest)) return;
   if (rest.contains('p')) _show(lib, 'pride');
   switch (name) {
     case 'item':

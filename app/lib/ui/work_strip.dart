@@ -7,6 +7,8 @@ import '../data/fmt.dart';
 import '../data/lang.dart';
 import '../data/importer.dart';
 import '../data/models.dart';
+import '../motion/data.dart' show ProgressData;
+import '../motion/style.dart';
 import '../platform/work.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
@@ -101,7 +103,10 @@ final stripHeight = ValueNotifier<double>(0);
 
 /// One slim strip on every main screen for all that goes on. Work of a moment never shows.
 class WorkStrip extends StatefulWidget {
-  const WorkStrip({super.key, this.safe = false});
+  const WorkStrip({super.key, this.safe = false, this.roomy = false});
+
+  /// Whether there is room for the heroes who drink while many books come in.
+  final bool roomy;
 
   /// Whether nothing lies under it that keeps clear of the edge of the screen.
   final bool safe;
@@ -164,6 +169,7 @@ class _WorkStripState extends State<WorkStrip> {
       color: c.surface2,
       padding: EdgeInsets.only(bottom: widget.safe ? MediaQuery.paddingOf(context).bottom : 0),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (widget.roomy) const _Many(),
         Bar(0, listen: part, height: 3, label: one?.what ?? t('library.work.together')),
         one != null
             ? RunningLine(one, onTap: () => showRunning(one))
@@ -188,6 +194,30 @@ class _WorkStripState extends State<WorkStrip> {
   }
 }
 
+/// Ten books or more: a tavern fills up with them.
+class _Many extends StatelessWidget {
+  const _Many();
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: app.importer.state,
+        builder: (context, now, _) {
+          final skin = Motion.of(context).at(Place.import);
+          return now == null || now.total < 10 || skin == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                  child: Center(
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Placed(Place.import, ProgressData(now.done / now.total, label: t('import.adding'), done: t('import.allHere'), height: 142), plain: (_, _) => const SizedBox()),
+                    ),
+                  ),
+                );
+        },
+      );
+}
+
 /// All of it, each with its own Stop.
 class _All extends StatelessWidget {
   const _All();
@@ -203,7 +233,7 @@ class _All extends StatelessWidget {
                 Navigator.pop(context);
                 showRunning(r);
               }),
-              Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Bar(0, listen: r.part ?? 0, height: 4, label: r.what)),
+              Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Bar(0, listen: r.part ?? 0, height: 8, label: r.what, place: Place.progress)),
             ],
             if (all.isEmpty) A4Button(t('common.close'), () => Navigator.pop(context), look: Look.text, expand: true),
           ]);

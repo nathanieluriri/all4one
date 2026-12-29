@@ -8,19 +8,27 @@ import '../audio/sound.dart';
 import '../data/fmt.dart';
 import '../data/lang.dart';
 import '../data/models.dart';
+import '../motion/data.dart';
+import '../motion/style.dart';
 import '../platform/files.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'covers.dart';
+import 'flight.dart';
 import 'history_screen.dart';
 import 'item_screen.dart';
+import 'keys_sheet.dart';
 import 'library_screen.dart';
 import 'more_screen.dart';
 import 'nook.dart';
 import 'open.dart';
+import 'party.dart';
+import 'settings_screen.dart';
 import 'stats_screen.dart';
+import 'tabs_screen.dart';
+import 'welcome_pages.dart' show aliceFile;
 import 'widgets.dart';
 import 'work_strip.dart';
 
@@ -44,7 +52,21 @@ bool isAt(Type page) {
   return here;
 }
 
-void goToItem(Item i) => goTo(ItemScreen(id: app.lib.titleOf(i).id));
+void goToItem(Item i) {
+  final book = app.lib.titleOf(i), nav = shellNav.currentState;
+  nav?.push(shelfRoute(nav.context, book, ItemScreen(id: book.id)));
+}
+
+/// What the add button holds.
+List<MenuItem> addItems() => [
+      MenuItem(t('library.addFiles'), A4Icons.fileText, addBooks),
+      MenuItem(t('library.addFolder'), A4Icons.folderPlus, () => addBooks(folder: true)),
+      MenuItem(t('tabs.new'), A4Icons.libraryBig, () => newTab(shellNav.currentContext!)),
+      if (app.lib.everything.length > 1) MenuItem(t('surprise.go'), A4Icons.sparkles, () => openSurprise(shellNav.currentContext!)) else MenuItem(t('welcome.books.alice'), A4Icons.sparkles, addAlice),
+    ];
+
+/// The book that comes with the app.
+Future<void> addAlice() async => importPaths([await aliceFile()], move: true);
 
 Future<void> addBooks({bool folder = false}) async {
   final paths = folder ? [?await Files.pickFolder(button: t('import.folderButton'))] : await Files.pickBooks();
@@ -59,56 +81,97 @@ Future<void> importPaths(List<String> paths, {bool move = false, bool open = fal
     app.navigator.currentState!.popUntil((r) => r.isFirst);
     return openBook(app.rootContext, [...r.added, ...r.already].first);
   }
+  final notes = [
+    if (r.left > 0)
+      Note(r.added.isEmpty ? t('import.stoppedNone') : t('import.stopped', {'n': r.added.length, 'left': r.left}))
+    else if (r.added.length == 1 && r.paired.isEmpty)
+      Note(t('import.addedOne', {'title': r.added.first.title}), action: t('common.open'), onAction: () => goToItem(r.added.first))
+    else if (r.added.length > 1 || r.added.isNotEmpty && r.paired.length < r.added.length)
+      Note(t('import.added', {'n': r.added.length})),
+    for (final i in r.paired.take(2)) Note(t('import.paired', {'title': i.title}), action: t('common.open'), onAction: () => goToItem(i)),
+    if (r.already.length == 1)
+      Note(t('import.already', {'title': r.already.first.title}), action: t('common.open'), onAction: () => goToItem(r.already.first))
+    else if (r.already.isNotEmpty)
+      Note(t('import.alreadyMany')),
+    if (r.failed.isNotEmpty && r.added.isNotEmpty) Note(t('import.failed', {'n': r.failed.length}), action: t('import.why'), onAction: () => _tellFailed(r.failed)),
+    if (r.added.isEmpty && r.failed.isEmpty && r.already.isEmpty && r.left == 0) Note(t('import.nothing'), action: t('import.other'), onAction: addBooks),
+  ];
+  showNotes(notes);
+  // Nothing came in, so why is the first thing to know.
+  if (r.failed.isNotEmpty && r.added.isEmpty) _tellFailed(r.failed);
+}
+
+/// What was wrong, that nothing else happened, and a way on.
+void _tellFailed(List<(String, String)> failed) {
   final ctx = shellNav.currentContext;
-  if (r.failed.isNotEmpty && ctx != null && ctx.mounted) {
-    unawaited(
-      openDialog<int>(
-        ctx,
-        t('import.failed', {'n': r.failed.length}),
-        (context) => ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .5),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (name, why) in r.failed.take(30)) ...[
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: T.titleS.copyWith(color: context.c.text),
-                  ),
-                  Text(why, style: T.bodyS.copyWith(color: context.c.text2)),
-                  const SizedBox(height: 10),
-                ],
-                if (r.failed.length > 30) Text(t('import.failedMore', {'n': r.failed.length - 30}), style: T.bodyS.copyWith(color: context.c.text3)),
+  if (ctx == null || !ctx.mounted) return;
+  final (name, why) = failed.first;
+  if (failed.length == 1 && {for (final k in const ['damaged', 'pdfDamaged', 'archiveDamaged', 'noSpace']) t('import.$k')}.contains(why)) return unawaited(showAlarm(ctx, name, why));
+  unawaited(() async {
+    final again = await openDialog<bool>(
+      ctx,
+      t('import.failed', {'n': failed.length}),
+      (context) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .5),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (name, why) in failed.take(30)) ...[
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: T.titleS.copyWith(color: context.c.text),
+                ),
+                Text(why, style: T.bodyS.copyWith(color: context.c.text2)),
+                const SizedBox(height: 10),
               ],
+              if (failed.length > 30) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(t('import.failedMore', {'n': failed.length - 30}), style: T.bodyS.copyWith(color: context.c.text3))),
+              Text(t('import.safe'), style: T.bodyS.copyWith(color: context.c.text2)),
+            ],
+          ),
+        ),
+      ),
+      [(t('common.close'), false), (t('import.other'), true)],
+    );
+    if (again ?? false) await addBooks();
+  }());
+}
+
+/// A file that is broken, or no room for it.
+Future<void> showAlarm(BuildContext context, String name, String why) async {
+  final full = why == t('import.noSpace'), action = t(full ? 'import.makeRoom' : 'import.other');
+  void help(BuildContext context) {
+    Navigator.pop(context);
+    full ? goTo(const StorageSettings()) : addBooks();
+  }
+
+  if (Motion.read(context).at(Place.alarm) == null) {
+    final yes = await openDialog<bool>(context, name, (context) => Text('$why ${t('import.safe')}', style: T.bodyM.copyWith(color: context.c.text2)), [(t('common.close'), false), (action, true)]);
+    if (yes ?? false) full ? goTo(const StorageSettings()) : unawaited(addBooks());
+    return;
+  }
+  return showDialog<void>(
+    context: context,
+    useRootNavigator: true,
+    barrierColor: Colors.black.withValues(alpha: .6),
+    builder: (inner) => A4Theme(
+      colors: context.c,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Placed(Place.alarm, AlarmData(t(full ? 'import.alarmFull' : 'import.alarm'), '$name. $why ${t('import.safe')}', action: action, onAction: () => help(inner), close: () => Navigator.maybePop(inner)), plain: (_, _) => const SizedBox()),
             ),
           ),
         ),
-        [(t('common.close'), 0)],
       ),
-    );
-  }
-  if (r.left > 0) {
-    showNote(r.added.isEmpty ? t('import.stoppedNone') : t('import.stopped', {'n': r.added.length, 'left': r.left}));
-  } else if (r.added.isEmpty && r.failed.isEmpty && r.already.isEmpty) {
-    showNote(t('import.nothing'));
-  } else if (r.added.isEmpty && r.already.isNotEmpty) {
-    final i = r.already.first;
-    showNote(
-      r.already.length == 1 ? t('import.already', {'title': i.title}) : t('import.alreadyMany'),
-      action: r.already.length == 1 ? t('common.open') : null,
-      onAction: () => goToItem(i),
-    );
-  } else if (r.paired.isNotEmpty) {
-    final i = r.paired.first;
-    showNote(t('import.paired', {'title': i.title}), action: t('common.open'), onAction: () => goToItem(i));
-  } else if (r.added.length == 1) {
-    showNote(t('import.addedOne', {'title': r.added.first.title}), action: t('common.open'), onAction: () => goToItem(r.added.first));
-  } else if (r.added.isNotEmpty) {
-    showNote(t('import.added', {'n': r.added.length}));
-  }
+    ),
+  );
 }
 
 List<(String, IconPaths)> get _places => [(t('library.title'), A4Icons.libraryBig), (t('history.title'), A4Icons.history), (t('stats.title'), A4Icons.chartLine), (t('library.more'), A4Icons.ellipsis)];
@@ -123,11 +186,19 @@ class _ShellState extends State<Shell> {
   final _depth = ValueNotifier(0);
   late final _watch = _Depth(_depth);
   bool _dropping = false;
+
+  /// Files that were just let go, until they were seen landing.
+  List<String> _landed = const [];
   final _node = FocusNode(debugLabel: 'shell');
 
   @override
   void initState() {
     super.initState();
+    app.lib.onFinished = bookFinished;
+    dropDemo = (over, names) => setState(() {
+          _dropping = over;
+          _landed = names;
+        });
     FocusManager.instance.addListener(_hold);
   }
 
@@ -138,6 +209,25 @@ class _ShellState extends State<Shell> {
     super.dispose();
   }
 
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (e is! KeyDownEvent || e.character != '?' || FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) return KeyEventResult.ignored;
+    unawaited(showKeys(context));
+    return KeyEventResult.handled;
+  }
+
+  static Widget _plainDrop(BuildContext context) => IgnorePointer(
+        child: Container(
+          margin: const EdgeInsets.all(12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: context.c.accentBox.withValues(alpha: .92),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: context.c.accent, width: 2),
+          ),
+          child: Text(t('library.drop'), textAlign: TextAlign.center, style: T.titleL.copyWith(color: context.c.onAccentBox)),
+        ),
+      );
+
   /// Takes the keyboard back when a reader or the player closes.
   void _hold() {
     final now = FocusManager.instance.primaryFocus;
@@ -147,7 +237,7 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = isWide(context);
+    final wide = isWide(context), low = MediaQuery.sizeOf(context).height < 420, bar = low ? 58.0 : 76.0;
     final nav = NavigatorPopHandler(
       onPopWithResult: (_) => shellNav.currentState?.maybePop(),
       child: Navigator(
@@ -161,7 +251,8 @@ class _ShellState extends State<Shell> {
       builder: (context, _) {
         final top = _depth.value == 0 && !shellBusy.value;
         final sound = app.sound.value, strip = shellBusy.value ? 0.0 : stripHeight.value;
-        WidgetsBinding.instance.addPostFrameCallback((_) => liftNotes(strip + (wide ? (sound == null ? 16 : 88) : (top ? 76 + (sound == null ? 12 : 88) : sound == null || shellBusy.value ? 16 : 88))));
+        final adds = top && shellTab.value == 0 && !wide && Motion.of(context).at(Place.add) != null ? 72 : 0;
+        WidgetsBinding.instance.addPostFrameCallback((_) => liftNotes(strip + adds + (wide ? (sound == null ? 16 : 88) : (top ? bar + (sound == null ? 12 : 88) : sound == null || shellBusy.value ? 16 : 88))));
         if (wide) {
           return Row(
             children: [
@@ -170,7 +261,7 @@ class _ShellState extends State<Shell> {
                 child: Column(
                   children: [
                     Expanded(child: nav),
-                    if (!shellBusy.value) WorkStrip(safe: sound == null),
+                    if (!shellBusy.value) WorkStrip(safe: sound == null, roomy: top && shellTab.value == 0 && !low),
                     if (sound != null) _WideBar(sound),
                   ],
                 ),
@@ -188,7 +279,7 @@ class _ShellState extends State<Shell> {
                 ],
               ),
             ),
-            if (!shellBusy.value) WorkStrip(safe: !top && sound == null),
+            if (!shellBusy.value) WorkStrip(safe: !top && sound == null, roomy: top && shellTab.value == 0 && !low),
             if (top)
               _NavBar()
             else if (sound != null && !shellBusy.value)
@@ -207,27 +298,24 @@ class _ShellState extends State<Shell> {
         onDragUpdated: (d) => nookSees.value = d.globalPosition,
         onDragDone: (d) {
           nookSees.value = null;
-          setState(() => _dropping = false);
-          importPaths([for (final f in d.files) f.path]);
+          final paths = [for (final f in d.files) f.path];
+          setState(() {
+            _dropping = false;
+            _landed = [for (final p in paths) p.split(RegExp(r'[/\\]')).last];
+          });
+          importPaths(paths);
         },
         child: Stack(
           children: [
             body,
-            if (_dropping)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Container(
-                    margin: const EdgeInsets.all(12),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: context.c.accentBox.withValues(alpha: .92),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: context.c.accent, width: 2),
-                    ),
-                    child: Text(t('library.drop'), style: T.titleL.copyWith(color: context.c.onAccentBox)),
-                  ),
-                ),
-              ),
+            // The logo stays free: somebody in it looks after the files.
+            Positioned(
+              left: wide ? _Rail.width(context) : 0,
+              right: 0,
+              bottom: 0,
+              top: wide ? 0 : 64 + MediaQuery.paddingOf(context).top,
+              child: Placed(Place.drop, DropData(over: _dropping, names: _landed, label: t('library.drop'), onGone: () => setState(() => _landed = const [])), plain: (context, d) => d.over ? _plainDrop(context) : const SizedBox()),
+            ),
           ],
         ),
       );
@@ -248,11 +336,15 @@ class _ShellState extends State<Shell> {
       child: Focus(
         focusNode: _node,
         autofocus: true,
+        onKeyEvent: _key,
         child: ColoredBox(color: context.c.canvas, child: body),
       ),
     );
   }
 }
+
+/// For pictures of files over the window.
+void Function(bool over, List<String> names)? dropDemo;
 
 void goToTab(int i) => _go(i);
 void _go(int i) {
@@ -309,12 +401,12 @@ class _NavBar extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     color: context.c.surface2,
     padding: EdgeInsets.fromLTRB(12, 0, 12, MediaQuery.paddingOf(context).bottom),
-    height: 76 + MediaQuery.paddingOf(context).bottom,
+    height: (MediaQuery.sizeOf(context).height < 420 ? 58 : 76) + MediaQuery.paddingOf(context).bottom,
     child: Placed(Place.tabs, ChoiceData([for (final (name, icon) in _places) Option(name, icon: icon)], shellTab.value, _go), plain: (context, _) => _plain(context)),
   );
 
   Widget _plain(BuildContext context) {
-    final c = context.c;
+    final c = context.c, low = MediaQuery.sizeOf(context).height < 420;
     return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -328,14 +420,14 @@ class _NavBar extends StatelessWidget {
                   label: name,
                   selected: shellTab.value == i,
                   child: SizedBox(
-                    height: 76,
+                    height: low ? 58 : 76,
                     child: Column(
                       children: [
-                        const SizedBox(height: 12),
+                        SizedBox(height: low ? 4 : 12),
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
                           width: 64,
-                          height: 32,
+                          height: low ? 28 : 32,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: shellTab.value == i ? c.accentBox : c.accentBox.withValues(alpha: 0),
@@ -357,30 +449,33 @@ class _NavBar extends StatelessWidget {
 }
 
 class _Rail extends StatelessWidget {
+  static double width(BuildContext context) => (MediaQuery.sizeOf(context).width >= Gap.expanded ? 216 : 88) + MediaQuery.paddingOf(context).left;
+
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
+    final c = context.c, low = MediaQuery.sizeOf(context).height < 520;
     final long = MediaQuery.sizeOf(context).width >= Gap.expanded;
     return Container(
-      width: long ? 216 : 88,
+      width: width(context),
       color: c.surface2,
       child: SafeArea(
+        right: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: 72,
+              height: low ? 52 : 72,
               child: Align(
                 alignment: long ? Alignment.centerLeft : Alignment.center,
                 child: Padding(
                   padding: EdgeInsets.only(left: long ? 28 : 0),
-                  child: Nook(home: 1, word: long, scale: long ? .42 : .5),
+                  child: Nook(home: 1, word: long, scale: long ? .42 : low ? .42 : .5),
                 ),
               ),
             ),
-            for (final (i, (name, icon)) in _places.indexed)
+            Expanded(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, (name, icon)) in _places.indexed)
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: long ? 3 : 4),
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: long ? 3 : low ? 1 : 4),
                 child: Tap(
                   radius: 24,
                   onTap: () => _go(i),
@@ -400,7 +495,7 @@ class _Rail extends StatelessWidget {
                           ),
                         )
                       : SizedBox(
-                          height: 60,
+                          height: low ? 56 : 60,
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -418,14 +513,17 @@ class _Rail extends StatelessWidget {
                         ),
                 ),
               ),
-            const Spacer(),
+            ]))),
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: long
-                  ? A4Button(t('library.addFiles'), addBooks, icon: A4Icons.plus, look: Look.tonal, expand: true)
-                  : Center(
-                      child: IconBtn(A4Icons.plus, t('library.addFiles'), addBooks, back: c.accentBox, color: c.onAccentBox),
-                    ),
+              padding: EdgeInsets.all(low ? 6 : 16),
+              child: Align(
+                alignment: long ? Alignment.centerLeft : Alignment.center,
+                child: Placed(
+                  Place.add,
+                  AddData(t('library.addFiles'), addItems()),
+                  plain: (context, d) => long ? A4Button(d.label, addBooks, icon: A4Icons.plus, look: Look.tonal, expand: true) : IconBtn(A4Icons.plus, d.label, addBooks, back: c.accentBox, color: c.onAccentBox),
+                ),
+              ),
             ),
           ],
         ),

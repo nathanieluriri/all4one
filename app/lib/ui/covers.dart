@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
-
 import 'package:flutter/widgets.dart';
 
 import '../data/fmt.dart';
@@ -12,6 +11,7 @@ import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'flight.dart';
 
 typedef _Art = void Function(Canvas c);
 
@@ -265,10 +265,12 @@ String posterFor(Item i) {
 }
 
 class _PosterPainter extends CustomPainter {
-  _PosterPainter(this.poster, this.title, this.author, this.badges);
+  _PosterPainter(this.poster, this.title, this.author, {this.head = 0, this.side = 0});
   final _Poster poster;
   final String title, author;
-  final bool badges;
+
+  /// What lies over it at the top and in the lower right corner, in units of the poster.
+  final double head, side;
 
   TextPainter _fit(String text, double top) {
     final room = poster.bottom - top;
@@ -307,7 +309,7 @@ class _PosterPainter extends CustomPainter {
       ..clipRect(const Rect.fromLTWH(0, 0, 118, 177))
       ..drawRect(const Rect.fromLTWH(0, 0, 118, 177), _fill(poster.back));
     poster.art(canvas);
-    final top = badges && poster.top < 28 ? 27.0 : poster.top;
+    final top = max(head, poster.top);
     _fit(poster.caps ? title.toUpperCase() : title, top).paint(canvas, Offset(poster.x, top));
     if (author.isNotEmpty) {
       (TextPainter(
@@ -318,13 +320,13 @@ class _PosterPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
         maxLines: 1,
         ellipsis: '…',
-      )..layout(maxWidth: 86)).paint(canvas, Offset(poster.x, poster.byAt));
+      )..layout(maxWidth: min(86, 114 - poster.x - (poster.byAt > 140 ? side : 0)))).paint(canvas, Offset(poster.x, poster.byAt));
     }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_PosterPainter old) => old.poster != poster || old.title != title || old.author != author || old.badges != badges;
+  bool shouldRepaint(_PosterPainter old) => old.poster != poster || old.title != title || old.author != author || old.head != head || old.side != side;
 }
 
 /// Subtitles would crowd a small poster.
@@ -334,11 +336,13 @@ String _short(String title) {
 }
 
 class Cover extends StatelessWidget {
-  const Cover(this.item, {super.key, required this.width, this.radius, this.badges = false});
+  const Cover(this.item, {super.key, required this.width, this.radius, this.head = 0, this.side = 0});
   final Item item;
   final double width;
   final double? radius;
-  final bool badges;
+
+  /// Points that a badge at the top and signs in the lower right corner take from a drawn cover.
+  final double head, side;
 
   @override
   Widget build(BuildContext context) {
@@ -349,7 +353,8 @@ class Cover extends StatelessWidget {
         _posters[posterFor(item)]!,
         item.extra['short'] as String? ?? _short(item.title),
         item.extra['by'] as String? ?? item.author,
-        badges,
+        head: head * 118 / width,
+        side: side * 118 / width,
       ),
     );
     return Semantics(
@@ -368,12 +373,30 @@ class Cover extends StatelessWidget {
                   fit: BoxFit.cover,
                   cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round().clamp(40, 480),
                   gaplessPlayback: true,
+                  frameBuilder: (context, child, frame, now) => now || frame != null ? child : CustomPaint(painter: _Blank(context.c.surface3, context.c.lineStrong)),
                   errorBuilder: (_, _, _) => poster,
                 ),
         ),
       ),
     );
   }
+}
+
+/// The shape of a cover that is still being read.
+class _Blank extends CustomPainter {
+  const _Blank(this.back, this.line);
+  final Color back, line;
+  @override
+  void paint(Canvas c, Size size) {
+    final w = size.width;
+    c.drawRect(Offset.zero & size, _fill(back));
+    for (final (y, part) in const [(.14, .7), (.24, .5), (1.36, .4)]) {
+      _box(c, w * .09, w * y, w * part, w * .055, line, w * .03);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Blank old) => old.back != back || old.line != line;
 }
 
 /// The cover as a picture of its own, for places outside the app's screens.
@@ -387,7 +410,7 @@ Future<ui.Image> coverImage(Item item, int w) async {
     paintImage(canvas: canvas, rect: box, image: cover, fit: BoxFit.cover);
     codec.dispose();
   } on Object {
-    _PosterPainter(_posters[posterFor(item)]!, w < 80 ? '' : _short(item.title), w < 80 ? '' : item.author, false).paint(canvas, box.size);
+    _PosterPainter(_posters[posterFor(item)]!, w < 80 ? '' : _short(item.title), w < 80 ? '' : item.author).paint(canvas, box.size);
   }
   return recorder.endRecording().toImage(w, h);
 }
@@ -444,6 +467,7 @@ class SoftCover extends StatefulWidget {
 
 class _SoftCoverState extends State<SoftCover> {
   ui.Image? _image;
+  HSLColor? _tint;
   String? _of;
 
   @override
@@ -471,12 +495,13 @@ class _SoftCoverState extends State<SoftCover> {
       final cover = (await codec.getNextFrame()).image;
       paintImage(canvas: soft, rect: const Rect.fromLTWH(0, 0, 48, 72), image: cover, fit: BoxFit.cover);
     } on Object {
-      _PosterPainter(_posters[posterFor(item)]!, '', '', false).paint(soft, const Size(48, 72));
+      _PosterPainter(_posters[posterFor(item)]!, '', '').paint(soft, const Size(48, 72));
     }
     soft.restore();
-    final image = await recorder.endRecording().toImage(w, h);
+    final image = await recorder.endRecording().toImage(w, h), tint = await coverColor(item);
     if (!mounted || _of != of) return image.dispose();
     setState(() {
+      _tint = tint;
       _image?.dispose();
       _image = image;
     });
@@ -491,7 +516,8 @@ class _SoftCoverState extends State<SoftCover> {
   @override
   Widget build(BuildContext context) => _image == null
       ? const SizedBox.expand()
-      : SizedBox.expand(
+      // On a light page a dark cover would only be a grey cloud, so its colour stands for it.
+      : !context.c.dark ? ColoredBox(color: _tint == null ? context.c.canvas : Color.lerp(context.c.canvas, backTint(_tint, context.c), .85)!, child: const SizedBox.expand()) : SizedBox.expand(
           child: RawImage(image: _image, fit: BoxFit.cover, alignment: const Alignment(0, .4), filterQuality: FilterQuality.medium, opacity: const AlwaysStoppedAnimation(.2)),
         );
 }
@@ -544,61 +570,73 @@ class BookTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final h = width * 1.5, k = width / 118;
-    final started = item.progress > 0 && !item.finished;
+    final h = width * 1.5, started = item.progress > 0 && !item.finished, paired = !item.isAudio && item.pair != null;
+    // On a small cover, or a picture of one, badges would lie on the title.
+    final over = width >= (item.cover == null ? 104 : 140), signs = [if (item.finished) 0, if (paired) 1].length;
     return SizedBox(
       width: width,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: width,
-            height: h,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Stack(
-                children: [
-                  Cover(item, width: width, radius: 0, badges: item.cover == null && k < 1.35),
-                  if (selected) Positioned.fill(child: ColoredBox(color: c.accent.withValues(alpha: .2))),
-                  Positioned(
-                    left: 6,
-                    right: 6,
-                    top: 6,
-                    child: MediaQuery.withClampedTextScaling(
-                      maxScaleFactor: 1.1,
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(child: Align(alignment: Alignment.topLeft, child: FittedBox(fit: BoxFit.scaleDown, child: CountBadge(item)))),
-                        const SizedBox(width: 2),
-                        FormatBadge(item.badge, audio: item.isAudio),
-                      ]),
-                    ),
-                  ),
-                  if (started) ...[
-                    Positioned(left: 0, right: 0, bottom: 0, height: 4, child: ColoredBox(color: item.cover == null ? A4Colors.scrim : A4Colors.glass)),
-                    Positioned(
-                      left: 0,
-                      bottom: 0,
-                      height: 4,
-                      width: max(3, width * item.progress),
-                      child: ColoredBox(color: item.isAudio ? c.listen : c.accent),
-                    ),
-                  ],
-                  if (!selecting && !item.isAudio && item.pair != null)
-                    Positioned(right: 6, bottom: 10, child: _Round(c.listen, A4Icons.headphones, A4Colors.night.inverse, 22, t('library.hasAudiobook'))),
-                  if (item.finished) Positioned(left: 6, bottom: 6, child: _Round(c.success, A4Icons.check, A4Colors.night.inverse, 22, t('common.finished'))),
-                  if (selected) ...[
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: c.accent, width: 3),
-                          borderRadius: BorderRadius.circular(8),
+          Standing(
+            item.id,
+            child: SizedBox(
+              width: width,
+              height: h,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Stack(
+                  children: [
+                    Cover(item, width: width, radius: 0, head: over ? 30 : 0, side: signs * 26),
+                    if (selected) Positioned.fill(child: ColoredBox(color: c.accent.withValues(alpha: .2))),
+                    if (over)
+                      Positioned(
+                        left: 6,
+                        right: 6,
+                        top: 6,
+                        child: MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.1,
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Expanded(child: Align(alignment: Alignment.topLeft, child: FittedBox(fit: BoxFit.scaleDown, child: CountBadge(item)))),
+                            const SizedBox(width: 2),
+                            FormatBadge(item.badge, audio: item.isAudio),
+                          ]),
                         ),
                       ),
-                    ),
-                    Positioned(right: 6, bottom: 6, child: _Round(c.accent, A4Icons.check, c.onAccent, 28, t('library.picked'))),
+                    if (started) ...[
+                      Positioned(left: 0, right: 0, bottom: 0, height: 4, child: ColoredBox(color: item.cover == null ? A4Colors.scrim : A4Colors.glass)),
+                      Positioned(
+                        left: 0,
+                        bottom: 0,
+                        height: 4,
+                        width: max(3, width * item.progress),
+                        child: ColoredBox(color: item.isAudio ? c.listen : c.accent),
+                      ),
+                    ],
+                    if (!selecting)
+                      Positioned(
+                        right: 6,
+                        bottom: started ? 10 : 6,
+                        child: Row(children: [
+                          if (item.finished) _Round(c.success, A4Icons.check, A4Colors.night.inverse, 22, t('common.finished')),
+                          if (signs == 2) const SizedBox(width: 4),
+                          if (paired) _Round(c.listen, A4Icons.headphones, A4Colors.night.inverse, 22, t('library.hasAudiobook')),
+                        ]),
+                      ),
+                    if (selected) ...[
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: c.accent, width: 3),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                      Positioned(right: 6, bottom: 6, child: _Round(c.accent, A4Icons.check, c.onAccent, 28, t('library.picked'))),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -610,13 +648,17 @@ class BookTile extends StatelessWidget {
             style: T.titleS.copyWith(color: c.text),
           ),
           if (item.author.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               item.author,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: T.bodyS.copyWith(color: c.text3),
             ),
+          ],
+          if (!over) ...[
+            const SizedBox(height: 4),
+            Text('${item.badge} · ${item.count}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: item.isAudio ? c.listenText : c.text3)),
           ],
         ],
       ),

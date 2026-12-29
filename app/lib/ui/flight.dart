@@ -1,0 +1,202 @@
+import 'dart:math';
+
+import '../data/models.dart';
+import '../motion/style.dart';
+import '../theme/tokens.dart';
+import 'covers.dart';
+import 'widgets.dart';
+
+/// A cover on a shelf or a page. A book that is opened grows out of it, and goes back to it when it is closed.
+class Standing extends StatefulWidget {
+  const Standing(this.id, {super.key, required this.child});
+  final String id;
+  final Widget child;
+
+  static final _all = <_StandingState>[];
+
+  /// The book that is in the air, so that it isn't on the shelf as well.
+  static final _away = ValueNotifier<String?>(null);
+
+  /// Where the cover of this book can be seen now, on the page of [route] if that is given.
+  static Rect? at(String id, {ModalRoute<Object?>? route}) {
+    for (final s in _all.reversed) {
+      if (s.widget.id != id || !s.mounted) continue;
+      final page = ModalRoute.of(s.context), box = s.context.findRenderObject();
+      if (route == null ? !(page?.isCurrent ?? true) : page != route) continue;
+      if (box is! RenderBox || !box.hasSize || !TickerMode.valuesOf(s.context).enabled) continue;
+      final r = box.localToGlobal(Offset.zero) & box.size, screen = Offset.zero & MediaQuery.sizeOf(s.context), seen = r.intersect(screen);
+      if (seen.width > r.width * .5 && seen.height > r.height * .4) return r;
+    }
+    return null;
+  }
+
+  @override
+  State<Standing> createState() => _StandingState();
+}
+
+class _StandingState extends State<Standing> {
+  @override
+  void initState() {
+    super.initState();
+    Standing._all.add(this);
+  }
+
+  @override
+  void dispose() {
+    Standing._all.remove(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    TickerMode.valuesOf(context);
+    return ValueListenableBuilder(valueListenable: Standing._away, builder: (context, away, child) => Visibility.maintain(visible: away != widget.id, child: child!), child: widget.child);
+  }
+}
+
+bool _moves(BuildContext context) => switch (Motion.read(context)) { final l => l.on && !l.reduced };
+
+/// Opens a page of a book: its cover grows and swings open, and closes over the page on the way back. Without motion,
+/// or where the cover can't be seen, it comes like any other page.
+Route<V> bookRoute<V>(BuildContext context, Item item, WidgetBuilder page) {
+  final from = _moves(context) ? Standing.at(item.id) : null;
+  return from == null ? MaterialPageRoute<V>(builder: page) : _BookRoute<V>(item, from, page);
+}
+
+abstract class _Flying<V> extends PageRoute<V> {
+  _Flying(this.item, this.from, this.page, {super.settings});
+  final Item item;
+  final WidgetBuilder page;
+  Rect? from;
+
+  @override
+  Color? get barrierColor => null;
+  @override
+  String? get barrierLabel => null;
+  @override
+  bool get maintainState => true;
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) => page(context);
+
+  @override
+  void install() {
+    super.install();
+    animation!.addStatusListener((s) {
+      if (s == AnimationStatus.reverse) from = Standing.at(item.id) ?? _fallback;
+      Standing._away.value = s.isAnimating ? item.id : null;
+    });
+  }
+
+  Rect? get _fallback => null;
+
+  @override
+  void dispose() {
+    if (Standing._away.value == item.id) Standing._away.value = null;
+    super.dispose();
+  }
+}
+
+class _BookRoute<V> extends _Flying<V> {
+  _BookRoute(super.item, super.from, super.page);
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 420);
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 360);
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) {
+          final t = animation.value, home = from;
+          if (animation.isCompleted) return child!;
+          if (home == null) return Opacity(opacity: t, child: Transform.scale(scale: .94 + .06 * t, child: child));
+          final full = Offset.zero & MediaQuery.sizeOf(context);
+          final rect = Rect.lerp(home, full, Curves.easeInOutCubic.transform(t))!;
+          final open = Curves.easeInOutSine.transform(((t - .12) / .8).clamp(0, 1));
+          final k = max(rect.width / full.width, rect.height / full.height), radius = 8.0 * (1 - t);
+          return Stack(children: [
+            Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Color.fromRGBO(0, 0, 0, .5 * min(1, t * 2))))),
+            Positioned.fill(
+              child: ClipRRect(
+                clipper: _Window(rect, radius),
+                child: Transform(transform: Matrix4.translationValues(rect.left, rect.top, 0)..scaleByDouble(k, k, 1, 1), child: RepaintBoundary(child: child)),
+              ),
+            ),
+            Positioned.fromRect(rect: rect, child: IgnorePointer(child: _Lid(item, home.width, open, radius))),
+          ]);
+        },
+        child: child,
+      );
+}
+
+class _Window extends CustomClipper<RRect> {
+  _Window(this.rect, this.radius);
+  final Rect rect;
+  final double radius;
+  @override
+  RRect getClip(Size size) => RRect.fromRectAndRadius(rect, Radius.circular(radius));
+  @override
+  bool shouldReclip(_Window old) => old.rect != rect || old.radius != radius;
+}
+
+/// The cover, turning on its spine. Past the middle its inside is seen.
+class _Lid extends StatelessWidget {
+  const _Lid(this.item, this.width, this.open, this.radius);
+  final Item item;
+  final double width, open, radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final turn = open * pi * .92, back = turn > pi / 2, light = cos(turn).abs();
+    if (open >= 1) return const SizedBox();
+    return Transform(
+      alignment: Alignment.centerLeft,
+      transform: Matrix4.identity()
+        ..setEntry(3, 2, .0009)
+        ..rotateY(turn),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Stack(fit: StackFit.expand, children: [
+          if (back) const ColoredBox(color: Dye.paper) else FittedBox(fit: BoxFit.fill, child: Cover(item, width: width, radius: 0)),
+          ColoredBox(color: Color.fromRGBO(0, 0, 0, (1 - light) * (back ? .4 : .55))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The page about a book: its cover flies from the shelf to its place there, and back.
+Route<void> shelfRoute(BuildContext context, Item item, Widget page) {
+  final settings = RouteSettings(arguments: page.runtimeType), from = _moves(context) ? Standing.at(item.id) : null;
+  return from == null ? MaterialPageRoute<void>(settings: settings, builder: (_) => page) : _ShelfRoute(item, from, (_) => page, settings: settings);
+}
+
+class _ShelfRoute extends _Flying<void> {
+  _ShelfRoute(super.item, super.from, super.page, {super.settings});
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 300);
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 240);
+
+  Rect? _to;
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) {
+          if (animation.isCompleted) return child!;
+          final t = animation.value, home = from, box = context.findRenderObject(), base = box is RenderBox && box.hasSize ? box.localToGlobal(Offset.zero) : Offset.zero;
+          final to = Standing.at(item.id, route: this) ?? _to;
+          _to = to;
+          final rect = home == null || to == null ? home : Rect.lerp(home, to, Curves.easeInOutCubic.transform(t));
+          return Stack(children: [
+            Positioned.fill(child: Opacity(opacity: Curves.easeOut.transform(t), child: child)),
+            if (rect != null) Positioned.fromRect(rect: rect.shift(-base), child: IgnorePointer(child: FittedBox(fit: BoxFit.fill, child: Cover(item, width: home!.width)))),
+          ]);
+        },
+        child: child,
+      );
+}
