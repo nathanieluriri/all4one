@@ -1,7 +1,6 @@
 package com.nathanieluriri.all4one
 
 import android.app.Activity
-import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -79,11 +78,6 @@ class Files(private val activity: Activity) : MethodChannel.MethodCallHandler {
                 )!!
                 activity.contentResolver.openOutputStream(to, "wt")!!.use { it.write(call.argument<String>("text")!!.encodeToByteArray()) }
                 null
-            }
-            "slow" -> {
-                val manager = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
-                result.success(manager.isLowRamDevice || memory.totalMem < 3_400_000_000L || Runtime.getRuntime().availableProcessors() < 6)
             }
             else -> result.notImplemented()
         }

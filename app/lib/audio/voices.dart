@@ -36,13 +36,17 @@ enum Engine {
 }
 
 class Voice {
-  const Voice(this.id, this.name, this.accent, {this.sid = -1, this.engine = Engine.system});
+  const Voice(this.id, this.name, this.accent, {this.sid = -1, this.engine = Engine.system, this.lang = 'en'});
   final String id, name, accent;
+
+  /// The code of its language, like "fr" or "pt-BR".
+  final String lang;
   final Engine engine;
 
   /// Its number in the pack, or -1 for a voice of the system.
   final int sid;
   bool get made => engine != Engine.system;
+  bool speaks(String code) => lang.toLowerCase().split(RegExp('[-_]')).first == code;
 }
 
 const quickVoices = [
@@ -110,11 +114,11 @@ abstract final class SystemVoices {
       if (Platform.isLinux) {
         final has = await Process.run('espeak-ng', ['--version']);
         return _all = has.exitCode == 0
-            ? const [Voice('sys:en-us', 'espeak US', 'en-US'), Voice('sys:en-gb', 'espeak UK', 'en-GB')]
+            ? const [Voice('sys:en-us', 'espeak US', 'Built into Linux, robotic'), Voice('sys:en-gb', 'espeak UK', 'Built into Linux, robotic')]
             : const [];
       }
       final list = await _channel.invokeListMethod<Map<Object?, Object?>>('voices') ?? const [];
-      return _all = [for (final v in list) Voice('sys:${v['id']}', '${v['name']}', '${v['lang']}')];
+      return _all = [for (final v in list) Voice('sys:${v['id']}', '${v['name']}', '${v['lang']}', lang: '${v['tag'] ?? v['lang']}')];
     } on Object {
       return _all = const [];
     }
@@ -123,10 +127,10 @@ abstract final class SystemVoices {
   /// The first one that speaks [lang], which is a code like "fr".
   static Future<Voice?> speaking(String lang) async {
     final all = await SystemVoices.all();
-    final hit = all.where((v) => v.accent.toLowerCase().split(RegExp('[-_]')).first == lang).firstOrNull;
+    final hit = all.where((v) => v.speaks(lang)).firstOrNull;
     if (hit != null || !Platform.isLinux || all.isEmpty) return hit;
     final r = await Process.run('espeak-ng', ['--voices=$lang']);
-    return r.exitCode == 0 && '${r.stdout}'.trim().contains('\n') ? Voice('sys:$lang', 'espeak ${languageName(lang)}', lang) : null;
+    return r.exitCode == 0 && '${r.stdout}'.trim().contains('\n') ? Voice('sys:$lang', 'espeak ${languageName(lang)}', 'Built into Linux, robotic', lang: lang) : null;
   }
 
   static Future<void> make(String text, String voice, String out) async {
@@ -355,17 +359,19 @@ void _keepFlac(String out, Int16List pcm, int rate, List<double>? weights, (int,
     ..renameSync(out);
 }
 
-/// Turns what a system voice wrote into the same kind of file.
-Future<void> pressClip(String wav, String out, {(int, int)? at}) => Isolate.run(() {
+/// Turns what a system voice wrote into the same kind of file. Sound of an odd kind
+/// stays the WAV it is.
+Future<String> pressClip(String wav, String out, {(int, int)? at}) => Isolate.run(() {
       final bytes = File(wav).readAsBytesSync(), v = ByteData.sublistView(bytes);
       final (data, size, rate, channels, bits) = _wav(bytes, v);
-      if (bits != 16) throw FormatException('$bits bits');
+      if (bits != 16) return File(wav).renameSync('${out.substring(0, out.length - 5)}.wav').path;
       final pcm = Int16List(size ~/ 2 ~/ channels);
       for (var i = 0; i < pcm.length; i++) {
         pcm[i] = v.getInt16(data + i * 2 * channels, Endian.little);
       }
       _keepFlac(out, pcm, rate, null, at);
       File(wav).deleteSync();
+      return out;
     });
 
 void writeWav(String path, Float32List samples, int rate) {

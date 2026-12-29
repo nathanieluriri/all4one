@@ -83,7 +83,7 @@ class Speech(private val context: Context) : MethodChannel.MethodCallHandler {
             .map {
                 val n = (seen[it.locale.displayName] ?: 0) + 1
                 seen[it.locale.displayName] = n
-                mapOf("id" to it.name, "name" to "Voice $n", "lang" to it.locale.displayName)
+                mapOf("id" to it.name, "name" to "Voice $n", "lang" to it.locale.displayName, "tag" to it.locale.toLanguageTag())
             }
     }
 

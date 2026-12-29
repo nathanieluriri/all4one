@@ -61,7 +61,10 @@ class _LicencesScreenState extends State<LicencesScreen> {
       ('Lucide (icons)', 'lucide', ''),
       ('PDFium', 'pdfium', 'Draws PDF pages. https://pdfium.googlesource.com/pdfium'),
       ('mpv and FFmpeg', 'lgpl', 'Plays audiobooks. Both are used unchanged, as separate library files. Their code is at https://github.com/mpv-player/mpv and https://ffmpeg.org'),
-      ('sherpa-onnx and Kokoro', 'apache', 'Make and hear speech on this device. https://github.com/k2-fsa/sherpa-onnx and https://huggingface.co/hexgrad/Kokoro-82M'),
+      ('sherpa-onnx', 'apache', 'Makes and hears speech on this device. https://github.com/k2-fsa/sherpa-onnx'),
+      ('Kitten TTS (the Quick voices)', 'apache', 'By KittenML. The weights are stored smaller; nothing else was changed. https://github.com/KittenML/KittenTTS'),
+      ('Kokoro (the Natural voices)', 'apache', 'By hexgrad. On computers the weights are stored smaller; nothing else was changed. The English word list comes from Misaki, by the same author. https://huggingface.co/hexgrad/Kokoro-82M'),
+      ('Supertonic 3 (the Worldwide voices)', '', 'By Supertone Inc., under the OpenRAIL-M licence, which has rules for its use. They are shown before the download, and the full text is at https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE'),
       ('ONNX Runtime', '', 'Copyright (c) Microsoft Corporation. MIT License. https://github.com/microsoft/onnxruntime'),
     ]) {
       by[n] = StringBuffer([if (note.isNotEmpty) note, if (f.isNotEmpty) await rootBundle.loadString('assets/licences/$f.txt')].join('\n\n'));

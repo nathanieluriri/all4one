@@ -72,7 +72,7 @@ class Narrator extends Sound {
   String get heading => item?.title ?? '';
   String get chapterTitle => doc == null || doc!.chapters.isEmpty ? '' : chapterName(doc!.chapters[chapter].title, chapter);
   @override
-  String get line => chapterTitle.isEmpty ? 'Narrating' : chapterTitle;
+  String get line => waiting ? 'Getting ready' : chapterTitle.isEmpty ? 'Narrating' : chapterTitle;
   @override
   double get part => doc == null ? 0 : doc!.partOf(chapter, section, sentence?.from ?? 0);
   @override

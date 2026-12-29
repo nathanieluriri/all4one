@@ -18,7 +18,7 @@ import 'package:all4one/ui/widgets.dart' show IconBtn;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _espeak = Voice('sys:en-us', 'espeak US', 'en-US');
+const _espeak = Voice('sys:en-us', 'espeak US', 'Built in');
 
 void main() {
   late Directory dir;

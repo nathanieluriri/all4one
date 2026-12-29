@@ -680,7 +680,7 @@ class Speech extends ChangeNotifier {
     final round = _round, out = _path(s.item, v, lang, x.sentence.text), at = (x.section, x.sentence.from);
     final text = x.sentence.text.replaceAll(RegExp(r'[_*]+'), ' ').replaceAll('\n', ' ').trim();
     Clip clip;
-    var took = 1;
+    var took = 1, file = out;
     try {
       await File(out).parent.create(recursive: true);
       if (_count++ % 40 == 0) await tidy();
@@ -697,10 +697,10 @@ class Speech extends ChangeNotifier {
       } else {
         final from = now(), wav = '${out.substring(0, out.length - 5)}.sys';
         await SystemVoices.make(text, v.id, wav);
-        await pressClip(wav, out, at: at);
+        file = await pressClip(wav, out, at: at);
         took = max(1, now() - from);
       }
-      clip = _known[out] = await readClip(out);
+      clip = _known[out] = await readClip(file);
       (_rates[v.engine] ??= _Rate((settings.raw('voiceSpeed.${_keyOf(v.engine)}') as num?)?.toDouble())).add(clip.ms, took);
       _failed = 0;
     } on Object catch (e) {

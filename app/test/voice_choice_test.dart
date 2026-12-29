@@ -12,7 +12,7 @@ void main() {
   late Directory dir;
   late Settings set;
   late PackStore packs;
-  const espeak = Voice('sys:en-us', 'espeak US', 'en-US'), marie = Voice('sys:fr', 'Marie', 'fr-FR');
+  const espeak = Voice('sys:en-us', 'espeak US', 'Built in', lang: 'en-US'), marie = Voice('sys:fr', 'Marie', 'Built in', lang: 'fr-FR');
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('a4choice');

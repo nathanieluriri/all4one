@@ -48,7 +48,7 @@ class VoiceChoice {
     return system.isEmpty ? null : _english(system);
   }
 
-  static Voice _english(List<Voice> all) => all.where((v) => v.accent.toLowerCase().startsWith('en')).firstOrNull ?? all.first;
+  static Voice _english(List<Voice> all) => all.where((v) => v.speaks('en')).firstOrNull ?? all.first;
 
   Future<Choice> forLanguage(String? code) async {
     final lang = code ?? 'en', own = await english();
