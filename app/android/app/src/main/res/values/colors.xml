@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="icon_back">#A98BFF</color>
     <color name="canvas">#0B0A0F</color>
+    <color name="canvas_day">#F8F7FB</color>
+    <color name="canvas_black">#000000</color>
 </resources>

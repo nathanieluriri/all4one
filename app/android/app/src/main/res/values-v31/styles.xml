@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Dark is how the app comes. MainActivity picks another one of these for the next start when the reader changes the theme. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowBackground">@color/canvas</item>
         <item name="android:windowSplashScreenBackground">@color/canvas</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_night</item>
+        <item name="android:windowSplashScreenAnimationDuration">900</item>
     </style>
+    <style name="LaunchTheme.Black">
+        <item name="android:windowSplashScreenBackground">@color/canvas_black</item>
+    </style>
+    <style name="LaunchTheme.Light">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowSplashScreenBackground">@color/canvas_day</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_day</item>
+    </style>
+    <style name="LaunchTheme.Device" parent="LaunchTheme.Light"/>
 </resources>
