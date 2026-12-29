@@ -40,7 +40,7 @@ void main() {
   });
 
   testWidgets('where some pages hold no text, a search that finds nothing says so in one sentence', (t) async {
-    Widget panel() => frame(FindPanel<int>(hint: 'Search', none: 'pdf.notFound', search: (f) async => f.hollow = true, ahead: (_) => true, idle: const []));
+    Widget panel() => frame(FindPanel<int>(hint: 'Search', search: (f) async => f.hollow = true, ahead: (_) => true, idle: const []));
     await t.pumpWidget(panel());
     await t.enterText(find.byType(TextField), 'whale');
     await t.pump(const Duration(milliseconds: 300));

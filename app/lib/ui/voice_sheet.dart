@@ -20,9 +20,6 @@ import 'widgets.dart';
 
 String voiceName(String? id) => madeVoices.where((v) => v.id == id).firstOrNull?.name ?? '';
 
-/// What becomes of a job when the reader does something else. A computer ends it with the app.
-String get goesOn => tHere('voice.goesOn');
-
 /// "about a minute", "a minute" or "1 min".
 enum Say { about, bare, short }
 

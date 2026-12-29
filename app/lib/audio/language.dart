@@ -15,7 +15,7 @@ const _names = {
 };
 
 /// In the language of the app.
-String languageName(String code) => _names.containsKey(code) ? t('voice.language.$code') : code;
+String languageName(String code) => _names.containsKey(code) ? t('fmt.language.$code') : code;
 
 /// The short code of what a book says its language is, like "en-GB", "fre" or
 /// "German". Null when it says nothing useful.
