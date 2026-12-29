@@ -152,7 +152,7 @@ class _MangaCommandState extends State<MangaCommand> with FxControl {
     wake();
     shout(row.center, true);
     front
-      ..slashWrap(row.center, Size(s.width, max(row.height * 2.3, 96)), life: .38, behind: rear);
+      ..slashWrap(row.center, Size(s.width, max(row.height * 2.3, 96)), life: .38, behind: rear, clear: Offset.zero & s);
     if (power >= 1 && freshWord()) front.sfx('supa', Offset(s.width * .74, -40), or: Offset(s.width * .74, s.height + 44), size: 132, rot: -.14, life: .42);
   }
 

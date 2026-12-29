@@ -95,7 +95,7 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
     }
     if (_shut) {
       final from = _picked == null ? .0 : .09;
-      if (_t >= from && !_clapped) _clap();
+      if (_t >= from + .055 && !_clapped) _clap();
       _high.x = 1 - inn(clamp01((_t - from) / .08));
       if (_t > from + .08) _seen = false;
       return _seen;

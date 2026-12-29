@@ -738,8 +738,9 @@ extension FxBig on Fx {
     }, loud: true);
   }
 
-  /// A cut that goes all the way round a box: its back half onto [behind], its front half onto this sheet.
-  void slashWrap(Offset at, Size box, {double life = .36, Fx? behind}) {
+  /// A cut that goes all the way round a box: its back half onto [behind], its front half onto this sheet. Its splinters
+  /// stay out of [clear], where there is something to read.
+  void slashWrap(Offset at, Size box, {double life = .36, Fx? behind, Rect? clear}) {
     final sc = scale, rx = box.width * .62, ry = box.height * .38, w = box.width, h = box.height;
     if (!stage.strength.loud) return;
     (behind ?? this).layer.cut(life, (c, k, t) {
@@ -771,9 +772,13 @@ extension FxBig on Fx {
         ..drawPath(Path()..addPolygon([for (var i = 0; i <= n; i++) spot(i, 5, 4)], false), pen(p.fill, 3.2 * (1 - tail * .7)))
         ..drawPath(path, pen(p.ink, 2.6 * (1 - tail * .5)));
     });
-    crystals(at, life: life * 1.15, [
+    final splinters = <(double, double, double, double, double, double, double, bool)>[
       (-w * .3, -h * .62, -58, -82, 30, 13, -.68, false), (w * .36, h * .44, 72, 46, 24, 10, .52, false), (w * .16, h * .66, 36, 78, 28, 12, 1.15, false), (-w * .56, -h * .24, -84, -32, 18, 8, -.95, false), //
       (-w * .16, -h * .74, -24, -76, 16, 7, -.35, true), (w * .5, h * .62, 68, 64, 15, 6, .75, true), (-w * .42, h * .66, -62, 68, 16, 6, -1.1, true),
+    ];
+    crystals(at, life: life * 1.15, [
+      for (final (x, y, vx, vy, l, wide, turn, chip) in splinters)
+        (x, clear == null || !clear.inflate(l * .5).contains(at + Offset(x, y)) ? y : (y < 0 ? clear.top - l * .6 : clear.bottom + l * .6) - at.dy, vx, vy, l, wide, turn, chip),
     ]);
   }
 

@@ -108,7 +108,8 @@ class _MangaAccordionState extends State<MangaAccordion> with FxControl {
     wake();
     shout(Offset(mid, 0));
     for (final side in const [-1.0, 1.0]) {
-      front.capeVortex(Offset(mid + side * (mid - 54), low - 8), dir: side, size: 1.05, life: .22);
+      // Below the last row: its words come while the air still turns.
+      front.capeVortex(Offset(mid + side * (mid - 54), low + 24), dir: side, size: .92, life: .22);
     }
     _wedges(mid, low);
     front.sfx('basa', Offset(mid + 6, -38), or: Offset(mid + 6, low + 40), size: 148, rot: -.06, life: .36);
