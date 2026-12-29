@@ -46,6 +46,7 @@ class LookPreview extends StatelessWidget {
         textAlign: s.readerJustify ? TextAlign.justify : TextAlign.start,
         style: TextStyle(
           fontFamily: s.readerFont == 'book' ? 'Literata' : s.readerFont,
+          fontFamilyFallback: T.letters,
           fontSize: s.readerSize,
           height: s.readerLine,
           color: ink.text,

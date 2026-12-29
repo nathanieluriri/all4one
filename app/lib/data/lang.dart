@@ -11,7 +11,7 @@ abstract final class Lang {
     'fr': 'Français', 'es': 'Español', 'pt': 'Português (Brasil)', 'de': 'Deutsch', 'id': 'Bahasa Indonesia', 'ja': '日本語',
   };
   static final _books = <String, Map<String, dynamic>>{};
-  static String code = 'en';
+  static String code = 'en', _next = 'en';
 
   /// The one this device speaks, or English.
   static String get device => WidgetsBinding.instance.platformDispatcher.locales.map((l) => l.languageCode).firstWhere(names.containsKey, orElse: () => 'en');
@@ -20,11 +20,18 @@ abstract final class Lang {
 
   /// Speaks [lang] from now on, on every page that is open.
   static Future<void> use(String lang) async {
-    final to = names.containsKey(lang) ? lang : 'en';
+    final to = _next = names.containsKey(lang) ? lang : 'en';
     for (final c in {'en', to}) {
-      if (!_books.containsKey(c)) put(c, await rootBundle.loadString('assets/lang/$c.json', cache: false));
+      if (_books.containsKey(c)) continue;
+      try {
+        put(c, await rootBundle.loadString('assets/lang/$c.json', cache: false));
+      } on FlutterError {
+        // Not translated yet: all of it is English.
+        put(c, '{}');
+      }
     }
-    if (code == to) return;
+    // Another one was picked while this was read.
+    if (code == to || _next != to) return;
     code = to;
     void visit(Element e) {
       e.markNeedsBuild();

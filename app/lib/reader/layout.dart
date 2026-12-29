@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../formats/book.dart';
 import '../formats/zip.dart' show resolvePath;
+import '../theme/tokens.dart';
 
 /// For systems that have no font called monospace.
 const codeFonts = ['Consolas', 'Menlo', 'Courier New'];
@@ -103,6 +104,7 @@ const _headScale = [1.0, 1.44, 1.28, 1.14, 1.05, 1.0, 1.0];
 
 TextStyle bodyStyle(PageLook k) => TextStyle(
       fontFamily: k.family,
+      fontFamilyFallback: T.letters,
       fontSize: k.size,
       height: k.line,
       color: k.text,

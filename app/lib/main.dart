@@ -23,11 +23,13 @@ import 'platform/start.dart';
 import 'platform/work.dart';
 import 'theme/tokens.dart';
 import 'ui/app.dart';
+import 'ui/flutter_texts.dart';
 import 'ui/lock_screen.dart';
 import 'ui/open.dart';
 import 'ui/shell.dart';
 import 'ui/splash.dart';
 import 'ui/sync_screen.dart';
+import 'ui/welcome.dart';
 import 'ui/widgets.dart' show NoteLayer;
 
 Future<void> main(List<String> args) async {
@@ -35,33 +37,35 @@ Future<void> main(List<String> args) async {
   MediaKit.ensureInitialized();
   final set = args.where((a) => a.startsWith('--data=')).firstOrNull;
   final dir = set?.substring(7) ?? p.join((await getApplicationSupportDirectory()).path, demo ? 'demo' : 'main');
-  final desktop = Platform.isLinux || Platform.isWindows, high = Start.plain();
+  final desktop = Platform.isLinux || Platform.isWindows, opened = Start.opened();
   final given = [...args.where((a) => !a.startsWith('-'))];
   if (desktop && !demo && await handedOver(dir, given, _fromOutside)) exit(0);
   final wait = demo && (Platform.environment['A4_GO'] ?? '').startsWith('wait') ? DemoWait.of(Platform.environment['A4_GO']!) : null;
   app = App.open(dir, narrator: wait?.narrator);
   demoWait = wait;
-  await Lang.use(demo ? Platform.environment['A4_LANG'] ?? 'en' : app.settings.lang);
   if (demo) {
     await seedDemo(app);
     dressDemo(app);
   }
+  final due = welcomeDue(app.settings, books: app.lib.everything.isNotEmpty);
+  await Lang.use(app.settings.lang);
   if (desktop) await _window();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-  final window = await high;
+  final (:window, :called) = await opened;
   final (opening, hold) = demo ? demoOpening() : (openingOf(app.settings, plain: desktop ? given.isEmpty : window > 0, still: _still()), const <double>[]);
-  runApp(All4one(opening: opening, window: window, hold: hold));
+  final welcome = demo ? demoWelcome() : due && given.isEmpty && !called && !args.contains('--no-welcome');
+  runApp(All4one(opening: opening, welcome: welcome, window: window, hold: hold));
   if (desktop) unawaited(_show());
   if (demo) measureFrames();
   unawaited(app.mediaKeys.start());
   Work.listen();
   unawaited(app.tidy());
-  final first = [...given, ...await Files.listen()];
-  await app.live.listen(_open);
   Files.incoming.listen((f) {
     arrival.end();
     importPaths(f, move: true, open: true);
   });
+  final first = [...given, ...await Files.listen()];
+  await app.live.listen(_open);
   if (first.isNotEmpty && !demo) unawaited(importPaths(first, move: Files.copies, open: true));
   if (demo) {
     Timer(const Duration(milliseconds: 500), () async {
@@ -145,8 +149,11 @@ class _Window with WindowListener {
 }
 
 class All4one extends StatefulWidget {
-  const All4one({super.key, this.opening = Opening.none, this.window = 0, this.hold = const []});
+  const All4one({super.key, this.opening = Opening.none, this.welcome = false, this.window = 0, this.hold = const []});
   final Opening opening;
+
+  /// Whether the first pages lie over the library.
+  final bool welcome;
 
   /// For the film, see [Splash].
   final int window;
@@ -173,6 +180,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
 
   ThemePick? _worn;
   void _dress() {
+    if (app.settings.lang != Lang.code) unawaited(Lang.use(app.settings.lang));
     if (_worn == app.settings.theme) return;
     _worn = app.settings.theme;
     unawaited(Start.theme(_worn!.name));
@@ -203,6 +211,8 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
   @override
   void didHaveMemoryPressure() => unawaited(app.relax());
 
+  static Route<void> _shell() => MaterialPageRoute<void>(builder: (_) => const Shell());
+
   static final _themes = <A4Colors, ThemeData>{};
   static ThemeData _theme(A4Colors c) {
     final base = c.dark ? Brightness.dark : Brightness.light;
@@ -211,6 +221,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
     colorScheme: ColorScheme.fromSeed(seedColor: c.accent, brightness: base, surface: c.surface, primary: c.accent, onPrimary: c.onAccent),
     scaffoldBackgroundColor: c.canvas,
     fontFamily: 'Reddit Sans',
+    fontFamilyFallback: T.letters,
     textSelectionTheme: TextSelectionThemeData(cursorColor: c.accent, selectionColor: c.accent.withValues(alpha: .35), selectionHandleColor: c.accent),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(6)),
@@ -235,6 +246,9 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
         colors: c,
         child: MaterialApp(
           title: 'all4one',
+          locale: Locale(Lang.code),
+          supportedLocales: [for (final c in Lang.names.keys) Locale(c)],
+          localizationsDelegates: flutterTexts,
           navigatorKey: app.navigator,
           debugShowCheckedModeBanner: false,
           scrollBehavior: const _Scroll(),
@@ -265,7 +279,9 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
               ),
             ),
           ),
-          home: const Shell(),
+          home: widget.welcome ? null : const Shell(),
+          onGenerateRoute: widget.welcome ? (_) => _shell() : null,
+          onGenerateInitialRoutes: widget.welcome ? (_) => [_shell(), WelcomeRoute()] : null,
         ),
       );
     },

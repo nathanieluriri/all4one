@@ -157,8 +157,12 @@ extension A4Context on BuildContext {
 abstract final class T {
   static const _even = TextLeadingDistribution.even;
 
+  /// The letters of Hausa, Igbo and Yorùbá that our fonts lack, made by tool/letters.py.
+  static const letters = ['Noto Letters'];
+
   static TextStyle _s(double size, double line, FontWeight w, double tracking, [String family = 'Reddit Sans']) => TextStyle(
     fontFamily: family,
+    fontFamilyFallback: letters,
     fontSize: size,
     height: line / size,
     fontWeight: w,

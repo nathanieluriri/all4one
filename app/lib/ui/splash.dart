@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../buddy/buddy.dart';
+import '../data/lang.dart';
 import '../data/settings.dart';
 import '../motion/kit.dart';
 import '../platform/start.dart';
@@ -31,11 +32,8 @@ Opening openingOf(Settings s, {required bool plain, required bool still, bool? p
   return s.splash == 'full' || s.raw('lastVersion') != appVersion ? Opening.full : Opening.short;
 }
 
-/// "Boom!" and "Welcome home" speak the language that was chosen, or that of the device.
-String splashLang(Settings s) {
-  final device = WidgetsBinding.instance.platformDispatcher.locale.languageCode, lang = s.soundWords ?? s.raw('lang') as String? ?? (device == 'in' ? 'id' : device);
-  return Words.codes.contains(lang) ? lang : 'en';
-}
+/// The language of "Boom!".
+String splashLang(Settings s) => switch (s.soundWords ?? s.lang) { final l when Words.codes.contains(l) => l, _ => 'en' };
 
 const welcomeHome = {
   'en': 'Welcome home',
@@ -490,7 +488,7 @@ class SplashFilm {
   }
 
   late final _text = TextPainter(
-    text: TextSpan(text: welcomeHome[lang], style: T.titleM.copyWith(fontSize: 19, fontWeight: FontWeight.w500, color: colors.text2)),
+    text: TextSpan(text: welcomeHome[Lang.code], style: T.titleM.copyWith(fontSize: 19, fontWeight: FontWeight.w500, color: colors.text2)),
     textDirection: TextDirection.ltr,
   )..layout();
 

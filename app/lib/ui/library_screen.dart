@@ -8,6 +8,7 @@ import '../theme/tokens.dart';
 import 'app.dart';
 import 'covers.dart';
 import 'item_actions.dart';
+import 'news_card.dart';
 import 'nook.dart';
 import 'shell.dart';
 import 'splash.dart';
@@ -141,6 +142,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
             child: Column(
               children: [
                 _bar(context),
+                if (_picked.isEmpty && !librarySearch.value) const NewsCard(),
                 if (empty)
                   const Expanded(child: Rise(far: 120, child: _EmptyLibrary()))
                 else if (librarySearch.value)

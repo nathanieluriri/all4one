@@ -50,8 +50,10 @@ flutter:
     - assets/fonts/OFL-RedditSans.txt
     - assets/fonts/OFL-atkinsonhyperlegiblenext.txt
     - assets/fonts/OFL-literata.txt
+    - assets/fonts/OFL-NotoLetters.txt
     - assets/licences/
     - assets/voices/
+    - assets/books/
     - assets/buddies/
     - assets/words/
     - assets/lang/
@@ -104,5 +106,23 @@ flutter:
           weight: 400
           style: italic
         - asset: assets/fonts/AtkinsonHyperlegible-Italic-700.ttf
+          weight: 700
+          style: italic
+    - family: Noto Letters
+      fonts:
+        - asset: assets/fonts/NotoLetters-400.ttf
+          weight: 400
+        - asset: assets/fonts/NotoLetters-500.ttf
+          weight: 500
+        - asset: assets/fonts/NotoLetters-600.ttf
+          weight: 600
+        - asset: assets/fonts/NotoLetters-700.ttf
+          weight: 700
+        - asset: assets/fonts/NotoLetters-800.ttf
+          weight: 800
+        - asset: assets/fonts/NotoLetters-Italic-400.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/NotoLetters-Italic-700.ttf
           weight: 700
           style: italic

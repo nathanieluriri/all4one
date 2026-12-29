@@ -319,7 +319,7 @@ abstract final class PixelText {
     if (text.trim().isEmpty || room < 3) return null;
     final key = (text, (size * 4).round(), room.floor()), had = _kept.remove(key);
     if (had != null) return _kept[key] = had;
-    TextPainter at(double px) => TextPainter(textDirection: TextDirection.ltr, maxLines: 1, text: TextSpan(text: text, style: T.badge.copyWith(fontSize: px, fontWeight: FontWeight.w800, height: 1.05, letterSpacing: max(.4, px * .03), color: const Color(0xFFFFFFFF), fontFamilyFallback: const ['Reddit Sans', 'Literata'])))..layout();
+    TextPainter at(double px) => TextPainter(textDirection: TextDirection.ltr, maxLines: 1, text: TextSpan(text: text, style: T.badge.copyWith(fontSize: px, fontWeight: FontWeight.w800, height: 1.05, letterSpacing: max(.4, px * .03), color: const Color(0xFFFFFFFF), fontFamilyFallback: const ['Reddit Sans', 'Literata', ...T.letters])))..layout();
     var p = at(size / .7);
     if (p.width > room) {
       final px = size / .7 * room / p.width * .99;

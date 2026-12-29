@@ -276,6 +276,7 @@ class _PosterPainter extends CustomPainter {
     while (true) {
       TextStyle style(double s) => TextStyle(
         fontFamily: poster.type.$1,
+        fontFamilyFallback: T.letters,
         fontWeight: poster.type.$2,
         fontSize: s,
         height: poster.line,
@@ -311,7 +312,7 @@ class _PosterPainter extends CustomPainter {
       (TextPainter(
         text: TextSpan(
           text: author.toUpperCase(),
-          style: TextStyle(fontFamily: 'Reddit Sans Condensed', fontWeight: FontWeight.w500, fontSize: 8, height: 1, letterSpacing: .64, color: poster.by),
+          style: TextStyle(fontFamily: 'Reddit Sans Condensed', fontFamilyFallback: T.letters, fontWeight: FontWeight.w500, fontSize: 8, height: 1, letterSpacing: .64, color: poster.by),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,

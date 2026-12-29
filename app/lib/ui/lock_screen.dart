@@ -1,3 +1,4 @@
+import '../data/lang.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
@@ -15,6 +16,8 @@ class LockScreen extends StatefulWidget {
 
 class _LockScreenState extends State<LockScreen> {
   final _pin = TextEditingController();
+
+  /// The key of what went wrong.
   String? _wrong;
   int _tries = 0;
   DateTime? _wait;
@@ -53,7 +56,7 @@ class _LockScreenState extends State<LockScreen> {
     if (checkPin(_pin.text, app.settings.pinHash!)) return widget.onOpen();
     _tries++;
     if (_tries % 5 == 0) _wait = DateTime.now().add(const Duration(seconds: 30));
-    setState(() => _wrong = _tries % 5 == 0 ? 'Not right five times. Wait half a minute' : 'That PIN isn\'t right');
+    setState(() => _wrong = _tries % 5 == 0 ? 'lock.wrongFive' : 'lock.wrong');
     _pin.clear();
   }
 
@@ -77,14 +80,14 @@ class _LockScreenState extends State<LockScreen> {
                       const SizedBox(height: 28),
                       Center(child: A4Icon2(A4Icons.lock, c.text2)),
                       const SizedBox(height: 16),
-                      Field(controller: _pin, label: 'Your PIN', secret: true, number: true, key: ValueKey(_opening), auto: !_opening, onSubmit: (_) => _try()),
+                      Field(controller: _pin, label: t('lock.pin'), secret: true, number: true, key: ValueKey(_opening), auto: !_opening, onSubmit: (_) => _try()),
                       if (_wrong != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: Text(_wrong!, style: T.bodyS.copyWith(color: c.error)),
+                          child: Text(t(_wrong!), style: T.bodyS.copyWith(color: c.error)),
                         ),
                       const SizedBox(height: 16),
-                      A4Button('Open', _try, expand: true),
+                      A4Button(t('lock.open'), _try, expand: true),
                     ],
                   ),
                 ),

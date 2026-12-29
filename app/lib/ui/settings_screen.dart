@@ -5,12 +5,14 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'language_page.dart';
 import 'reader_look.dart';
 import 'shell.dart';
 import 'tabs_screen.dart';
@@ -73,7 +75,7 @@ class GeneralSettings extends StatelessWidget {
   Widget build(BuildContext context) => SettingsPage(
     'General',
     (context, s) => [
-      A4Row('App language', icon: A4Icons.globe, sub: 'English is the only one so far', value: 'English'),
+      A4Row(t('language.title'), icon: A4Icons.globe, value: Lang.names[s.lang], chevron: true, onTap: () => goTo(const LanguagePage())),
       if (Platform.isAndroid) ...[
         A4Row('Player notification', icon: A4Icons.bell, sub: 'Cover, buddy and controls on the lock screen while something plays', onTap: () async {
           if (!await app.live.ask(again: true)) showNote('Notifications for all4one are off. You can turn them on in your phone\'s settings');

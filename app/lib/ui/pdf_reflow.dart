@@ -243,7 +243,7 @@ class ReflowState extends State<Reflow> {
   Widget build(BuildContext context) {
     final s = app.settings, ink = PageInk.of(context, s.readerTheme);
     final size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context);
-    final style = TextStyle(fontFamily: s.readerFont == 'book' ? 'Literata' : s.readerFont, fontSize: MediaQuery.textScalerOf(context).scale(s.readerSize), height: s.readerLine, color: ink.text, decoration: TextDecoration.none, fontWeight: FontWeight.w400, leadingDistribution: TextLeadingDistribution.even);
+    final style = TextStyle(fontFamily: s.readerFont == 'book' ? 'Literata' : s.readerFont, fontFamilyFallback: T.letters, fontSize: MediaQuery.textScalerOf(context).scale(s.readerSize), height: s.readerLine, color: ink.text, decoration: TextDecoration.none, fontWeight: FontWeight.w400, leadingDistribution: TextLeadingDistribution.even);
     return PdfDocumentViewBuilder(
       documentRef: widget.file,
       builder: (context, doc) {

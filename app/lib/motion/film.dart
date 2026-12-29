@@ -153,7 +153,7 @@ class FilmPageState extends State<FilmPage> {
       colors: c,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(brightness: c.dark ? Brightness.dark : Brightness.light, fontFamily: 'Reddit Sans', scaffoldBackgroundColor: c.canvas),
+        theme: ThemeData(brightness: c.dark ? Brightness.dark : Brightness.light, fontFamily: 'Reddit Sans', fontFamilyFallback: T.letters, scaffoldBackgroundColor: c.canvas),
         builder: (context, child) => Motion(look: widget.look, child: FxOverlay(child: NoteLayer(child: child!))),
         home: Builder(
           builder: (context) => Material(

@@ -24,7 +24,7 @@ double wordWidth(String text, double size, [FontWeight weight = FontWeight.w700]
   for (final ch in text.characters) {
     if (_wide.length > 2000) _wide.clear();
     x += _wide[(ch, size, weight)] ??= () {
-      final p = TextPainter(text: TextSpan(text: ch, style: TextStyle(fontFamily: 'Reddit Sans', fontFamilyFallback: const ['Atkinson Hyperlegible', 'Literata'], fontWeight: weight, fontSize: size, height: 1.5)), textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling)..layout();
+      final p = TextPainter(text: TextSpan(text: ch, style: TextStyle(fontFamily: 'Reddit Sans', fontFamilyFallback: const ['Atkinson Hyperlegible', 'Literata', ...T.letters], fontWeight: weight, fontSize: size, height: 1.5)), textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling)..layout();
       final w = (p.width + .35).roundToDouble();
       p.dispose();
       return w;

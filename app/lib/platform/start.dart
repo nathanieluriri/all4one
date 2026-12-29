@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 
@@ -6,14 +7,15 @@ import 'package:flutter/services.dart';
 abstract final class Start {
   static const _channel = MethodChannel('all4one/start');
 
-  /// How high the window is in pixels, with the system bars, when the app was opened from the home screen. 0 when it was
-  /// a file, a notification or a media button, or when it was only in the background.
-  static Future<int> plain() async {
-    if (!Platform.isAndroid) return 0;
+  /// How high the window is in pixels, with the system bars, when the app was opened from the home screen, or else 0.
+  /// [called] when a file, a notification or something like it opened it, not when it comes back from the background.
+  static Future<({int window, bool called})> opened() async {
+    if (!Platform.isAndroid) return (window: 0, called: false);
     try {
-      return await _channel.invokeMethod<int>('plain') ?? 0;
+      final high = await _channel.invokeMethod<int>('plain') ?? 0;
+      return (window: max(0, high), called: high < 0);
     } on MissingPluginException {
-      return 0;
+      return (window: 0, called: false);
     }
   }
 

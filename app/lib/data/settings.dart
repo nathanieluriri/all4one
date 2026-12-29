@@ -38,7 +38,7 @@ class Settings extends ChangeNotifier {
 
   Object? raw(String key) => _v[key];
 
-  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview', 'lang', 'welcomed', 'newsSeen', 'lastVersion', 'motionHalf', 'voicesFrom', 'quickOffered', 'hearWish', 'hearNow', 'notesAsked'};
+  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview', 'lang', 'welcomed', 'welcomePage', 'newsSeen', 'lastVersion', 'motionHalf', 'voicesFrom', 'quickOffered', 'hearWish', 'hearNow', 'notesAsked'};
   void reset() {
     for (final k in _v.keys.where((k) => !_kept.contains(k) && !k.startsWith('voiceSpeed.')).toList()) {
       _v.remove(k);
@@ -119,6 +119,8 @@ class Settings extends ChangeNotifier {
 
   /// The language of the sound words, when it isn't that of the app.
   String? get soundWords => _get<String?>('soundWords', null);
+
+  /// The language of the app. A new reader has that of the device from the first moment, see [welcomeDue].
   String get lang => _get('lang', 'en');
 
   bool get liveProgress => _get('liveProgress', true);

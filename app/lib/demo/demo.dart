@@ -20,7 +20,9 @@ import '../motion/style.dart';
 import '../ui/app.dart';
 import '../ui/book_stats_screen.dart';
 import '../ui/buddies.dart';
+import '../ui/about_screen.dart' show appVersion;
 import '../ui/item_actions.dart';
+import '../ui/language_page.dart';
 import '../data/open_library.dart';
 import '../ui/more_screen.dart';
 import '../ui/motion_settings.dart';
@@ -268,9 +270,15 @@ void _sing(Library lib, {bool slow = false}) {
     ..reloadPairing());
 }
 
-/// A buddy named in A4_GO is used, and A4_SET=theme=light,motionStrength=wild changes settings, before anything is seen.
+/// A4_GO=welcome:2 shows the third of the first pages.
+bool demoWelcome() => (Platform.environment['A4_GO'] ?? '').startsWith('welcome');
+
+/// A buddy named in A4_GO is used, A4_LANG is the language, and A4_SET=theme=light,motionStrength=wild changes settings, before anything is seen.
 void dressDemo(App app) {
   final named = (Platform.environment['A4_GO'] ?? '').split(':');
+  if (named.first != 'news') app.settings.note('newsSeen', appVersion);
+  if (demoWelcome()) app.settings.note('welcomePage', int.tryParse(named.elementAtOrNull(1) ?? ''));
+  app.settings.set('lang', Platform.environment['A4_LANG']);
   for (final s in Species.values) {
     if (named.contains(s.name)) {
       app.settings
@@ -325,6 +333,8 @@ Future<void> goDemo() async {
       goTo(BookStatsScreen(id: rest.first));
     case 'settings':
       goTo(const SettingsScreen());
+    case 'language':
+      goTo(const LanguagePage());
     case 'listening':
       goTo(const ListeningSettings());
     case 'storage':

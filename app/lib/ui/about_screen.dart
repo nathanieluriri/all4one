@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../data/lang.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
+import 'app.dart';
 import 'nook.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
+import 'welcome.dart';
 import 'widgets.dart';
 
 const appVersion = '0.3.0';
@@ -26,6 +29,7 @@ class AboutScreen extends StatelessWidget {
       ),
       const SizedBox(height: 28),
       const A4Row('Every book you own, in one place', icon: A4Icons.libraryBig, sub: 'Books, comics, papers and audiobooks. Files stay on this device.'),
+      A4Row(t('welcome.again'), icon: A4Icons.sparkles, onTap: () => app.navigator.currentState!.push(WelcomeRoute(again: true))),
       A4Row('Licences', icon: A4Icons.fileText, sub: 'Fonts, icons and the open-source parts inside', chevron: true, onTap: () => goTo(const LicencesScreen())),
     ],
   );
@@ -48,7 +52,7 @@ class _LicencesScreenState extends State<LicencesScreen> {
         (by[n] ??= StringBuffer()).write('$text\n\n');
       }
     }
-    for (final (n, f) in const [('Reddit Sans', 'RedditSans'), ('Literata', 'literata'), ('Atkinson Hyperlegible', 'atkinsonhyperlegiblenext')]) {
+    for (final (n, f) in const [('Reddit Sans', 'RedditSans'), ('Literata', 'literata'), ('Atkinson Hyperlegible', 'atkinsonhyperlegiblenext'), ('Noto Sans, a few letters of it', 'NotoLetters')]) {
       by['$n (font)'] = StringBuffer(await rootBundle.loadString('assets/fonts/OFL-$f.txt'));
     }
     for (final (n, f, note) in const [

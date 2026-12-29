@@ -224,7 +224,7 @@ final _split = <(String, double, double, double), (List<(String, double)>, doubl
   final key = (text, room, high, want), had = _split.remove(key);
   if (had != null) return _split[key] = had;
   double wide(String s) {
-    final p = TextPainter(textDirection: TextDirection.ltr, text: TextSpan(text: s, style: T.badge.copyWith(fontSize: 100, fontWeight: FontWeight.w800, letterSpacing: 3, fontFamilyFallback: const ['Reddit Sans', 'Literata'])))..layout();
+    final p = TextPainter(textDirection: TextDirection.ltr, text: TextSpan(text: s, style: T.badge.copyWith(fontSize: 100, fontWeight: FontWeight.w800, letterSpacing: 3, fontFamilyFallback: const ['Reddit Sans', 'Literata', ...T.letters])))..layout();
     final w = p.width;
     p.dispose();
     return w / 70 + .01;

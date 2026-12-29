@@ -305,7 +305,7 @@ final nearest = Paint()
 /// looks the same. About 11 is the least that can be read with marks over and under the letters.
 class PixelWord {
   PixelWord(String text, {double size = 12, FontWeight weight = FontWeight.w700, bool caps = false}) {
-    final style = TextStyle(fontFamily: 'Reddit Sans', fontFamilyFallback: const ['Atkinson Hyperlegible', 'Literata'], fontWeight: weight, fontSize: size, height: 1.5, color: const Color(0xFFFFFFFF));
+    final style = TextStyle(fontFamily: 'Reddit Sans', fontFamilyFallback: const ['Atkinson Hyperlegible', 'Literata', ...T.letters], fontWeight: weight, fontSize: size, height: 1.5, color: const Color(0xFFFFFFFF));
     final letters = <(TextPainter, double)>[];
     var x = 0.0;
     for (final ch in (caps ? text.toUpperCase() : text).characters) {

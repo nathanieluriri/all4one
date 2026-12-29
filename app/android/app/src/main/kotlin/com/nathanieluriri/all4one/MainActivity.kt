@@ -14,12 +14,14 @@ class MainActivity : AudioServiceActivity() {
 
     /** Opened from the home screen, not by a file, a notification or after a while in the background. */
     private var plain = false
+    private var called = false
     private var covered = false
     private var waits: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         files = Files(this)
         plain = savedInstanceState == null && intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) && !intent.hasExtra(Live.NOTE)
+        called = savedInstanceState == null && !plain
         super.onCreate(savedInstanceState)
         if (plain && Build.VERSION.SDK_INT >= 31) {
             covered = true
@@ -50,7 +52,7 @@ class MainActivity : AudioServiceActivity() {
         }
         MethodChannel(messenger, "all4one/start").setMethodCallHandler { call, result ->
             when (call.method) {
-                "plain" -> result.success(if (plain) height() else 0)
+                "plain" -> result.success(if (plain) height() else if (called) -1 else 0)
                 "seen" -> if (covered) waits = result else result.success(null)
                 "theme" -> {
                     if (Build.VERSION.SDK_INT >= 31) {

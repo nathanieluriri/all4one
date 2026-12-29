@@ -379,7 +379,7 @@ final _set = <(String, TextStyle, double, double, int, TextAlign), (TextPainter,
 /// once and kept. Answers their width, or null when they would be smaller than [least] and were left out.
 double? letter(Canvas c, String text, Rect at, {required double size, required Size room, required Color color, TextAlign align = TextAlign.center, double turn = 0, int lines = 1, TextStyle? style, double least = 5}) {
   if (text.isEmpty || room.width <= 0) return 0;
-  final look = (style ?? T.titleS).copyWith(color: color, letterSpacing: style?.letterSpacing ?? 0, height: 1.02, fontFamilyFallback: const ['Reddit Sans', 'Literata']);
+  final look = (style ?? T.titleS).copyWith(color: color, letterSpacing: style?.letterSpacing ?? 0, height: 1.02, fontFamilyFallback: const ['Reddit Sans', 'Literata', ...T.letters]);
   final wide = (room.width * 2).floor() / 2, tall = (size * 4).round() / 4, key = (text, look, tall, wide, lines, align);
   final (painter, cap) = _set.remove(key) ??
       () {
