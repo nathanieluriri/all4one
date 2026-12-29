@@ -18,12 +18,14 @@ import 'motion/stage.dart';
 import 'motion/style.dart';
 import 'platform/files.dart';
 import 'platform/one_window.dart';
+import 'platform/start.dart';
 import 'platform/work.dart';
 import 'theme/tokens.dart';
 import 'ui/app.dart';
 import 'ui/lock_screen.dart';
 import 'ui/open.dart';
 import 'ui/shell.dart';
+import 'ui/splash.dart';
 import 'ui/sync_screen.dart';
 import 'ui/widgets.dart' show NoteLayer;
 
@@ -32,23 +34,32 @@ Future<void> main(List<String> args) async {
   MediaKit.ensureInitialized();
   final set = args.where((a) => a.startsWith('--data=')).firstOrNull;
   final dir = set?.substring(7) ?? p.join((await getApplicationSupportDirectory()).path, demo ? 'demo' : 'main');
-  final desktop = Platform.isLinux || Platform.isWindows;
+  final desktop = Platform.isLinux || Platform.isWindows, high = Start.plain();
   final given = [...args.where((a) => !a.startsWith('-'))];
   if (desktop && !demo && await handedOver(dir, given, _fromOutside)) exit(0);
   final wait = demo && (Platform.environment['A4_GO'] ?? '').startsWith('wait') ? DemoWait.of(Platform.environment['A4_GO']!) : null;
   app = App.open(dir, narrator: wait?.narrator);
   demoWait = wait;
-  if (demo) await seedDemo(app);
+  if (demo) {
+    await seedDemo(app);
+    dressDemo(app);
+  }
   if (desktop) await _window();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-  runApp(const All4one());
+  final window = await high;
+  final (opening, hold) = demo ? demoOpening() : (openingOf(app.settings, plain: desktop ? given.isEmpty : window > 0, still: _still()), const <double>[]);
+  runApp(All4one(opening: opening, window: window, hold: hold));
+  if (desktop) unawaited(_show());
   if (demo) measureFrames();
   unawaited(app.mediaKeys.start());
   Work.listen();
   unawaited(app.tidy());
   final first = [...given, ...await Files.listen()];
   await app.live.listen(_open);
-  Files.incoming.listen((f) => importPaths(f, move: true, open: true));
+  Files.incoming.listen((f) {
+    arrival.end();
+    importPaths(f, move: true, open: true);
+  });
   if (first.isNotEmpty && !demo) unawaited(importPaths(first, move: Files.copies, open: true));
   if (demo) {
     Timer(const Duration(milliseconds: 500), () async {
@@ -58,11 +69,17 @@ Future<void> main(List<String> args) async {
   }
 }
 
+bool _still() {
+  final s = app.settings, device = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures;
+  return !s.motion || s.motionReduce && device.disableAnimations || device.accessibleNavigation;
+}
+
 /// Opens the book of a notification that was tapped.
 Future<void> _open(String id) async {
   final i = app.lib[id];
   if (i == null) return;
   await WidgetsBinding.instance.endOfFrame;
+  arrival.end();
   app.navigator.currentState?.popUntil((r) => r.isFirst);
   final context = app.navigator.currentContext;
   if (context != null && context.mounted) await openBook(context, i);
@@ -72,7 +89,9 @@ Future<void> _fromOutside(List<String> files) async {
   if (await windowManager.isMinimized()) await windowManager.restore();
   await windowManager.show();
   await windowManager.focus();
-  if (files.isNotEmpty) await importPaths(files, open: true);
+  if (files.isEmpty) return;
+  arrival.end();
+  await importPaths(files, open: true);
 }
 
 Future<void> _window() async {
@@ -86,13 +105,19 @@ Future<void> _window() async {
     w = min(w, screen.size.width / screen.devicePixelRatio - 40);
     h = min(h, screen.size.height / screen.devicePixelRatio - 110);
   }
-  await windowManager.waitUntilReadyToShow(WindowOptions(size: Size(w, h), minimumSize: const Size(360, 560), center: true, title: 'all4one'), () async {
-    if (s.raw('windowMax') == true) await windowManager.maximize();
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  final max = s.raw('windowMax') == true;
+  await windowManager.waitUntilReadyToShow(WindowOptions(size: Size(w, h), minimumSize: const Size(360, 560), center: true, title: 'all4one'));
+  if (max && Platform.isLinux) await windowManager.maximize();
+  await Start.window(w, h, max: max);
   await windowManager.setPreventClose(true);
   windowManager.addListener(_Window());
+}
+
+/// The runner shows the window with the first frame in it. Shown any earlier it is empty, or holds a frame of another size.
+Future<void> _show() async {
+  await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  await windowManager.show();
+  await windowManager.focus();
 }
 
 class _Window with WindowListener {
@@ -118,23 +143,38 @@ class _Window with WindowListener {
 }
 
 class All4one extends StatefulWidget {
-  const All4one({super.key});
+  const All4one({super.key, this.opening = Opening.none, this.window = 0, this.hold = const []});
+  final Opening opening;
+
+  /// For the film, see [Splash].
+  final int window;
+  final List<double> hold;
   @override
   State<All4one> createState() => _All4oneState();
 }
 
 class _All4oneState extends State<All4one> with WidgetsBindingObserver {
-  late bool _locked = app.settings.pinHash != null;
+  late bool _locked = app.settings.pinHash != null, _opening = widget.opening != Opening.none;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.opening.film) arrival.begin();
+    app.settings.addListener(_dress);
+    _dress();
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
     _again = Timer.periodic(const Duration(minutes: 5), (_) => _sync());
   }
 
   Timer? _again;
+
+  ThemePick? _worn;
+  void _dress() {
+    if (_worn == app.settings.theme) return;
+    _worn = app.settings.theme;
+    unawaited(Start.theme(_worn!.name));
+  }
 
   Future<void> _sync() async {
     await app.sync.run();
@@ -211,8 +251,9 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
                   child: FxOverlay(
                     child: Stack(
                       children: [
-                        NoteLayer(child: child!),
-                        if (_locked) LockScreen(onOpen: () => setState(() => _locked = false)),
+                        Curtain(child: NoteLayer(child: child!)),
+                        if (_locked) Curtain(child: LockScreen(onOpen: () => setState(() => _locked = false))),
+                        if (_opening) Splash(widget.opening, window: widget.window, hold: widget.hold, held: demo ? demoShot : null, settings: app.settings, onEnd: () => setState(() => _opening = false)),
                       ],
                     ),
                   ),
@@ -229,6 +270,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
   @override
   void dispose() {
     _again?.cancel();
+    app.settings.removeListener(_dress);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

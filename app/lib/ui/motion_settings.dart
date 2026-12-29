@@ -81,11 +81,11 @@ class MotionSettings extends StatelessWidget {
               final v = await pickOne(context, 'Sound words', {'': 'Same as the app', ...wordNames}, s.soundWords ?? '', sub: 'Our words for some languages are new. Tell us if one sounds wrong.');
               if (v != null) s.set('soundWords', v.isEmpty ? null : v);
             }),
-          ],
           A4Row('Opening', icon: A4Icons.play, sub: 'The full one plays on the first start and after an update', value: _splash[s.splash ?? 'short'], onTap: () async {
             final v = await pickOne(context, 'Opening', _splash, s.splash ?? 'short', subs: const {'full': 'Every time', 'short': 'One second'});
             if (v != null) s.set('splash', v);
           }),
+          ],
           if (Platform.isAndroid) A4Row('Haptics', icon: A4Icons.smartphone, sub: 'A light touch on the beat', on: s.haptics, onTap: () => s.set('haptics', s.haptics ? false : null)),
           A4Row('Follow Reduce motion', icon: A4Icons.eye, sub: device ? 'Your device asks for it now' : 'When your device asks for less motion, effects stop. The buddy has a switch of its own', on: s.motionReduce, onTap: () => s.set('motionReduce', s.motionReduce ? false : null)),
           A4Row('Put animations back', icon: A4Icons.rotateCcw, onTap: () => _reset(context, s)),

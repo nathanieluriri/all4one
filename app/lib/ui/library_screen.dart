@@ -8,7 +8,9 @@ import '../theme/tokens.dart';
 import 'app.dart';
 import 'covers.dart';
 import 'item_actions.dart';
+import 'nook.dart';
 import 'shell.dart';
+import 'splash.dart';
 import 'tabs_screen.dart';
 import 'widgets.dart';
 
@@ -140,7 +142,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
               children: [
                 _bar(context),
                 if (empty)
-                  const Expanded(child: _EmptyLibrary())
+                  const Expanded(child: Rise(far: 120, child: _EmptyLibrary()))
                 else if (librarySearch.value)
                   Expanded(child: _results())
                 else ...[
@@ -215,6 +217,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
     return TopBar(
       'Library',
       root: true,
+      logo: isWide(context) ? null : const Nook(home: 1),
       actions: [
         IconBtn(A4Icons.search, 'Search', () => librarySearch.value = true),
         IconBtn(
@@ -361,7 +364,11 @@ class BookGrid extends StatelessWidget {
                           onTap: () => onTap(i),
                           onLongPress: () => onHold(i),
                           onSecondary: () => onHold(i),
-                          child: BookTile(i, width: w, selected: picked.contains(i.id), selecting: picked.isNotEmpty),
+                          child: Rise(
+                            // Row by row and one after the other, as in the film.
+                            wait: min(.24, .10 * (r - top) + .10 * k / max(1, n - 1)),
+                            child: BookTile(i, width: w, selected: picked.contains(i.id), selecting: picked.isNotEmpty),
+                          ),
                         );
                       },
                     )

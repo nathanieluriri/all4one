@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
+import 'nook.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
 import 'widgets.dart';
@@ -16,11 +17,7 @@ class AboutScreen extends StatelessWidget {
     'About',
     (context, _) => [
       const SizedBox(height: 20),
-      Text(
-        'all4one',
-        textAlign: TextAlign.center,
-        style: T.display.copyWith(color: context.c.text),
-      ),
+      const Center(child: Nook(scale: .55)),
       const SizedBox(height: 4),
       Text(
         'Version $appVersion',

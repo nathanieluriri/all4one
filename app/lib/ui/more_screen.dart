@@ -7,6 +7,7 @@ import 'about_screen.dart';
 import 'app.dart';
 import 'buddies.dart';
 import 'motion_settings.dart';
+import 'nook.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
 import 'sync_screen.dart';
@@ -30,11 +31,7 @@ class MoreScreen extends StatelessWidget {
             children: [
               for (final w in [
                 const SizedBox(height: 40),
-                Text(
-                  'all4one',
-                  textAlign: TextAlign.center,
-                  style: T.display.copyWith(color: c.text),
-                ),
+                const Center(child: Nook(scale: .55)),
                 const SizedBox(height: 4),
                 Text(
                   'Books stay on this device',

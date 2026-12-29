@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/rendering.dart';
 
 import '../audio/packs.dart';
 import '../audio/player.dart';
@@ -27,6 +29,7 @@ import '../ui/open.dart';
 import '../ui/pack_sheet.dart';
 import '../ui/settings_screen.dart';
 import '../ui/shell.dart';
+import '../ui/splash.dart' show Opening;
 import '../ui/sync_screen.dart';
 import '../ui/tabs_screen.dart';
 import '../ui/voice_sheet.dart';
@@ -266,6 +269,42 @@ void _sing(Library lib, {bool slow = false}) {
     ..reloadPairing());
 }
 
+/// A buddy named in A4_GO is used, and A4_SET=theme=light,motionStrength=wild changes settings, before anything is seen.
+void dressDemo(App app) {
+  final named = (Platform.environment['A4_GO'] ?? '').split(':');
+  for (final s in Species.values) {
+    if (named.contains(s.name)) {
+      app.settings
+        ..set('proPreview', true)
+        ..set('buddy', s.name);
+    }
+  }
+  for (final e in (Platform.environment['A4_SET'] ?? '').split(',').where((e) => e.contains('='))) {
+    final [key, value] = e.split('=');
+    app.settings.set(key, bool.tryParse(value) ?? value);
+  }
+}
+
+/// A4_GO=splash:full plays an opening film, and splash:short:0.35 stops it at that moment. With several moments, like
+/// 0.1,0.2, a picture of each goes to the folder A4_SHOTS.
+(Opening, List<double>) demoOpening() {
+  final go = (Platform.environment['A4_GO'] ?? '').split(':');
+  if (go.first != 'splash') return (Opening.none, const []);
+  return (Opening.values.asNameMap()[go.elementAtOrNull(1)] ?? Opening.full, [for (final t in (go.elementAtOrNull(2) ?? '').split(',')) ?double.tryParse(t)]);
+}
+
+Future<void> demoShot(double at) async {
+  final dir = Platform.environment['A4_SHOTS'], view = RendererBinding.instance.renderViews.first;
+  if (dir == null) return;
+  // Covers and letters may need another frame.
+  await Future<void>.delayed(const Duration(milliseconds: 60));
+  // ignore: invalid_use_of_protected_member
+  final image = await (view.layer! as OffsetLayer).toImage(Offset.zero & view.size);
+  final png = await image.toByteData(format: ImageByteFormat.png);
+  File('$dir/${at.toStringAsFixed(3)}.png').writeAsBytesSync(png!.buffer.asUint8List());
+  if (demoOpening().$2.last == at) exit(0);
+}
+
 /// Opens the frame named in A4_GO, for taking pictures of it.
 Future<void> goDemo() async {
   final go = Platform.environment['A4_GO'] ?? '';
@@ -273,18 +312,6 @@ Future<void> goDemo() async {
   final context = shellNav.currentContext!;
   final [name, ...rest] = go.split(':');
   if (name.startsWith('empty')) return lib.remove([for (final i in lib.everything) i.id]);
-  for (final s in Species.values) {
-    if (rest.contains(s.name)) {
-      app.settings
-        ..set('proPreview', true)
-        ..set('buddy', s.name);
-    }
-  }
-  // A4_SET=theme=light,motionStrength=wild changes settings first.
-  for (final e in (Platform.environment['A4_SET'] ?? '').split(',').where((e) => e.contains('='))) {
-    final [key, value] = e.split('=');
-    app.settings.set(key, bool.tryParse(value) ?? value);
-  }
   if (rest.contains('p')) _show(lib, 'pride');
   switch (name) {
     case 'item':

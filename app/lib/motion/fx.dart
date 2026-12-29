@@ -470,8 +470,8 @@ class Fx {
 
   /// A word that pops up and trembles, [size] wide as it was in Japanese. It keeps inside the screen by itself; when that
   /// would push it far from [at], it takes [or] instead, like the other side of the control.
-  void sfx(String name, Offset at, {Offset? or, double size = 68, double rot = -.12, double life = .95, double shake = .8, WordLook look = WordLook.solid}) {
-    final word = Words.of(name);
+  void sfx(String name, Offset at, {Offset? or, double size = 68, double rot = -.12, double life = .95, double shake = .8, WordLook look = WordLook.solid, String? lang}) {
+    final word = Words.of(name, lang);
     if (word == null || !_loud || !layer.open) return;
     final lean = rot + rnd(-.035, .035);
     final o = layer.at;

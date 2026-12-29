@@ -1,7 +1,9 @@
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'nook.dart';
 import 'settings_screen.dart';
+import 'splash.dart';
 import 'widgets.dart';
 
 class LockScreen extends StatefulWidget {
@@ -16,6 +18,25 @@ class _LockScreenState extends State<LockScreen> {
   String? _wrong;
   int _tries = 0;
   DateTime? _wait;
+
+  /// The keyboard waits until the opening film has landed here.
+  bool _opening = arrival.playing;
+  void _landed() {
+    if (_opening != arrival.playing) setState(() => _opening = !_opening);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    arrival.addListener(_landed);
+  }
+
+  @override
+  void dispose() {
+    arrival.removeListener(_landed);
+    _pin.dispose();
+    super.dispose();
+  }
 
   void _try() {
     if (_wait != null && DateTime.now().isBefore(_wait!)) return;
@@ -42,15 +63,11 @@ class _LockScreenState extends State<LockScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'all4one',
-                        textAlign: TextAlign.center,
-                        style: T.display.copyWith(color: c.text),
-                      ),
+                      const Center(child: Nook(scale: .6, home: 3)),
                       const SizedBox(height: 28),
                       Center(child: A4Icon2(A4Icons.lock, c.text2)),
                       const SizedBox(height: 16),
-                      Field(controller: _pin, label: 'Your PIN', secret: true, number: true, auto: true, onSubmit: (_) => _try()),
+                      Field(controller: _pin, label: 'Your PIN', secret: true, number: true, key: ValueKey(_opening), auto: !_opening, onSubmit: (_) => _try()),
                       if (_wrong != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),

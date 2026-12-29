@@ -339,8 +339,11 @@ class SectionRule extends StatelessWidget {
 }
 
 class TopBar extends StatelessWidget {
-  const TopBar(this.title, {super.key, this.root = false, this.sub, this.actions = const [], this.onBack, this.close = false, this.bar});
+  const TopBar(this.title, {super.key, this.root = false, this.sub, this.actions = const [], this.onBack, this.close = false, this.bar, this.logo});
   final String title;
+
+  /// Shown in place of the title, which is still read out.
+  final Widget? logo;
   final String? sub;
   final bool root, close;
   final List<Widget> actions;
@@ -367,7 +370,8 @@ class TopBar extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(
+                      label: logo == null ? null : title,
+                      child: logo ?? Text(
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

@@ -17,6 +17,7 @@ import 'history_screen.dart';
 import 'item_screen.dart';
 import 'library_screen.dart';
 import 'more_screen.dart';
+import 'nook.dart';
 import 'open.dart';
 import 'stats_screen.dart';
 import 'widgets.dart';
@@ -198,8 +199,13 @@ class _ShellState extends State<Shell> {
     if (Platform.isLinux || Platform.isWindows) {
       body = DropTarget(
         onDragEntered: (_) => setState(() => _dropping = true),
-        onDragExited: (_) => setState(() => _dropping = false),
+        onDragExited: (_) {
+          nookSees.value = null;
+          setState(() => _dropping = false);
+        },
+        onDragUpdated: (d) => nookSees.value = d.globalPosition,
         onDragDone: (d) {
+          nookSees.value = null;
           setState(() => _dropping = false);
           importPaths([for (final f in d.files) f.path]);
         },
@@ -367,10 +373,7 @@ class _Rail extends StatelessWidget {
                 alignment: long ? Alignment.centerLeft : Alignment.center,
                 child: Padding(
                   padding: EdgeInsets.only(left: long ? 28 : 0),
-                  child: Text(
-                    long ? 'all4one' : 'a4o',
-                    style: T.headline.copyWith(color: c.text, fontWeight: FontWeight.w700),
-                  ),
+                  child: Nook(home: 1, word: long, scale: long ? .42 : .5),
                 ),
               ),
             ),

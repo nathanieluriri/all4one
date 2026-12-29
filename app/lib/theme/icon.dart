@@ -43,6 +43,11 @@ ui.Path parseSvgPath(String d) {
         x = next();
         y = next();
         path.cubicTo(a, b, c, e, x, y);
+      case 'Q':
+        final a = next(), b = next();
+        x = next();
+        y = next();
+        path.quadraticBezierTo(a, b, x, y);
       default:
         path.close();
         if (cmd != 'Z' && cmd != 'z') i++;

@@ -22,7 +22,11 @@ class _Piece {
 
 /// Paper that pieces live on for a moment, in the coordinates of the control it belongs to.
 class Sheet extends ChangeNotifier {
-  Sheet({this.over = false, this.where, this.box, this.may});
+  Sheet({this.over = false, this.where, this.box, this.may}) : _own = false;
+
+  /// One that somebody else moves on with [step] and paints. The stage doesn't know it.
+  Sheet.own() : over = false, where = null, box = null, may = null, _own = true;
+  final bool _own;
 
   /// In front of the whole app, or behind its control.
   final bool over;
@@ -32,12 +36,13 @@ class Sheet extends ChangeNotifier {
   final _live = <_Piece>[];
   Offset _at = Offset.zero;
   bool get busy => _live.isNotEmpty;
-  bool get open => !stage.still && (may?.call() ?? !stage.quiet);
+  bool get open => _own || !stage.still && (may?.call() ?? !stage.quiet);
 
   /// Where its corner lies in the app. Stays where it was once the control is gone.
   Offset get at => _at = where?.call() ?? _at;
 
   void add(double life, Draw draw) {
+    if (_own) return _live.add(_Piece(life, draw));
     if (!open || stage.pieces >= stage.most) return;
     _at = at;
     _live.add(_Piece(life, draw));
@@ -46,18 +51,18 @@ class Sheet extends ChangeNotifier {
     stage.wake();
   }
 
-  void _step(double dt) {
+  void step(double dt) {
     final before = _live.length;
     for (final p in _live) {
       p.t += dt;
     }
     _live.removeWhere((p) => p.t >= p.life);
-    stage.pieces -= before - _live.length;
+    if (!_own) stage.pieces -= before - _live.length;
     notifyListeners();
   }
 
   void clear() {
-    stage.pieces -= _live.length;
+    if (!_own) stage.pieces -= _live.length;
     _live.clear();
   }
 
@@ -205,7 +210,7 @@ class FxStage {
     _jump = false;
     var over = false;
     for (final s in [..._sheets]) {
-      s._step(dt);
+      s.step(dt);
       over |= s.over;
       if (!s.busy) _sheets.remove(s);
     }
