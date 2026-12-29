@@ -481,7 +481,7 @@ extension FxBig on Fx {
       }
       final head = out(clamp01(k / .26)), tail = inn(clamp01((k - .34) / .66));
       if (head - tail > .04) {
-        const n = 26;
+        const n = 48;
         Offset spot(double u) {
           if (u < .46) return Offset(x + dir * (-8 + 56 * u / .46) * sc, y + (-8 + 20 * pow(u / .46, 1.05)) * sc);
           final q = (u - .46) / .54, a = pi * .5 - q * pi * 1.62, r = lerp(26, 8, q) * sc;

@@ -68,12 +68,14 @@ class CheckData {
   final FxRole role;
 }
 
+/// [mark] is the part of [label] that was looked for, from and to which letter.
 class Option {
-  const Option(this.label, {this.sub, this.icon, this.count});
+  const Option(this.label, {this.sub, this.icon, this.count, this.mark});
   final String label;
   final String? sub;
   final IconPaths? icon;
   final int? count;
+  final (int, int)? mark;
 }
 
 /// One of several: rows, segments, tabs. [along] is the place between two tabs while a finger swipes the pages.
@@ -133,14 +135,17 @@ class FieldData {
   final FxRole role;
 }
 
-/// A field and what it found.
+/// A field and what it found. [note] is the line that says how much that is. [child] stands there in place of [options]:
+/// a grid of books, or what is shown while nothing is typed.
 class FindData {
-  const FindData(this.field, this.options, this.index, this.onPick, {this.busy = false});
+  const FindData(this.field, this.options, this.index, this.onPick, {this.busy = false, this.note, this.child});
   final FieldData field;
   final List<Option> options;
   final int index;
   final ValueChanged<int> onPick;
   final bool busy;
+  final String? note;
+  final Widget? child;
 }
 
 /// Something small that opens where [from] is, in the coordinates of the app: a menu of [items], or any [child].
@@ -255,15 +260,17 @@ class SortData {
 
 enum PinState { typing, wrong, right }
 
-/// [value] is what was typed so far, [length] how many digits are wanted (or the least number, for a new one).
+/// [value] is what was typed so far, [length] how many digits are wanted (or the least number, for a new one). With
+/// [secret] digits are hidden. [PinState.wrong] clears it: [onChanged] is asked for an empty value if it isn't empty yet.
 class PinData {
-  const PinData(this.value, {this.length = 4, this.state = PinState.typing, required this.onChanged, this.onSubmit, this.label});
+  const PinData(this.value, {this.length = 4, this.state = PinState.typing, required this.onChanged, this.onSubmit, this.label, this.auto = false, this.secret = true});
   final String value;
   final int length;
   final PinState state;
   final ValueChanged<String> onChanged;
   final VoidCallback? onSubmit;
   final String? label;
+  final bool auto, secret;
 }
 
 class UnlockData {
@@ -272,12 +279,13 @@ class UnlockData {
   final VoidCallback onOpened;
 }
 
-/// Files over the window ([over]) and those that were let go.
+/// Files over the window ([over]) and those that were let go. [onGone] is told when [names] were seen and may be forgotten.
 class DropData {
-  const DropData({required this.over, this.names = const [], this.label = ''});
+  const DropData({required this.over, this.names = const [], this.label = '', this.onGone});
   final bool over;
   final List<String> names;
   final String label;
+  final VoidCallback? onGone;
 }
 
 class AddData {
@@ -288,11 +296,13 @@ class AddData {
 
 enum Work { idle, thinking, searching, reading, writing, asking, done, failed }
 
+/// [onTap] is for work that asks something or has failed.
 class WorkData {
-  const WorkData(this.work, this.label, {this.part, this.role = FxRole.listen});
+  const WorkData(this.work, this.label, {this.part, this.onTap, this.role = FxRole.listen});
   final Work work;
   final String label;
   final double? part;
+  final VoidCallback? onTap;
   final FxRole role;
 }
 
@@ -327,10 +337,11 @@ class HoldData {
   final FxRole role;
 }
 
-/// How far the page is pulled down, 1 where it lets go, and whether it is busy since.
+/// How far the page is pulled down, 1 where it lets go, and whether it is busy since. The page is then [pull] times [room]
+/// lower than usual, and the control lies over the gap: under the bar, over the page, not taking any touch.
 class PullData {
-  const PullData(this.pull, {this.busy = false, this.done = false, this.label});
-  final double pull;
+  const PullData(this.pull, {this.busy = false, this.done = false, this.label, this.room = 84});
+  final double pull, room;
   final bool busy, done;
   final String? label;
 }
