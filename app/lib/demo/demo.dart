@@ -11,12 +11,18 @@ import '../data/library.dart';
 import '../data/models.dart';
 import '../data/sync.dart';
 import '../formats/unpack.dart' show freeSpace;
+import '../motion/controls.dart';
+import '../motion/film.dart';
+import '../motion/fx.dart' show FxRole;
+import '../motion/gallery.dart';
+import '../motion/style.dart';
 import '../ui/app.dart';
 import '../ui/book_stats_screen.dart';
 import '../ui/buddies.dart';
 import '../ui/item_actions.dart';
 import '../data/open_library.dart';
 import '../ui/more_screen.dart';
+import '../ui/motion_settings.dart';
 import '../ui/open.dart';
 import '../ui/pack_sheet.dart';
 import '../ui/settings_screen.dart';
@@ -269,6 +275,11 @@ Future<void> goDemo() async {
         ..set('buddy', s.name);
     }
   }
+  // A4_SET=theme=light,motionStrength=wild changes settings first.
+  for (final e in (Platform.environment['A4_SET'] ?? '').split(',').where((e) => e.contains('='))) {
+    final [key, value] = e.split('=');
+    app.settings.set(key, bool.tryParse(value) ?? value);
+  }
   if (rest.contains('p')) _show(lib, 'pride');
   switch (name) {
     case 'item':
@@ -291,6 +302,14 @@ Future<void> goDemo() async {
       if (rest.contains('go')) await app.packs.download(k);
     case 'tabs':
       goTo(const TabsScreen());
+    case 'animations':
+      goTo(const MotionSettings());
+    case 'places':
+      goTo(const PlacesPage());
+    case 'gallery':
+      final c = controls['${rest.elementAtOrNull(0)}.${rest.elementAtOrNull(1)}'], at = double.tryParse(rest.elementAtOrNull(2) ?? '');
+      if (c == null || at == null) return goTo(Gallery(family: Style.values.asNameMap()[rest.firstOrNull] ?? Style.manga));
+      await openFilm(app.rootContext, c, at, FxRole.values.asNameMap()[rest.elementAtOrNull(3)] ?? FxRole.read);
     case 'edit':
       goToItem(lib['moby']!);
       await Future<void>.delayed(const Duration(milliseconds: 600));

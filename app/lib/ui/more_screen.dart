@@ -6,6 +6,7 @@ import '../theme/tokens.dart';
 import 'about_screen.dart';
 import 'app.dart';
 import 'buddies.dart';
+import 'motion_settings.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
 import 'sync_screen.dart';
@@ -88,6 +89,7 @@ class _Topic {
 final _topics = [
   _Topic('General', Platform.isAndroid ? 'App language, notifications, daily reminder' : 'App language, messages, incognito mode', A4Icons.slidersHorizontal, const GeneralSettings()),
   _Topic('Appearance', 'Theme, cover size, date format', A4Icons.sun, AppearanceSettings()),
+  _Topic('Animations', 'How lively it is, styles, sound words', A4Icons.sparkles, MotionSettings()),
   _Topic('Library', 'Tabs, import folders, file types', A4Icons.libraryBig, LibrarySettings()),
   _Topic('Reader', 'Reading mode, display, navigation', A4Icons.bookOpen, ReaderSettings()),
   _Topic('Listening', 'Voices, speed, sleep timer, reading buddy', A4Icons.headphones, ListeningSettings()),

@@ -149,6 +149,21 @@ class FilmPageState extends State<FilmPage> {
     );
   }
 
+  /// Plays the film again and again, for measuring.
+  void loop() {
+    final run = FilmRun(widget.control.film!, toy, film.box);
+    var last = Duration.zero;
+    void next(Duration now) {
+      if (!mounted) return;
+      if (last != Duration.zero) run.step((now - last).inMicroseconds / 1e6);
+      last = now;
+      if (run.over && !stage.running) return loop();
+      SchedulerBinding.instance.scheduleFrameCallback(next);
+    }
+
+    SchedulerBinding.instance.scheduleFrameCallback(next);
+  }
+
   /// Runs up to [moment] in the live app and stops every clock there.
   Future<void> hold(double moment) async {
     await Words.use(widget.look.words);
@@ -161,4 +176,16 @@ class FilmPageState extends State<FilmPage> {
     }
     timeDilation = 1e6;
   }
+}
+
+/// Films a control in the running app and stops at [moment], for pictures of the real thing.
+Future<void> openFilm(BuildContext context, Control control, double moment, FxRole role) {
+  final page = GlobalKey<FilmPageState>();
+  return Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
+    transitionDuration: Duration.zero,
+    pageBuilder: (context, _, _) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => moment < 0 ? page.currentState?.loop() : page.currentState?.hold(moment));
+      return FilmPage(control, key: page, colors: context.c, look: Motion.of(context), role: role);
+    },
+  ));
 }

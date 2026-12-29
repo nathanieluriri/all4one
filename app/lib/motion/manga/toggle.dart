@@ -315,25 +315,16 @@ class _Drawing {
     c.drawPath(ribbon(line, (i) => w * _heavy / 2 * pow(sin(pi * i / n), .75)), flat(color));
   }
 
-  void _knob(double x, double y, double rx, double ry, double lw, [double shine = 0, double lean = 0]) {
+  void _knob(double x, double y, double rx, double ry, double lw) {
     final oval = Rect.fromCenter(center: Offset(x, y), width: rx * 2, height: ry * 2);
     c
       ..drawOval(oval, flat(d.soft))
       ..save()
       ..clipPath(Path()..addOval(oval))
-      ..drawOval(Rect.fromCenter(center: Offset(x - rx * .42, y - ry * .51), width: rx * 2.44, height: ry * 2.44), flat(d.card));
-    c.restore();
-    if (shine > .02) _glare(x - rx * .27, y - ry * .45, shine, -.66 + lean);
-    c.drawOval(oval, pen(d.inner, lw * _heavy));
+      ..drawOval(Rect.fromCenter(center: Offset(x - rx * .42, y - ry * .51), width: rx * 2.44, height: ry * 2.44), flat(d.card))
+      ..restore()
+      ..drawOval(oval, pen(d.inner, lw * _heavy));
   }
-
-  void _glare(double x, double y, double s, double turn) => c
-    ..save()
-    ..translate(x, y)
-    ..rotate(turn)
-    ..drawOval(Rect.fromCenter(center: Offset.zero, width: 27 * s, height: 11.6 * s), flat(d.soft))
-    ..drawOval(Rect.fromCenter(center: Offset(-3.5 * s, -.4 * s), width: 9.2 * s, height: 5.4 * s), flat(d.card))
-    ..restore();
 
   void _flipped(bool flip) {
     c.save();
@@ -603,12 +594,12 @@ class _Drawing {
         _smear(f, false);
       } else {
         final q = _table(f, const [(12.5, .92), (13, .93), (14, 1.03), (15, .99), (16, 1), (30, 1), (31, .985), (32.5, 1.012), (34, .994), (36, 1)]), rx = 45.4 * q;
-        _knob(254.4 - rx, 229.4, rx, 45.4 * (1 + (1 - q) * .35), 4.4, _table(f, const [(28, 0), (29, .7), (30, 1.08), (31, 1)]), .12 * sin((f - 30) * 1.3) * (1 - span(f, 31, 37)));
+        _knob(254.4 - rx, 229.4, rx, 45.4 * (1 + (1 - q) * .35), 4.4);
       }
     } else {
       if (f < 2) {
         final rx = _table(f, const [(0, 45.4), (1, 49), (2, 53)]), r = _table(f, const [(0, 254.4), (1, 252.6)]);
-        _knob(r - rx, _table(f, const [(0, 229.4), (1, 230.6)]), rx, _table(f, const [(0, 45.4), (1, 42.4)]), _table(f, const [(0, 4.4), (1, 3.2)]), was != null ? 0 : 1 - f * .6);
+        _knob(r - rx, _table(f, const [(0, 229.4), (1, 230.6)]), rx, _table(f, const [(0, 45.4), (1, 42.4)]), _table(f, const [(0, 4.4), (1, 3.2)]));
       } else if (f < _offHit) {
         _smear(_table(f, const [(2, 5), (3, 6), (4, 7), (5, 8), (6, 9), (7, 10.4), (8, 11.6), (9, 12)]), true);
       } else {
