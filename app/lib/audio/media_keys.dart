@@ -39,7 +39,7 @@ class MediaKeys {
             androidNotificationChannelId: 'com.nathanieluriri.all4one.listening',
             // Linux shows this as the name of the app.
             androidNotificationChannelName: Platform.isLinux ? 'all4one' : 'Listening',
-            androidNotificationIcon: 'drawable/ic_listening',
+            androidNotificationIcon: 'drawable/ic_logo',
             androidStopForegroundOnPause: true,
             notificationColor: const Color(0xFFF5A524),
           ),

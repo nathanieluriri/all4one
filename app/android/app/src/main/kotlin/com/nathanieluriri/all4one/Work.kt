@@ -90,7 +90,7 @@ class Work : Service() {
     private fun note(w: Words): Notification {
         val stop = PendingIntent.getService(this, 1, Intent(this, Work::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, Live.channel(this, "work", w.channel, NotificationManager.IMPORTANCE_LOW)) else Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)
-        return b.setSmallIcon(R.drawable.ic_listening)
+        return b.setSmallIcon(R.drawable.ic_logo)
             .setContentTitle(w.title)
             .setContentText(w.text)
             .setProgress(1000, maxOf(0, w.at), w.at < 0)
@@ -237,7 +237,7 @@ class Work : Service() {
         @Suppress("DEPRECATION")
         private fun late(c: Context, w: Words) {
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, Live.channel(c, "work", w.channel, NotificationManager.IMPORTANCE_LOW)) else Notification.Builder(c)
-            Live.manager(c).notify(LATE, b.setSmallIcon(R.drawable.ic_listening).setContentTitle(w.late).setContentText(w.lateText).setStyle(Notification.BigTextStyle().bigText(w.lateText)).setAutoCancel(true).setContentIntent(Live.open(c)).build())
+            Live.manager(c).notify(LATE, b.setSmallIcon(R.drawable.ic_logo).setContentTitle(w.late).setContentText(w.lateText).setStyle(Notification.BigTextStyle().bigText(w.lateText)).setAutoCancel(true).setContentIntent(Live.open(c)).build())
         }
     }
 }

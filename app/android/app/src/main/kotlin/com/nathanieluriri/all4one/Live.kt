@@ -85,11 +85,11 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
 
     @Suppress("DEPRECATION")
     private fun ready(c: Context, call: MethodCall) {
-        val go = c.packageManager.getLaunchIntentForPackage(c.packageName)!!
+        val go = start(c)
         call.argument<String>("id")?.let { go.putExtra(BOOK, it) }
         val tap = PendingIntent.getActivity(c, 2, go, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, channel(c, "ready", call.argument<String>("channel")!!, NotificationManager.IMPORTANCE_DEFAULT)) else Notification.Builder(c))
-            .setSmallIcon(R.drawable.ic_listening)
+            .setSmallIcon(R.drawable.ic_logo)
             .setContentTitle(call.argument<String>("title"))
             .setContentText(call.argument<String>("text"))
             .setColor(call.argument<Number>("colour")!!.toInt())
@@ -109,7 +109,7 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
             .setProgress(call.argument<Int>("at") ?: 0)
         kept(call.argument("buddy"), 144)?.let { style.setProgressTrackerIcon(Icon.createWithBitmap(it)) }
         val note = Notification.Builder(context, channel(context, "walk", "Live progress", NotificationManager.IMPORTANCE_LOW))
-            .setSmallIcon(R.drawable.ic_listening)
+            .setSmallIcon(R.drawable.ic_logo)
             .setContentTitle(call.argument<String>("title"))
             .setContentText(call.argument<String>("text"))
             .setShortCriticalText(call.argument<String>("short"))
@@ -143,7 +143,11 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
             return id
         }
 
-        fun open(c: Context): PendingIntent = PendingIntent.getActivity(c, 0, c.packageManager.getLaunchIntentForPackage(c.packageName)!!, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        /** Tells the start from a notification apart from one on the home screen. */
+        const val NOTE = "note"
+        private fun start(c: Context) = c.packageManager.getLaunchIntentForPackage(c.packageName)!!.putExtra(NOTE, true)
+
+        fun open(c: Context): PendingIntent = PendingIntent.getActivity(c, 0, start(c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         fun picture(path: String?, most: Int): Bitmap? {
             val whole = BitmapFactory.decodeFile(path ?: return null) ?: return null
@@ -172,7 +176,7 @@ class Nudge : BroadcastReceiver() {
         val kept = kept(c)
         val text = kept.getString("text", "")
         val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, Live.channel(c, "nudge", "Reading reminder", NotificationManager.IMPORTANCE_DEFAULT)) else Notification.Builder(c))
-            .setSmallIcon(R.drawable.ic_listening)
+            .setSmallIcon(R.drawable.ic_logo)
             .setContentTitle(kept.getString("title", ""))
             .setContentText(text)
             .setColor(0xFFF5A524.toInt())

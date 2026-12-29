@@ -1,6 +1,8 @@
 package com.nathanieluriri.all4one
 
 import android.content.Intent
+import android.graphics.Point
+import android.os.Build
 import android.os.Bundle
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -10,9 +12,25 @@ class MainActivity : AudioServiceActivity() {
     private lateinit var files: Files
     private val live by lazy { Live(this) }
 
+    /** Opened from the home screen, not by a file, a notification or after a while in the background. */
+    private var plain = false
+    private var covered = false
+    private var waits: MethodChannel.Result? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         files = Files(this)
+        plain = savedInstanceState == null && intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) && !intent.hasExtra(Live.NOTE)
         super.onCreate(savedInstanceState)
+        if (plain && Build.VERSION.SDK_INT >= 31) {
+            covered = true
+            // Without this the system fades its own splash away, on top of ours.
+            splashScreen.setOnExitAnimationListener {
+                it.remove()
+                covered = false
+                waits?.success(null)
+                waits = null
+            }
+        }
         if (savedInstanceState == null) {
             files.received(intent)
             live.tapped(intent)
@@ -30,6 +48,26 @@ class MainActivity : AudioServiceActivity() {
             live.dart = it
             it.setMethodCallHandler(live)
         }
+        MethodChannel(messenger, "all4one/start").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "plain" -> result.success(if (plain) height() else 0)
+                "seen" -> if (covered) waits = result else result.success(null)
+                "theme" -> {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        splashScreen.setSplashScreenTheme(
+                            when (call.arguments) {
+                                "light" -> R.style.LaunchTheme_Light
+                                "black" -> R.style.LaunchTheme_Black
+                                "system" -> R.style.LaunchTheme_Device
+                                else -> R.style.LaunchTheme
+                            },
+                        )
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         if (served === engine) return
         // These two go on when the activity is gone, for as long as the engine does.
         served = engine
@@ -45,6 +83,10 @@ class MainActivity : AudioServiceActivity() {
             }
         })
     }
+
+    /** Of the whole window with the bars in it, as the system's splash is centred in that. */
+    @Suppress("DEPRECATION")
+    private fun height(): Int = if (Build.VERSION.SDK_INT >= 30) windowManager.currentWindowMetrics.bounds.height() else Point().also { windowManager.defaultDisplay.getRealSize(it) }.y
 
     /** Back on the first page leaves the app the way Home does. Finishing it would end
      * everything that is still being done. */
