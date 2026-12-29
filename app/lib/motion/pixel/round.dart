@@ -3,6 +3,7 @@ import 'dart:math';
 import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
+import 'paint_b.dart';
 import 'tavern.dart';
 
 final pixelRound = Control(
@@ -151,10 +152,11 @@ class _PixelRoundState extends State<PixelRound> with FxControl, Pixels {
   // ---------------------------------------------------------------- the room
 
   void _room(Canvas c, Size size, bool tell) {
-    // As large as it can be while most of the guests are in the picture.
+    // As large as it can be while most of the guests are in the picture, but on no phone much under a point: the look goes
+    // to whoever drinks, so fewer of them will do.
     final dpr = stage.dpr, wide = (size.width * dpr).round(), high = (size.height * dpr).round();
     var k = 1;
-    while (wide ~/ (k + 1) >= 330 && high ~/ (k + 1) >= (k / dpr < .5 ? 88 : 104)) {
+    while ((wide ~/ (k + 1) >= 330 || k + 1 <= dpr.round() && wide ~/ (k + 1) >= 200) && high ~/ (k + 1) >= (k / dpr < .5 ? 88 : 104)) {
       k++;
     }
     final w = (wide / k).ceil(), h = (high / k).ceil(), px = k / dpr, t = beat(_t);
@@ -226,10 +228,14 @@ class _PixelRoundState extends State<PixelRound> with FxControl, Pixels {
   }
 
   void _say(Canvas c, double px, int w, int h) {
-    final p = role.colors(A4Colors.night), over = _since >= 0, size = (12.0 / px).clamp(13.0, 16.0), part = '${(_p * 100).floor()}%', name = d.label ?? '', room = w - 28;
-    PixelWord say(String s) => word(s, size: size, caps: true);
-    var line = say(over ? d.done ?? part : _lost ? d.note ?? name : (name.isEmpty ? part : '$name $part'));
-    if (line.width > room) line = say(over || _lost ? '' : part);
+    final p = role.colors(A4Colors.night), over = _since >= 0, part = '${(_p * 100).floor()}%', name = d.label ?? '', room = w - 28;
+    final (says, after) = over ? (d.done ?? part, '') : _lost ? (d.note ?? name, '') : (name.isEmpty ? (part, '') : (name, ' $part'));
+    // The reader's size, or the largest that has room.
+    var size = letters(context, 12, px, most: 21);
+    while (size > 13 && wordWidth('$says$after'.toUpperCase(), size) > room) {
+      size = PixelWord.cuts.keys.lastWhere((s) => s < size);
+    }
+    final short = wrapped(says.toUpperCase(), size, room - wordWidth(after, size), most: 1).firstOrNull ?? '', line = word('$short$after', size: size, caps: true);
     final flash = over && _since > _down + .7 && _since < _down + 1, at = Offset(((w - line.width) / 2).roundToDouble(), h - 13.0 - line.base) * px;
     line
       ..draw(c, at + Offset(px, px), const Color(0xFF07060B), px)

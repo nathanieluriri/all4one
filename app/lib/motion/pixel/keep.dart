@@ -283,7 +283,7 @@ class _PixelKeepState extends State<PixelKeep> with FxControl, Pixels {
   }
 
   void _name(Canvas c, Size size, double k) {
-    final w = word(t('motion.keep.name.${_stages[_stage]}'), size: 14, caps: true), px = max(1.0, (k * stage.dpr).round() / stage.dpr);
+    final w = word(t('motion.keep.name.${_stages[_stage]}'), size: 13, caps: true), px = max(1.0, (k * stage.dpr).round() / stage.dpr);
     w.draw(c, Offset(size.width - w.width * px, ((size.height - w.height * px) / 2 * stage.dpr).round() / stage.dpr), context.c.text, px);
   }
 

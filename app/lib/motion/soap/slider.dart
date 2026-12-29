@@ -275,11 +275,11 @@ class _SoapSliderState extends State<SoapSlider> with FxControl, Soapy {
       ..y.x = _pane.y.to = _mid;
     _thumb.put(Offset(x, _mid));
     final far = _at.v.abs() > .05 || _hand;
-    Soap.paint(c, Foam([_pane, _thumb, if (_say.r > 1) _say], solid: on ? .55 : .8, grain: 52, center: Offset(0, _mid), shadow: .5), look, flow, moving: far);
+    Soap.paint(c, Foam([_pane, _thumb, if (_say.r > 1) _say], solid: on ? .55 : .8, lean: a.dark && role != FxRole.read ? .55 : .3, grain: 52, center: Offset(0, _mid), shadow: .5), look, flow, moving: far);
     if (_ring) c.drawCircle(Offset(x, _mid), _r + 5, pen(role.main(a), 2.5));
     if (_bits.isNotEmpty) Soap.paint(c, Foam([for (final b in _bits) b.bub], solid: .12, grain: 24, shadow: 0), look, flow);
     // What is taken hold of.
-    c.drawCircle(Offset(x, _mid), 3.2, flat(on ? (a.dark ? a.text : role.colors(a).line) : a.text3));
+    c.drawCircle(Offset(x, _mid), 3.2, flat(on ? (a.dark ? role.main(a) : role.colors(a).line) : a.text3));
   }
 
   @override
@@ -296,7 +296,16 @@ class _SoapSliderState extends State<SoapSlider> with FxControl, Soapy {
       onDecrease: on ? () => _nudge(-1) : null,
       child: FocusableActionDetector(
         enabled: on,
-        shortcuts: const {SingleActivator(LogicalKeyboardKey.arrowRight): _Nudge(1), SingleActivator(LogicalKeyboardKey.arrowLeft): _Nudge(-1)},
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.arrowRight): _Nudge(1),
+          SingleActivator(LogicalKeyboardKey.arrowUp): _Nudge(1),
+          SingleActivator(LogicalKeyboardKey.arrowLeft): _Nudge(-1),
+          SingleActivator(LogicalKeyboardKey.arrowDown): _Nudge(-1),
+          SingleActivator(LogicalKeyboardKey.pageUp): _Nudge(3),
+          SingleActivator(LogicalKeyboardKey.pageDown): _Nudge(-3),
+          SingleActivator(LogicalKeyboardKey.home): _Nudge(-9999),
+          SingleActivator(LogicalKeyboardKey.end): _Nudge(9999),
+        },
         actions: {_Nudge: CallbackAction<_Nudge>(onInvoke: (i) => _nudge(i.by))},
         mouseCursor: on ? SystemMouseCursors.click : MouseCursor.defer,
         onShowFocusHighlight: (v) => setState(() => _ring = v),

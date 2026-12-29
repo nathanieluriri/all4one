@@ -14,17 +14,17 @@ double artSize(double width, {int least = 146}) {
 }
 
 /// How large the letters are in art pixels, for [points] at the reader's text size.
-double letters(BuildContext context, double points, double px, {double least = 11, double most = 24}) => (MediaQuery.textScalerOf(context).scale(points) / px).clamp(least, most).roundToDouble();
+double letters(BuildContext context, double points, double px, {double most = 24}) => PixelWord.cut(MediaQuery.textScalerOf(context).scale(points) / px, most: most);
 
-final _wide = <(String, double, FontWeight), double>{};
+final _wide = <(String, double), double>{};
 
 /// How wide [text] will be as a [PixelWord].
-double wordWidth(String text, double size, [FontWeight weight = FontWeight.w700]) {
+double wordWidth(String text, double size) {
   var x = 0.0;
   for (final ch in text.characters) {
     if (_wide.length > 2000) _wide.clear();
-    x += _wide[(ch, size, weight)] ??= () {
-      final p = TextPainter(text: TextSpan(text: ch, style: TextStyle(fontFamily: 'Reddit Sans', fontFamilyFallback: const ['Atkinson Hyperlegible', 'Literata', ...T.letters], fontWeight: weight, fontSize: size, height: 1.5)), textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling)..layout();
+    x += _wide[(ch, size)] ??= () {
+      final p = TextPainter(text: TextSpan(text: ch, style: PixelWord.style(size)), textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling)..layout();
       final w = (p.width + .35).roundToDouble();
       p.dispose();
       return w;
@@ -35,19 +35,19 @@ double wordWidth(String text, double size, [FontWeight weight = FontWeight.w700]
 
 /// [text] in at most [most] lines that are no wider than [room]. What is too long ends in dots. Long words and
 /// languages without spaces are cut where they have to be.
-List<String> wrapped(String text, double size, double room, {int most = 2, FontWeight weight = FontWeight.w700}) {
-  var best = _wrapped(text, size, room, most, weight);
+List<String> wrapped(String text, double size, double room, {int most = 2}) {
+  var best = _wrapped(text, size, room, most);
   // Lines of about the same length, instead of one word alone in the last one.
   for (var r = room * .95; best.length > 1 && r > room * .5; r -= room * .05) {
-    final next = _wrapped(text, size, r, 99, weight);
+    final next = _wrapped(text, size, r, 99);
     if (next.length > best.length || next.join(' ') != text.trim().split(RegExp(r'\s+')).join(' ')) break;
     best = next;
   }
   return best;
 }
 
-List<String> _wrapped(String text, double size, double room, int most, FontWeight weight) {
-  double wide(String s) => wordWidth(s, size, weight);
+List<String> _wrapped(String text, double size, double room, int most) {
+  double wide(String s) => wordWidth(s, size);
   String cut(String s) {
     var all = s.characters;
     while (all.isNotEmpty && wide('$all…') > room) {

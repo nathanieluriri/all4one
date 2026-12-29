@@ -59,7 +59,8 @@ abstract final class Mark {
     ..drawPath(ribbon, flat(body));
 }
 
-/// A place on the screen that the eyes follow, like a file that is dragged over the window.
+/// A place on the screen that the eyes follow, like a file that is dragged over the window. As long as there is one, the
+/// logo of the library or the rail lies above everything that its page shows, so that the eyes can be seen.
 final nookSees = ValueNotifier<Offset?>(null);
 
 /// True when nobody has touched the app for two minutes. It listens only while a nook is on the screen.
@@ -134,7 +135,8 @@ class _NookState extends State<Nook> with FxControl {
   final _lid = Spring(1, 1400, 74), _x = Spring(.8, 420, 34), _y = Spring(.2, 420, 34);
   final _luck = Random();
   Timer? _next;
-  bool _away = false;
+  bool _away = false, _high = false;
+  final _above = OverlayPortalController(debugLabel: 'nook');
   double _out = -9;
   int _pop = 0;
 
@@ -209,10 +211,17 @@ class _NookState extends State<Nook> with FxControl {
 
   void _follow() {
     final p = nookSees.value;
+    _lift(p != null && widget.home == 1 && !_away && TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? false));
     if (p != null) return _look(p);
     _x.to = .8;
     _y.to = .2;
     wake();
+  }
+
+  void _lift(bool high) {
+    if (high == _high) return;
+    setState(() => _high = high);
+    high ? _above.show() : _above.hide();
   }
 
   void _look(Offset p) {
@@ -251,8 +260,8 @@ class _NookState extends State<Nook> with FxControl {
     if (!s.buddyOn || stage.now - _out < .34 && _pop > 0) return;
     final sheet = buddyShelf.of(kind) ?? await buddyShelf.need(kind), o = spot;
     if (sheet == null || !mounted || o == null) return;
-    // On the ribbon, but small enough to keep its head on the screen.
-    final size = min(64 * max(1, _z), max(24, (o.dy + _at(Mark.top).dy - 2) / .86)).toDouble(), sits = _at(Mark.top) + Offset(0, 4 * _z + (kind.flies ? size * .2 : 0)), me = ++_pop;
+    // On the ribbon, or before the mark where the screen ends right above it.
+    final size = 60.0 * max(1, _z), least = size * (kind.flies ? 1.4 : 1.12) - o.dy + stage.safe.top, top = _at(Mark.top), sits = Offset(top.dx, max(top.dy + 4 * _z + (kind.flies ? size * .2 : 0), least)), me = ++_pop;
     _out = stage.now;
     const life = 1.5;
     front.add(life, (c, k, t) {
@@ -260,7 +269,7 @@ class _NookState extends State<Nook> with FxControl {
       final up = clamp01(t / .34), down = clamp01((t - 1.22) / .28), sat = t - .34, air = up < 1 || down > 0, u = down > 0 ? 1 - down : up;
       final high = 4 * u * (1 - u) * size * .14, grown = (down > 0 ? 1 - inn(down) : back(clamp01(t / .26)));
       if (grown < .05) return;
-      final wob = air ? 1.0 : 1 - .26 * exp(-sat * 9) * cos(sat * 26), at2 = Offset.lerp(at, sits, out(u))! - Offset(0, high);
+      final wob = air ? 1.0 : 1 - .26 * exp(-sat * 9) * cos(sat * 26), way = Offset.lerp(at, sits, out(u))! - Offset(0, high), at2 = Offset(way.dx, max(way.dy, least * min(1, grown)));
       c
         ..translate(at2.dx, at2.dy)
         ..rotate(air ? (.5 - u) * -.5 : 0)
@@ -269,7 +278,7 @@ class _NookState extends State<Nook> with FxControl {
     });
     after(.34, () {
       if (me != _pop) return;
-      front.ring(_at(Mark.top) + Offset(0, 5 * _z), rx: size * .3, ry: size * .08, w: 2.4);
+      front.ring(sits + Offset(0, _z), rx: size * .3, ry: size * .08, w: 2.4);
       Haptic.beat();
     });
     after(1.3, () {
@@ -283,6 +292,19 @@ class _NookState extends State<Nook> with FxControl {
   @override
   Widget build(BuildContext context) {
     final c = context.c, letters = flat(Mark.letters(c));
+    void draw(Canvas canvas) {
+      canvas
+        ..translate(_origin.dx, _origin.dy)
+        ..scale(_z);
+      if (widget.word) {
+        canvas
+          ..drawPath(Mark.all, letters)
+          ..drawPath(Mark.one, letters)
+          ..translate(Mark.four, 0);
+      }
+      Mark.paint(canvas, c, look: Offset(_x.x, _y.x), open: _lid.x);
+    }
+
     return Semantics(
       label: 'all4one',
       excludeSemantics: true,
@@ -291,21 +313,15 @@ class _NookState extends State<Nook> with FxControl {
         excludeFromSemantics: true,
         onTap: _tapped,
         child: RepaintBoundary(
-          child: CustomPaint(
-            size: _size,
-            painter: FxPainter((canvas, _) {
-              if (_away) return;
-              canvas
-                ..translate(_origin.dx, _origin.dy)
-                ..scale(_z);
-              if (widget.word) {
-                canvas
-                  ..drawPath(Mark.all, letters)
-                  ..drawPath(Mark.one, letters)
-                  ..translate(Mark.four, 0);
-              }
-              Mark.paint(canvas, c, look: Offset(_x.x, _y.x), open: _lid.x);
-            }, frame),
+          child: OverlayPortal.overlayChildLayoutBuilder(
+            controller: _above,
+            overlayLocation: OverlayChildLocation.rootOverlay,
+            overlayChildBuilder: (context, info) => Positioned(
+              left: 0,
+              top: 0,
+              child: IgnorePointer(child: Transform(transform: info.childPaintTransform, child: CustomPaint(size: _size, painter: FxPainter((canvas, _) => draw(canvas), frame)))),
+            ),
+            child: CustomPaint(size: _size, painter: FxPainter((canvas, _) => _away || _high ? null : draw(canvas), frame)),
           ),
         ),
       ),

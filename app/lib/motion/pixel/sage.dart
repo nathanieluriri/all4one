@@ -25,6 +25,7 @@ final pixelSage = Control(
     pose: (toy) => toy.index = 3,
     shots: const [.6, 2.6, 3.13, 4.2, 7, 8.75, 10.2, 13.6, 15.4, 19, 22.55, 23.4],
     size: const Size(330, 130),
+    most: 240,
   ),
 );
 
@@ -48,6 +49,7 @@ class _Plan {
   final List<String> lines;
   final bool below;
   late final int line, h;
+  Size get box => Size((w + 4) * px, (h + 4) * px);
 }
 
 class _PixelSageState extends State<PixelSage> with FxControl, Pixels {
@@ -155,11 +157,12 @@ class _PixelSageState extends State<PixelSage> with FxControl, Pixels {
 
   _Plan _lay(BuildContext context, double width) {
     final wide = min(width, 360.0), px = artSize(wide, least: 160), w = (wide / px).floor() - 4, x = w < 184 ? 84 : 96, size = letters(context, 15, px), small = letters(context, 13, px), room = (w - x - 7).toDouble(), below = d.part != null || _busy.contains(_act);
-    return _Plan(px, w, x, wrapped(d.label, size, room, most: 3), size, small, below: below);
+    return _Plan(px, w, x, wrapped(d.label, size, room, most: 4), size, small, below: below);
   }
 
   void _paint(Canvas c, _Plan p) {
     final w = p.w, h = p.h, old = _turn < .5 && _from != null, dark = _turn < 1 && (old || _act != Doing.failed) ? 1 - (_turn * 2 - 1).abs() : 0.0, still = !lively || _still;
+    snap(c, p.box);
     c.scale(p.px);
     void put(Rect r, int color) => c.drawRect(r, flat(Color(color))..isAntiAlias = false);
     // A plain frame, because it is no button.
@@ -217,7 +220,7 @@ class _PixelSageState extends State<PixelSage> with FxControl, Pixels {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, room) {
         final p = _lay(context, room.maxWidth.isFinite ? room.maxWidth : 306), part = d.part == null ? null : '${(clamp01(d.part!) * 100).floor()}%';
         _wide = p.w + 4;
-        final face = SizedBox(width: (p.w + 4) * p.px, height: (p.h + 4) * p.px, child: CustomPaint(painter: FxPainter((c, _) => _paint(c, p), frame)));
+        final face = SizedBox.fromSize(size: p.box, child: CustomPaint(painter: FxPainter((c, _) => _paint(c, p), frame)));
         return Center(
           widthFactor: 1,
           heightFactor: 1,

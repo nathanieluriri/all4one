@@ -115,12 +115,12 @@ def vector(svg, dp=108, box=108, move=0):
 # ---------------------------------------------------------------- all of them
 
 def small(size):
-    """Up to 32 pixels the ribbon and the foot of the nook stand on whole pixels. Up to 24 rays and pupils are only noise."""
+    """Up to 64 pixels the ribbon and the foot of the nook stand on whole pixels. Up to 24 rays and pupils are only noise."""
     svg = read('icon')
-    if size > 32: return png(svg, size)
+    if size > 64: return png(svg, size)
     if size <= 24: svg = re.sub(r'(<path d="M54 54L[^>]*>|<ellipse[^>]*#1E1640[^>]*>|<circle[^>]*>)', '', svg)
     px = 108 / size
-    k = {16: 3, 24: 5, 32: 6}[size] * px / 19.5
+    k = {16: 3, 24: 5, 32: 6, 48: 9, 64: 12}[size] * px / 19.5
     x, y = round((54 + (57.5 - 53.4) * k) / px) * px - 57.5 * k, round((54 + (58.4 - 54.4) * k) / px) * px - 58.4 * k
     return png(re.sub(r'translate\([^)]*\) scale\([^)]*\)', f'translate({x:.3f} {y:.3f}) scale({k:.4f})', svg), size * 8).resize((size, size), Image.BOX)
 

@@ -353,7 +353,10 @@ class BookGrid extends StatelessWidget {
                     Builder(
                       builder: (context) {
                         final i = items[at + k];
-                        return Tap(
+                        return Rise(
+                          // Row by row and one after the other, as in the film.
+                          wait: min(.24, .10 * (r - top) + .10 * k / max(1, n - 1)),
+                          child: Tap(
                           radius: 8,
                           label: t(i.author.isEmpty ? 'library.tile' : 'library.tileBy', {
                             'title': i.title,
@@ -369,10 +372,7 @@ class BookGrid extends StatelessWidget {
                           onTap: () => onTap(i),
                           onLongPress: () => onHold(i),
                           onSecondary: () => onHold(i),
-                          child: Rise(
-                            // Row by row and one after the other, as in the film.
-                            wait: min(.24, .10 * (r - top) + .10 * k / max(1, n - 1)),
-                            child: BookTile(i, width: w, selected: picked.contains(i.id), selecting: picked.isNotEmpty),
+                          child: BookTile(i, width: w, selected: picked.contains(i.id), selecting: picked.isNotEmpty),
                           ),
                         );
                       },

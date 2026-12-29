@@ -53,6 +53,7 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(messenger, "all4one/start").setMethodCallHandler { call, result ->
             when (call.method) {
                 "plain" -> result.success(if (plain) height() else if (called) -1 else 0)
+                "dusk" -> result.success(plain && Build.VERSION.SDK_INT < 31)
                 "seen" -> if (covered) waits = result else result.success(null)
                 "theme" -> {
                     if (Build.VERSION.SDK_INT >= 31) {

@@ -55,9 +55,10 @@ Future<void> main(List<String> args) async {
   if (desktop) await _window();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   final (:window, :called) = await opened;
+  final dusk = await Start.dusk();
   final (opening, hold) = demo ? demoOpening() : (openingOf(app.settings, plain: desktop ? given.isEmpty : window > 0, still: _still()), const <double>[]);
   final welcome = demo ? demoWelcome() : due && given.isEmpty && !called && !args.contains('--no-welcome');
-  runApp(All4one(opening: opening, welcome: welcome, window: window, hold: hold));
+  runApp(All4one(opening: opening, welcome: welcome, window: window, dusk: dusk, hold: hold));
   if (desktop) unawaited(_show());
   if (demo) measureFrames();
   unawaited(app.mediaKeys.start());
@@ -166,8 +167,9 @@ class _Window with WindowListener {
 }
 
 class All4one extends StatefulWidget {
-  const All4one({super.key, this.opening = Opening.none, this.welcome = false, this.window = 0, this.hold = const []});
+  const All4one({super.key, this.opening = Opening.none, this.welcome = false, this.window = 0, this.dusk = false, this.hold = const []});
   final Opening opening;
+  final bool dusk;
 
   /// Whether the first pages lie over the library.
   final bool welcome;
@@ -288,7 +290,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
                         // Behind the lock no key reaches the app.
                         ExcludeFocus(excluding: _locked, child: Curtain(child: NoteLayer(child: child!))),
                         if (_locked) BlockSemantics(child: Curtain(child: LockScreen(onOpen: () => setState(() => _locked = false)))),
-                        if (_opening) Splash(widget.opening, window: widget.window, hold: widget.hold, held: demo ? demoShot : null, settings: app.settings, onEnd: () => setState(() => _opening = false)),
+                        if (_opening) Splash(widget.opening, window: widget.window, dusk: widget.dusk, hold: widget.hold, held: demo ? demoShot : null, settings: app.settings, onEnd: () => setState(() => _opening = false)),
                       ],
                     ),
                   ),

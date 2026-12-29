@@ -297,14 +297,36 @@ abstract final class Soap {
   /// A tiny bubble in the air, without the shader.
   static void bead(Canvas c, Offset at, double r, Color color, SoapInk ink, {double longer = 0}) {
     if (r < .4) return;
-    if (r < 1.7) return c.drawCircle(at, r, Paint()..color = Color.lerp(color, ink.dark ? const Color(0xFFFFFFFF) : ink.line, .45)!);
+    if (!ink.dark) return _glass(c, at, r, color, longer);
+    if (r < 1.7) return c.drawCircle(at, r, Paint()..color = Color.lerp(color, const Color(0xFFFFFFFF), .45)!);
     final box = Rect.fromCenter(center: at, width: (r + longer) * 2, height: (r - longer) * 2);
     c
-      ..drawOval(box, Paint()..color = color.withValues(alpha: ink.dark ? .14 : .2))
-      ..drawOval(box, pen(Color.lerp(color, ink.dark ? const Color(0xFFFFFFFF) : ink.line, ink.dark ? .25 : .5)!, ink.dark ? 1.1 : 1.3))
-      ..drawArc(box, .1, 2.2, false, pen(HSLColor.fromColor(color).withHue((HSLColor.fromColor(color).hue + 70) % 360).withLightness(ink.dark ? .7 : .5).toColor(), ink.dark ? 1.1 : 1.3))
+      ..drawOval(box, Paint()..color = color.withValues(alpha: .14))
+      ..drawOval(box, pen(Color.lerp(color, const Color(0xFFFFFFFF), .25)!, 1.1))
+      ..drawArc(box, .1, 2.2, false, pen(HSLColor.fromColor(color).withHue((HSLColor.fromColor(color).hue + 70) % 360).withLightness(.7).toColor(), 1.1))
       ..drawArc(box.deflate(r * .32), -2.8, 1.1, false, pen(const Color(0xFFFFFFFF), max(.9, r * .17)));
   }
+
+  /// On a light page nothing but a thin rim can be seen of it, pale and in all colours of the film.
+  static void _glass(Canvas c, Offset at, double r, Color color, double longer) {
+    if (r < 1.7) return c.drawCircle(at, r, Paint()..color = Color.lerp(color, const Color(0xFF9A94C4), .7)!.withValues(alpha: .5));
+    final by = r + longer.abs();
+    c
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..scale((r + longer) / by, (r - longer) / by)
+      ..rotate(HSLColor.fromColor(color).hue / 360 * tau)
+      ..scale(by)
+      ..drawCircle(Offset.zero, 1, _inside)
+      ..drawCircle(Offset.zero, 1, _rim..strokeWidth = min(.3, 1.05 / by))
+      ..restore()
+      ..drawArc(Rect.fromCircle(center: at, radius: r * .66), -2.8, 1.0, false, pen(const Color(0xFFFFFFFF), max(.8, r * .16)));
+  }
+
+  static final _inside = Paint()..shader = ui.Gradient.radial(Offset.zero, 1, const [Color(0x66FFFFFF), Color(0x40FFFFFF), Color(0x38B9A6F2)], const [0, .7, 1]);
+  static final _rim = Paint()
+    ..style = PaintingStyle.stroke
+    ..shader = ui.Gradient.sweep(Offset.zero, const [Color(0xE0A99BEA), Color(0xD07CCFE4), Color(0xC0A7E3CF), Color(0xD09FB2F0), Color(0xE0D58FDD), Color(0xD0F0A9C4), Color(0xE0A99BEA)], const [0, .2, .34, .5, .7, .84, 1]);
 
   /// What a bubble leaves that tears from [from] on: mist and beads that fly off where the tear passes, and small
   /// bubbles that float up for a while. The tear crosses [box] in [lasts] seconds. Nothing is drawn on [clear].

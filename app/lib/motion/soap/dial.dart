@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/lang.dart';
@@ -255,7 +256,7 @@ class _SoapDialState extends State<SoapDial> with FxControl, Soapy {
           final w = min(240.0, min(room.maxWidth, room.maxHeight));
           return SizedBox.square(
             dimension: w,
-            child: Listener(
+            child: _Disc(child: Listener(
               onPointerDown: on ? _down : null,
               onPointerMove: (e) => e.pointer == _pointer ? _point(e.localPosition) : null,
               onPointerUp: _let,
@@ -269,7 +270,7 @@ class _SoapDialState extends State<SoapDial> with FxControl, Soapy {
                   child: filmed(_paint, child: Center(child: SizedBox(width: w * .46, height: w * .36, child: _words(context, say, on)))),
                 ),
               ),
-            ),
+            )),
           );
         }),
       ),
@@ -287,4 +288,16 @@ class _SoapDialState extends State<SoapDial> with FxControl, Soapy {
       ]),
     );
   }
+}
+
+/// Only the round part takes the finger. The corners of its square belong to the page.
+class _Disc extends SingleChildRenderObjectWidget {
+  const _Disc({required super.child});
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RoundBox();
+}
+
+class _RoundBox extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) => (position - size.center(Offset.zero)).distance <= size.shortestSide / 2 && super.hitTest(result, position: position);
 }

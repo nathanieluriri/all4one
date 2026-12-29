@@ -242,9 +242,13 @@ class _SoapNotificationsState extends State<SoapNotifications> with FxControl, S
 
   void _paint(Canvas c, Size size) {
     _place();
-    final look = SoapInk(context.c, _last), all = [for (final n in _names) _rows[n]!.bub];
-    for (final b in all) {
-      if (_drag?.bub != b) b.glow.to = .4;
+    final look = SoapInk(context.c, _last), rows = [for (final n in _names) _rows[n]!], all = [for (final r in rows) if (r.coming <= 0) r.bub];
+    // One that squeezes in between others comes out from behind them.
+    for (final r in rows) {
+      if (r.coming > 0) Soap.paint(c, Foam([r.bub], solid: 1, grain: 56, center: size.center(Offset.zero), shadow: 0), look, flow);
+    }
+    for (final r in rows) {
+      if (_drag != r) r.bub.glow.to = .4;
     }
     for (var i = 0; i < all.length; i += Foam.most) {
       Soap.paint(c, Foam(all.sublist(i, min(all.length, i + Foam.most)), solid: 1, grain: 56, walls: true, center: size.center(Offset.zero)), look, flow);
