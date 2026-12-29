@@ -46,7 +46,8 @@ class BuddySheet {
     final j = jsonDecode(await rootBundle.loadString('assets/buddies/${s.name}.json')) as Map<String, dynamic>;
     final all = j['shots'] as Map<String, dynamic>;
     final first = ((all['idle'] as List).first as List).cast<num>();
-    final mass = sqrt(first[2] * first[3]);
+    // Wings take up room, but they don't make a buddy big.
+    final mass = sqrt(first[2] * first[3]) * (s.flies ? .78 : 1);
     final sharp = WidgetsBinding.instance.platformDispatcher.views.fold(1.0, (a, v) => max(a, v.devicePixelRatio));
     final data = await ui.ImmutableBuffer.fromAsset('assets/buddies/${s.name}.webp');
     final about = await ui.ImageDescriptor.encoded(data);
@@ -283,7 +284,12 @@ class Walker extends ChangeNotifier {
     if (sheet == null) return;
     c
       ..save()
-      ..translate(at.dx, at.dy - _lift);
+      ..translate(at.dx, at.dy - _lift + (species.flies ? size * .15 : 0));
+    if (species.flies) {
+      // Its light falls on whatever is behind it.
+      final at = Offset(-size * .42 * _face, -size * .34), far = size * 1.05;
+      c.drawCircle(at, far, Paint()..shader = ui.Gradient.radial(at, far, [Color.fromRGBO(255, 196, 92, .30 + .07 * sin(_clock * 2.2)), const Color(0x00FFC45C)]));
+    }
     if (_turn < 1) {
       final n = sheet.count('turn'), i = (_turn * n * 2).floor().clamp(0, n * 2 - 1);
       final late = i >= n;

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../audio/player.dart';
+import '../buddy/buddy.dart' show Species;
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/sync.dart';
@@ -258,6 +259,13 @@ Future<void> goDemo() async {
   final context = shellNav.currentContext!;
   final [name, ...rest] = go.split(':');
   if (name.startsWith('empty')) return lib.remove([for (final i in lib.everything) i.id]);
+  for (final s in Species.values) {
+    if (rest.contains(s.name)) {
+      app.settings
+        ..set('proPreview', true)
+        ..set('buddy', s.name);
+    }
+  }
   if (rest.contains('p')) _show(lib, 'pride');
   switch (name) {
     case 'item':
