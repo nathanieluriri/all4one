@@ -297,10 +297,11 @@ class WorkData {
 }
 
 class RateData {
-  const RateData(this.stars, this.onPick, {this.label});
+  const RateData(this.stars, this.onPick, {this.label, this.role = FxRole.read});
   final int stars;
   final ValueChanged<int>? onPick;
   final String? label;
+  final FxRole role;
 }
 
 /// Cards from the top down. [onThrow] hears which one went and whether it went to the right.
