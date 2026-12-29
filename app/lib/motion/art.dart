@@ -234,7 +234,7 @@ class Art {
       if (book._list == null) await book.open();
       if (_left) return;
       if (!_taken) _take();
-      await Future.wait([for (final n in names) ?_plate(n)?.coming]);
+      await Future.wait([for (final n in names) if (_plate(n)?.image == null) ?_plate(n)?.coming]);
     } finally {
       ArtBook._busy--;
     }
@@ -448,6 +448,11 @@ mixin Painted<W extends StatefulWidget> on FxControl<W> {
   @override
   void didUpdateWidget(W old) {
     super.didUpdateWidget(old);
+    refresh();
+  }
+
+  /// Looks at [role] and [pictures] again. A control that wants others now without new data calls it itself.
+  void refresh() {
     final last = _next ?? _shown!;
     if (last.role == role && _same(last.names, pictures)) return;
     _next?.leave();

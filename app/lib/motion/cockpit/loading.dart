@@ -83,10 +83,10 @@ class _CockpitLoadingState extends State<CockpitLoading> with FxControl, Painted
     } else if (_since >= 0) {
       _since += dt;
     }
-    if (_since >= .16 && !_said) {
+    if (_since >= .168 && !_said) {
       _said = true;
       final b = box!;
-      if (!_short) front.sfx('don', Offset(b.width * .5, b.height * .2), or: Offset(b.width * .5, b.height * .9), size: min(150, b.width * .4), rot: -.1 + rnd(-.03, .03), life: 1.1);
+      if (!_short) slam(front, 'don', Offset(b.width * .5, b.height * .2), or: Offset(b.width * .5, b.height * .9), size: min(150, b.width * .4));
     }
     // A bar that stands still is not busy: its lights stop blinking after a while.
     return _since >= 0 ? _since < _finish : (d.value == null || _p != want || _idle < 2.4) && !d.failed;
@@ -176,7 +176,9 @@ class _CockpitLoadingState extends State<CockpitLoading> with FxControl, Painted
         h = room.maxHeight;
         if (h >= 64) w = h * aspect;
       }
-      return Center(heightFactor: 1, child: CustomPaint(size: Size(w, h), painter: FxPainter((c, s) => _paint(c, s, p), frame)));
+      final picture = CustomPaint(size: Size(w, h), painter: FxPainter((c, s) => _paint(c, s, p), frame));
+      // The reel's panel says its own numbers.
+      return Center(heightFactor: 1, child: d is WaitData ? picture : Semantics(container: true, label: _full && d.done != null ? d.done : d.label, value: d.value == null || _full ? null : '${(d.value! * 100).floor()}%', child: picture));
     });
   }
 }

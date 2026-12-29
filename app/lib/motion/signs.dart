@@ -33,6 +33,9 @@ abstract final class Signs {
     'most': 'Max|Max|Max|Max|Max|Max|Max|Máx|Máx|Max|Maks|最大',
     'left': 'Lock|Lock|Tì|Mechie|Rufe|Funga|Fermé|Cerrado|Fechado|Zu|Kunci|施錠',
     'right': 'Open|Open|Ṣí|Mepee|Buɗe|Fungua|Ouvert|Abierto|Aberto|Auf|Buka|解錠',
+    'safe': 'Safe|Safe|Ààbò|Nchekwa|Lafiya|Salama|Sûr|Seguro|Seguro|Sicher|Aman|安全',
+    'hold': 'Hold|Hold am|Dì í mú|Jide ya|Riƙe|Shikilia|Maintenir|Mantén|Segure|Halten|Tahan|長押し',
+    'stopped': 'Stopped. Nothing happened.|E don stop. Nothing happen.|Ó dúró. Ohunkóhun kò ṣẹlẹ̀.|Ọ kwụsịrị. Ọ nweghị ihe mere.|An tsaya. Babu abin da ya faru.|Imesimama. Hakuna kilichotokea.|Arrêté. Rien ne s’est passé.|Detenido. No ha pasado nada.|Parado. Nada aconteceu.|Angehalten. Nichts ist passiert.|Berhenti. Tidak ada yang terjadi.|中止しました。何も起きていません。',
     'ready': 'Ready|E don ready|Ó tán|Ọ dịla|A shirye|Tayari|Prêt|Listo|Pronto|Fertig|Siap|完了',
   };
 }
