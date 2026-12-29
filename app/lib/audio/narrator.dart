@@ -449,6 +449,8 @@ class Narrator extends Sound {
     if (item == null || playing) return;
     if (!_moving && _list.isEmpty) return jump(section, 0, why: Why.start);
     if (!_moving && (_deck == null || _length == 0 || _deck!.ended)) return _say(_go(true), Why.start);
+    // Nothing of this place was heard yet, and there is not enough of it to go on without a stop.
+    if (_moving ? waiting : sentenceMs == 0 && !speech.enough(Why.jump)) return _say(_go(true));
     playing = speech.playing = true;
     notifyListeners();
     if (_moving) return;

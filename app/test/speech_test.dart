@@ -840,6 +840,22 @@ void main() {
     await until(() => deck.log.length > had, 'it reads from there');
   });
 
+  test('Listen at a new place that was chosen while paused waits for enough, like a jump', () async {
+    narrator(8, ahead: '2');
+    final b = await book(3, 40);
+    unawaited(n.start(b));
+    await until(() => n.playing && !n.waiting, 'it starts');
+    await n.pause();
+    voice.rate = 2;
+    await n.nextChapter();
+    expect((n.chapter, n.waiting, n.speech.readyMs < soonest), (1, false, true), reason: 'one sentence is there');
+    unawaited(n.play());
+    await until(() => n.speech.waiting, 'it waits');
+    expect((n.speech.why, n.playing), (Why.jump, true));
+    await until(() => !n.waiting, 'it reads');
+    expect(n.speech.readyMs, greaterThan(soonest));
+  });
+
   test('the first words wait for the big word of the loader, and for nothing after Start now', () async {
     for (final hurry in [false, true]) {
       narrator(1.5, ahead: '2', beat: const Duration(milliseconds: 250));

@@ -219,6 +219,23 @@ void main() {
     }
   });
 
+  testWidgets('a damaged voice is told in the panel, with a button that gets it again', (t) async {
+    size(t, 390, 844);
+    speech.voice = quickVoices.first;
+    speech.hurt = Pack.quick;
+    app.narrator.problem = 'The files of the Quick voices are damaged. Get them again, and the reading goes on.';
+    await t.pumpWidget(frame(const Align(alignment: Alignment.bottomCenter, child: SpeechWait())));
+    await t.pump();
+    expect(find.text(app.narrator.problem!), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    await t.tap(find.text('Get it again'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Download 18 MB'));
+    await t.pumpAndSettle();
+    expect(packs.asked, [Pack.quick]);
+    expect(t.takeException(), isNull);
+  });
+
   for (final (name, w) in const [('Listening settings', ListeningSettings()), ('the voice sheet', VoiceSheet())]) {
     testWidgets('$name fits a small phone with large text, and tells the truth about speed', (t) async {
       packs.here.addAll(['kitten', 'kokoro']);
@@ -257,6 +274,9 @@ class _Speech extends Speech {
   int _ready = 0, _goal = 1, started = 0;
   double? _rate;
   bool _on = false;
+  Pack? hurt;
+  @override
+  Pack? get broken => hurt;
 
   void at({required int ready, required int goal, required double rate}) {
     voice ??= quickVoices.first;
