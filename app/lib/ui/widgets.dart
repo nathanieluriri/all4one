@@ -108,7 +108,6 @@ class A4Button extends StatelessWidget {
     return Tap(
       radius: 22,
       onTap: d.onTap,
-      label: d.label,
       child: Ink(
         height: 44,
         padding: EdgeInsets.only(left: d.left, right: d.right),

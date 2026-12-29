@@ -3,6 +3,7 @@
 #
 #   tool/motion_sheet.sh manga                              a whole family
 #   tool/motion_sheet.sh manga.button,manga.toggle          some controls
+#   tool/motion_sheet.sh fx   or   fx.burst,fx.puff         the drawing pieces alone
 #     -t dark,light,black   -r read,listen,danger,done   -w en,yo,ja (sound words)   -s calm,normal,wild
 #     -a 0,.1,.2 (moments)  -d 1.5 (pixels per point)    -n 7 (seed)                 -o out.png
 cd "$(dirname "$0")/.." || exit 1

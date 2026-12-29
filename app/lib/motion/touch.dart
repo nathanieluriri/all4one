@@ -20,7 +20,10 @@ class Touch extends StatefulWidget {
   final ValueChanged<Offset>? onUp;
   final ValueChanged<Offset>? onDown;
   final VoidCallback? onCancel, onLongPress;
-  final String? label, tip;
+
+  /// Said instead of everything in [child].
+  final String? label;
+  final String? tip;
   final bool? selected, toggled;
   final double radius;
   final Color? ring;
@@ -62,7 +65,7 @@ class _TouchState extends State<Touch> {
         onTapCancel: on ? widget.onCancel : null,
         onTap: on ? _fire : null,
         onLongPress: widget.onLongPress,
-        child: CustomPaint(foregroundPainter: _ring && on ? _Ring(widget.ring ?? context.c.accent, widget.radius) : null, child: widget.child),
+        child: CustomPaint(foregroundPainter: _ring && on ? _Ring(widget.ring ?? context.c.accent, widget.radius) : null, child: ExcludeSemantics(excluding: widget.label != null, child: widget.child)),
       ),
     );
     if (widget.tip != null) w = Tooltip(message: widget.tip!, waitDuration: const Duration(milliseconds: 500), excludeFromSemantics: true, child: w);

@@ -14,13 +14,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'motion_pieces.dart';
+
 /// Films controls at their chosen moments and lays the pictures side by side. Started by tool/motion_sheet.sh.
 void main() {
   final env = Platform.environment, ids = (env['SHEET'] ?? '').split(',').where((s) => s.isNotEmpty);
   List<String> list(String key, String or) => (env[key] ?? or).split(',');
   final themes = list('THEME', 'dark'), roles = list('ROLE', 'read'), langs = list('WORDS', 'en'), strengths = list('STRENGTH', 'normal');
   final at = env['AT']?.split(',').map(double.parse).toList(), dpr = double.parse(env['DPR'] ?? '1.5');
-  final wanted = [for (final c in controls.values) if (c.ready && c.film != null && ids.any((i) => i == c.style.name || i == c.id)) c];
+  final wanted = [
+    for (final c in controls.values) if (c.ready && c.film != null && ids.any((i) => i == c.style.name || i == c.id)) c,
+    for (final c in pieceControls) if (ids.any((i) => i == 'fx' || i == 'fx.${c.name}')) c,
+  ];
 
   testWidgets('sheet', (t) async {
     expect(wanted, isNotEmpty, reason: 'nothing is built under $ids');

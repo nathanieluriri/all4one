@@ -28,6 +28,7 @@ import 'narration_bar.dart';
 import 'pdf_reflow.dart';
 import 'pdf_voice.dart';
 import 'open.dart' show openPlayer;
+import '../motion/stage.dart' show QuietPage;
 import 'reader_chrome.dart';
 import 'reader_look.dart';
 import 'reader_menu.dart';
@@ -863,7 +864,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
               right: 0,
               child: Center(child: _found != null ? FoundBar(_found!, onStep: (by) => _toFound(_found!.at + by), onDone: _lose) : _Pill(page: _p, pages: _pages, onOpen: () => setState(() => _chrome = true), onListen: _listen)),
             ),
-          if (!_aloud) ReaderChrome(
+          if (_aloud) const QuietPage(hidden: true, child: SizedBox()) else ReaderChrome(
             show: _chrome,
             title: item.title,
             sub: 'Page ${_p + 1} of $_pages${many ? ' · ${chapterName(_parts[_chapter].title, _chapter)}' : ''}',

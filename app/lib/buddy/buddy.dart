@@ -7,6 +7,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../motion/stage.dart' show stage;
+
 enum Species {
   silk('Silk', 'A fluffy jumping spider', .97, .27),
   pip('Pip', 'A curious little gecko', 1.0, .23),
@@ -215,6 +217,18 @@ class Walker extends ChangeNotifier {
   void cheer({double high = .55}) {
     if (_hop < 1) return;
     _leap(at, .55, size * high);
+  }
+
+  /// Something loud happened [away] from here: it hops and looks there, or ducks under a cut.
+  void notice(Offset away, {bool cut = false}) {
+    if (_hop < 1) return;
+    if (!cut || species.flies) _leap(at, .34, size * .1);
+    if (cut && !species.flies) _squash = 3.4;
+    final way = away.dx < 0 ? -1.0 : 1.0;
+    if (away.dx.abs() < size || way == _face || _turn < 1) return;
+    _face = way;
+    _turn = 0;
+    _still = 0;
   }
 
   void _leap(Offset to, double length, double high, {bool pop = false}) {
@@ -470,6 +484,16 @@ class _LiveBuddyState extends State<LiveBuddy> with SingleTickerProviderStateMix
       ..addListener(_ready)
       ..of(widget.species);
     _beat.start();
+    stage.hits.addListener(_hear);
+  }
+
+  void _hear() {
+    final hit = stage.hits.value, box = context.findRenderObject();
+    if (hit == null || box is! RenderBox || !box.hasSize) return;
+    final away = hit.at - box.localToGlobal(box.size.center(Offset.zero));
+    if (away.distance > 420) return;
+    _walker.notice(away, cut: hit.cut);
+    _beat.wake();
   }
 
   void _ready() => setState(() {});
@@ -482,6 +506,7 @@ class _LiveBuddyState extends State<LiveBuddy> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    stage.hits.removeListener(_hear);
     buddyShelf.removeListener(_ready);
     _beat.dispose();
     super.dispose();

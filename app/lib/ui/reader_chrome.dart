@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../motion/stage.dart' show QuietPage;
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -103,7 +104,7 @@ class ReaderChrome extends StatelessWidget {
       const SizedBox(width: 8),
       _Side(rtl ? A4Icons.skipBack : A4Icons.skipForward, rtl ? 'Previous $step' : 'Next $step', rtl ? onPrevious : onNext, glass),
     ]);
-    return Stack(children: [
+    return QuietPage(hidden: !show, child: Stack(children: [
       if (bottom) Positioned(left: 0, top: 0, child: NoteLift(show ? 136 + lift : 64 + lift)),
       Positioned(
         left: 0,
@@ -148,7 +149,7 @@ class ReaderChrome extends StatelessWidget {
             1.4,
           ),
         ),
-    ]);
+    ]));
   }
 }
 

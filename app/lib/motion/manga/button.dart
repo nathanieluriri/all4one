@@ -1,12 +1,13 @@
 import 'dart:math';
 
+import '../../ui/widgets.dart' show openMenu;
 import '../kit.dart';
 
 final mangaButton = Control(
   Style.manga,
   'button',
   words: ['don'],
-  skins: [Skin<ButtonData>(MangaButton.new)],
+  skins: [Skin<ButtonData>(MangaButton.new), Skin<AddData>(_add)],
   film: Film(
     (toy) => ButtonData('Keep reading', () => toy.count++, look: switch (toy.role) { FxRole.listen => Look.listen, FxRole.danger => Look.danger, _ => Look.filled }),
     acts: tap(.05),
@@ -14,6 +15,8 @@ final mangaButton = Control(
     size: const Size(300, 320),
   ),
 );
+
+Widget _add(AddData d) => Builder(builder: (context) => MangaButton(ButtonData(d.label, () => openMenu(context, d.items), icon: A4Icons.plus)));
 
 /// Gives way under the finger. Letting go of a filled one sets off a burst behind it, stones, clouds and one word; the
 /// quiet ones only spring back with a puff and some ticks.

@@ -433,6 +433,7 @@ class Fx {
     const n = 7;
     final tongues = [for (var i = 0; i < n; i++) (u: i / (n - 1) - .5, h: h * rnd(.55, 1.1) * (1 - (i / (n - 1) - .5).abs() * .7), lean: rnd(-.4, .4), d: rnd(.14))];
     add(life, (c, k, t) {
+      if (k < .03 || k > .92) return;
       final path = Path()..moveTo(at.dx - w * .62, at.dy), tips = <(Offset, double)>[];
       for (final s in tongues) {
         final q = clamp01((k - s.d) / .8), up = sin(q * pi) * s.h * (1 - q * .25), bx = at.dx + s.u * w, half = w / n * .62, tx = bx + (s.u * 1.6 + s.lean) * up * .5;

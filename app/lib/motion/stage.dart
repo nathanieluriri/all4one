@@ -458,14 +458,28 @@ mixin FxControl<W extends StatefulWidget> on State<W> {
     return busy;
   }
 
+  // Between leaving the tree and being disposed it is still mounted, but has no place any more.
+  bool _out = false;
+  @override
+  void deactivate() {
+    _out = true;
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _out = false;
+  }
+
   Size? get box {
-    final b = mounted ? context.findRenderObject() : null;
+    final b = mounted && !_out ? context.findRenderObject() : null;
     return b is RenderBox && b.hasSize ? b.size : null;
   }
 
   /// Its corner in the app.
   Offset? get spot {
-    final b = mounted ? context.findRenderObject() : null;
+    final b = mounted && !_out ? context.findRenderObject() : null;
     if (b is! RenderBox || !b.attached || !b.hasSize) return null;
     final to = stage._box;
     return b.localToGlobal(Offset.zero, ancestor: to != null && to.attached ? to : null);
