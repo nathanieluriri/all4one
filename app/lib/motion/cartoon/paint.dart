@@ -258,7 +258,7 @@ class Toon {
   void snore(double x, double y, double t, {int n = 3, double size = 13, double far = 22, bool still = false}) {
     if (under) return;
     for (var j = 0; j < n; j++) {
-      final q = still ? j / n : (t * .5 + j / n) % 1, s = (size + q * size * .7) * (q > .8 ? (1 - q) * 5 : 1) * .5, at = Offset(x + q * far + sin(q * 6) * 3, y - q * far);
+      final q = still ? j / n : (t * .5 + j / n) % 1, s = (size + q * size * .7) * (q > .8 ? (1 - q) * 5 : 1) * .5, at = Offset(x + q * far * 1.15 + sin(q * 6) * 1.2, y - q * far);
       if (s < .5) continue;
       c.drawPath(
           Path()
