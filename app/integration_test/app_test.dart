@@ -73,7 +73,7 @@ void main() {
     }
 
     await a4.main(['--data=${p.join(dir.path, 'data')}']);
-    await wait(2000);
+    await wait(3500);
     await shot('01-empty');
 
     await importPaths([for (final f in from.listSync()) f.path]);
