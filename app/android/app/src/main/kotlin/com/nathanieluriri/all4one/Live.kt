@@ -85,8 +85,8 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
 
     @Suppress("DEPRECATION")
     private fun ready(c: Context, call: MethodCall) {
-        val id = call.argument<String>("id")!!
-        val go = c.packageManager.getLaunchIntentForPackage(c.packageName)!!.putExtra(BOOK, id)
+        val go = c.packageManager.getLaunchIntentForPackage(c.packageName)!!
+        call.argument<String>("id")?.let { go.putExtra(BOOK, it) }
         val tap = PendingIntent.getActivity(c, 2, go, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, channel(c, "ready", call.argument<String>("channel")!!, NotificationManager.IMPORTANCE_DEFAULT)) else Notification.Builder(c))
             .setSmallIcon(R.drawable.ic_listening)

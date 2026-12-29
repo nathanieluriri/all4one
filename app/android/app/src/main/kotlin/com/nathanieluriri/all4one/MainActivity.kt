@@ -8,7 +8,6 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
     private lateinit var files: Files
-    private var speech: Speech? = null
     private val live by lazy { Live(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,9 +30,25 @@ class MainActivity : AudioServiceActivity() {
             live.dart = it
             it.setMethodCallHandler(live)
         }
+        if (served === engine) return
+        // These two go on when the activity is gone, for as long as the engine does.
+        served = engine
+        val speech = Speech(applicationContext)
+        MethodChannel(messenger, "all4one/speech").setMethodCallHandler(speech)
         Work.listen(applicationContext, MethodChannel(messenger, "all4one/work"))
-        speech = Speech(applicationContext).also { MethodChannel(messenger, "all4one/speech").setMethodCallHandler(it) }
+        engine.addEngineLifecycleListener(object : FlutterEngine.EngineLifecycleListener {
+            override fun onPreEngineRestart() {}
+            override fun onEngineWillDestroy() {
+                speech.close()
+                Work.gone()
+                served = null
+            }
+        })
     }
+
+    /** Back on the first page leaves the app the way Home does. Finishing it would end
+     * everything that is still being done. */
+    override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -52,8 +67,7 @@ class MainActivity : AudioServiceActivity() {
         files.answered(requestCode, resultCode, data)
     }
 
-    override fun onDestroy() {
-        speech?.close()
-        super.onDestroy()
+    companion object {
+        private var served: FlutterEngine? = null
     }
 }

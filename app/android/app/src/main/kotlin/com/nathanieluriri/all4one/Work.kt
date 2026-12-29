@@ -4,8 +4,10 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.BatteryManager
@@ -14,39 +16,48 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 /** Keeps the app working on downloads, words and speech after the reader has left
- * it. Every word of the notification comes from Dart. */
+ * it or swiped it away. Every word of the notification comes from Dart. */
 class Work : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var awake: PowerManager.WakeLock? = null
     private val quiet = Runnable { leave() }
 
+    /** The player's service throws the Flutter engine away once nobody is bound to it,
+     * and all work lives in that engine. */
+    private val hold = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {}
+        override fun onServiceDisconnected(name: ComponentName?) {}
+    }
+    private var held = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        here = this
         if (intent?.action == STOP) {
-            leave()
-            channel?.invokeMethod("stop", null)
+            end("stop")
             return START_NOT_STICKY
         }
         val now = words
-        try {
-            // Android insists on this, even when the work is over already.
-            front(note(now ?: last))
-        } catch (e: Exception) {
-            Log.w(TAG, "no service: $e")
-            leave()
-            return START_NOT_STICKY
-        }
         if (now == null) {
             leave()
             return START_NOT_STICKY
         }
+        here = this
+        try {
+            front(note(now))
+        } catch (e: Exception) {
+            Log.w(TAG, "no service: $e")
+            refused = SystemClock.elapsedRealtime()
+            leave()
+            return START_NOT_STICKY
+        }
+        if (!held) held = bindService(Intent().setClassName(this, "com.ryanheise.audioservice.AudioService"), hold, Context.BIND_AUTO_CREATE)
         if (awake == null) {
             awake = getSystemService(PowerManager::class.java)!!.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "all4one:work").apply {
                 setReferenceCounted(false)
@@ -93,12 +104,35 @@ class Work : Service() {
             .build()
     }
 
+    /** The notification goes at once. The app may go only after Dart has answered, so that
+     * a download that was stopped doesn't begin again at the next start. */
+    private fun end(why: String) {
+        here = null
+        words = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        val to = channel ?: return leave()
+        main.removeCallbacks(quiet)
+        main.postDelayed(quiet, 5_000)
+        to.invokeMethod(why, null, object : MethodChannel.Result {
+            override fun success(result: Any?) = over()
+            override fun error(code: String, message: String?, details: Any?) = over()
+            override fun notImplemented() = over()
+        })
+    }
+
+    private fun over() {
+        // Something new may have begun by now.
+        if (here !== this) leave()
+    }
+
     private fun leave() {
         main.removeCallbacks(quiet)
         awake?.release()
         awake = null
         here = null
         words = null
+        if (held) unbindService(hold)
+        held = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -106,8 +140,7 @@ class Work : Service() {
     /** Android 15 and later give this kind of work six hours a day. */
     override fun onTimeout(startId: Int, fgsType: Int) {
         Log.w(TAG, "out of time")
-        leave()
-        channel?.invokeMethod("timeout", null)
+        end("timeout")
         late(this, last)
     }
 
@@ -115,6 +148,8 @@ class Work : Service() {
         main.removeCallbacks(quiet)
         awake?.release()
         awake = null
+        if (held) unbindService(hold)
+        held = false
         if (here === this) here = null
         super.onDestroy()
     }
@@ -141,9 +176,19 @@ class Work : Service() {
         private var last = Words()
         private var channel: MethodChannel? = null
 
+        /** When Android last said no, on the clock since the start of the phone. */
+        private var refused = 0L
+
         fun listen(c: Context, to: MethodChannel) {
             channel = to
             to.setMethodCallHandler { call, result -> answer(c, call, result) }
+        }
+
+        /** The engine is about to end, and all work with it. */
+        fun gone() {
+            channel = null
+            words = null
+            here?.leave()
         }
 
         private fun answer(c: Context, call: MethodCall, result: MethodChannel.Result) {
@@ -166,16 +211,19 @@ class Work : Service() {
         private fun show(c: Context, call: MethodCall): Boolean {
             fun text(name: String) = call.argument<String>(name) ?: ""
             val w = Words(text("title"), text("text"), call.argument<Int>("at") ?: -1, text("stop"), text("channel"), text("late"), text("lateText"))
-            words = w
             last = w
+            if (call.argument<Boolean>("back") == true) refused = 0
+            if (refused > 0 && SystemClock.elapsedRealtime() - refused < 600_000) return false
+            words = w
             here?.let {
                 it.heard()
                 Live.manager(c).notify(ID, it.note(w))
                 return true
             }
             return try {
-                val go = Intent(c, Work::class.java)
-                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(go) else c.startService(go)
+                // startForegroundService would be a promise, and Android ends an app that
+                // can't keep it because every kind was refused.
+                c.startService(Intent(c, Work::class.java))
                 true
             } catch (e: IllegalStateException) {
                 // Not allowed while the app is in the background. It is tried again

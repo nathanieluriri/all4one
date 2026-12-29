@@ -107,13 +107,32 @@ void main() {
     ];
     await t.pump(const Duration(seconds: 1));
     expect(shown().last, containsPair('text', 'and 1 more'));
-    await fromPhone('stop');
+    unawaited(fromPhone('stop'));
     await t.pump(const Duration(milliseconds: 200));
     await Future.wait(jobs);
     expect(late, isFalse);
     final before = calls.length;
     await t.pump(const Duration(minutes: 1));
     expect(calls.length, before, reason: 'nothing brings the notification back');
+  });
+
+  testWidgets('the phone is only answered once the stopped jobs are over', (t) async {
+    final job = Work.run('a', (p) async {
+      while (!p.stopped) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+    });
+    await t.pump(Duration.zero);
+    var told = false;
+    unawaited(messenger.handlePlatformMessage('all4one/work', _channel.codec.encodeMethodCall(const MethodCall('stop')), (_) => told = true));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(told, isFalse, reason: 'the app may end right after the answer');
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 100));
+    await job;
+    expect(told, isTrue);
+    await t.pump(const Duration(seconds: 4));
   });
 
   testWidgets('says so when Android runs out of patience', (t) async {
@@ -126,7 +145,8 @@ void main() {
       end.complete();
     });
     await t.pump(Duration.zero);
-    await fromPhone('timeout');
+    unawaited(fromPhone('timeout'));
+    await t.pump(Duration.zero);
     await job;
     expect(late, isTrue);
     expect(said, startsWith('Android stopped the work'));

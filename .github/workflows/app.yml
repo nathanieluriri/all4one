@@ -223,6 +223,68 @@ jobs:
           adb logcat -d | grep -E 'all4one.work|AndroidRuntime|ForegroundService' | tail -20 || true
           tail -20 work.log
           grep -qE 'All tests passed|1 test passed' work.log
+      - name: Go on after Back and after a swipe
+        run: |
+          app=com.nathanieluriri.all4one
+          snap() { adb exec-out screencap -p > "shots/leave-$1.png"; }
+          # A first word ends the wait, and so does the end of the test.
+          reach() { for i in $(seq $2); do grep -qE "$1|^ended" leave.log && break; sleep 1; done; grep -E "$1" leave.log || { echo "Waited for: $1"; tail -40 leave.log; adb logcat -d | grep -E 'all4one|AndroidRuntime|flutter' | tail -40; exit 1; }; }
+          front() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | grep "$app" > /dev/null; }
+          run() {
+            (for i in $(seq 240); do adb shell pm grant $app android.permission.POST_NOTIFICATIONS 2> /dev/null && break; sleep 1; done) &
+            (flutter test --reporter expanded integration_test/leave_test.dart -d emulator-5554 "$@" > leave.log 2>&1; echo ended >> leave.log) &
+            test=$!
+          }
+          works() { { adb shell dumpsys activity services $app | grep -E 'ServiceRecord' || true; } | tee services.txt; grep -q '\.Work' services.txt; }
+          swipe() {
+            adb shell input keyevent HOME; sleep 3
+            adb shell am stack list | tee stacks.txt | grep "$app" || true
+            id=$(grep -oP "taskId=\K\d+(?=: $app/)" stacks.txt | head -1 || true)
+            [ -n "$id" ] || { echo "There is no task to remove"; exit 1; }
+            # The same call that a swipe in the list of recent apps makes.
+            adb shell am stack remove "$id"; sleep 3
+            ! adb shell am stack list | grep "taskId=$id:" > /dev/null || { echo "The task is still there"; exit 1; }
+          }
+          adb logcat -c
+          run
+          reach 'LEAVE BACK' 900
+          sleep 3
+          for i in 1 2 3 4 5 6; do front || break; adb shell input keyevent BACK; sleep 2; done
+          ! front || { echo "Back does not leave the app"; exit 1; }
+          snap 1-back
+          works || { echo "Back ended the work"; exit 1; }
+          reach 'LEAVE OPEN 1' 90
+          adb shell am start -W -n $app/.MainActivity
+          reach 'LEAVE SWIPE' 60
+          swipe
+          works || { echo "The swipe ended the work"; exit 1; }
+          adb shell cmd statusbar expand-notifications; sleep 3; snap 2-swiped; adb shell cmd statusbar collapse
+          reach 'LEAVE OPEN 2' 90
+          adb shell am start -W -n $app/.MainActivity
+          sleep 4; snap 3-open-again
+          wait $test
+          grep -E 'ok:|LEAVE|it went from' leave.log
+          grep -qE 'All tests passed|1 test passed' leave.log || { tail -40 leave.log; exit 1; }
+
+          # And Stop, when only the notification is left.
+          run --dart-define=END=true
+          reach 'LEAVE SWIPE' 600
+          sleep 3
+          swipe
+          reach 'LEAVE STOP' 90
+          want=$(grep -oP 'LEAVE STOP \K\S+' leave.log | tr -d '\r' || true)
+          adb shell cmd statusbar expand-notifications; sleep 3; snap 4-before-stop
+          adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+          at=$(adb shell cat /sdcard/ui.xml | grep -oP '<node[^>]*(text|content-desc)="Stop"[^>]*bounds="\K[^"]+' | head -1 | sed -E 's/\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]/\1 \2 \3 \4/' || true)
+          if [ -n "$at" ]; then set -- $at; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); else echo "::warning::Stop could not be tapped, so its message was sent by hand"; adb shell su 0 am startservice -n $app/.Work -a stop; fi
+          sleep 8; snap 5-stopped
+          ! works || { echo "Stop left the service"; exit 1; }
+          ! adb shell dumpsys notification --noredact | grep -A20 "pkg=$app" | grep 'Something slow' > /dev/null || { echo "Stop left the notification"; exit 1; }
+          said=$(adb shell run-as $app cat "$want" | tr -d '\r')
+          [ "$said" = 0 ] || { echo "The download does not know that it was stopped: '$said'"; exit 1; }
+          kill $test 2> /dev/null || true
+          adb logcat -d | grep -E 'all4one.work|AndroidRuntime|ForegroundService' | tail -20 || true
+          adb shell am force-stop $app
       - name: Start the finished app
         run: |
           flutter build apk --release --target-platform android-x64

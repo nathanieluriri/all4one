@@ -48,7 +48,7 @@ abstract final class Work {
   static bool? phone;
   static bool get _phone => phone ?? Platform.isAndroid;
 
-  static bool _up = false, _more = false;
+  static bool _up = false, _more = false, _back = false;
   static Timer? _wait, _end, _beat;
 
   static Future<T> run<T>(String label, Future<T> Function(Progress progress) job, {Object? about, void Function(bool late)? onStop}) async {
@@ -104,6 +104,7 @@ abstract final class Work {
   /// Android only lets the service start while the app is in front, so a job that
   /// began in the background gets it as soon as the reader is back.
   static void resumed() {
+    _back = true;
     _wait?.cancel();
     _wait = null;
     _changed();
@@ -138,7 +139,8 @@ abstract final class Work {
 
   static Future<void> _show() async {
     final on = jobs.where((j) => !j.stopped).toList();
-    final j = on.last, more = on.length - 1;
+    final j = on.last, more = on.length - 1, back = _back;
+    _back = false;
     _up = await _call<bool>('show', {
           'title': j.label,
           'text': [if (j.text.isNotEmpty) j.text, if (more > 0) 'and $more more'].join(' · '),
@@ -147,6 +149,7 @@ abstract final class Work {
           'channel': 'Getting things ready',
           'late': 'The work stopped',
           'lateText': _late,
+          'back': back,
         }) ??
         false;
     // The service ends by itself when it hears nothing for a while.
@@ -168,7 +171,7 @@ abstract final class Work {
       t?.cancel();
     }
     _wait = _end = _beat = null;
-    _up = _more = false;
+    _up = _more = _back = false;
     jobs.clear();
   }
 }
