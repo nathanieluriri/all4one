@@ -1,4 +1,5 @@
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../platform/files.dart';
 import '../theme/icon.dart';
@@ -16,21 +17,19 @@ List<Rect> markBoxes(Saved s) => [
         Rect.fromLTRB((b[0] as num).toDouble(), (b[1] as num).toDouble(), (b[2] as num).toDouble(), (b[3] as num).toDouble()),
     ];
 
-const markNames = ['Violet', 'Yellow', 'Green', 'Coral'];
-
 Future<void> exportMarks(BuildContext context, Item i) async {
   final pick = await pickOne<String>(
     context,
-    'Export highlights and notes',
+    t('marks.exportTitle'),
     const {'md': 'Markdown', 'csv': 'CSV'},
     '',
-    subs: const {'md': 'Easy to read, for notes apps', 'csv': 'A table, for spreadsheets'},
+    subs: {'md': t('marks.markdownSub'), 'csv': t('marks.csvSub')},
   );
   if (pick == null) return;
   final audio = app.lib.audioOf(i);
   var text = app.lib.exportMarks(i, csv: pick == 'csv');
   if (audio != null && audio != i && app.lib.savedIn(audio).isNotEmpty) text += '\n${app.lib.exportMarks(audio, csv: pick == 'csv')}';
-  if (await Files.saveText('${i.title} notes.$pick', pick == 'csv' ? 'text/csv' : 'text/markdown', text)) showNote('Saved your notes');
+  if (await Files.saveText('${i.title} notes.$pick', pick == 'csv' ? 'text/csv' : 'text/markdown', text)) showNote(t('marks.exported'));
 }
 
 /// Highlights, notes and bookmarks of one book.
@@ -65,8 +64,8 @@ class _MarksSheetState extends State<MarksSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SheetTitle(
-            widget.only == MarkKind.bookmark ? 'Bookmarks' : 'Highlights and bookmarks',
-            trailing: all.isEmpty ? null : A4Button('Export', () => exportMarks(context, i), look: Look.text),
+            widget.only == MarkKind.bookmark ? t('marks.bookmarks') : t('marks.title'),
+            trailing: all.isEmpty ? null : A4Button(t('marks.export'), () => exportMarks(context, i), look: Look.text),
           ),
           if (widget.only == null)
             Padding(
@@ -75,7 +74,7 @@ class _MarksSheetState extends State<MarksSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final (k, name) in const [(null, 'All'), (MarkKind.highlight, 'Highlights'), (MarkKind.note, 'Notes'), (MarkKind.bookmark, 'Bookmarks')])
+                  for (final (k, name) in [(null, t('marks.all')), (MarkKind.highlight, t('marks.highlights')), (MarkKind.note, t('marks.notes')), (MarkKind.bookmark, t('marks.bookmarks'))])
                     A4Chip(name, on: _show == k, onTap: () => setState(() => _show = k)),
                 ],
               ),
@@ -85,8 +84,8 @@ class _MarksSheetState extends State<MarksSheet> {
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
               child: Text(
                 i.isAudio
-                    ? widget.only == MarkKind.bookmark ? 'Nothing saved yet. The button above keeps this moment.' : 'Nothing saved yet. Tap Bookmarks in the player to keep a moment.'
-                    : 'Nothing saved yet. Select words while you read to highlight them.',
+                    ? widget.only == MarkKind.bookmark ? t('marks.noneListening') : t('marks.noneAudio')
+                    : t('marks.noneReading'),
                 textAlign: TextAlign.center,
                 style: T.bodyM.copyWith(color: c.text2),
               ),
@@ -124,9 +123,11 @@ class _MarkRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    // A page has no words to keep, so its bookmark holds its name as it was then.
+    final words = s.kind == MarkKind.bookmark && s.place['page'] is int ? t('common.page', {'n': (s.place['page'] as int) + 1}) : s.text;
     final where = switch (s.place) {
       {'ms': final int ms} => timer(ms),
-      {'page': final int p} => 'Page ${p + 1}',
+      {'page': final int p} => t('common.page', {'n': p + 1}),
       _ => percent(s.at),
     };
     return Tap(
@@ -150,9 +151,9 @@ class _MarkRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (s.text.isNotEmpty)
+                  if (words.isNotEmpty)
                     Text(
-                      s.text,
+                      words,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: T.bodyM.copyWith(color: c.text),
@@ -171,17 +172,17 @@ class _MarkRow extends StatelessWidget {
             ),
             MoreBtn(
               () => [
-                MenuItem(s.note.isEmpty ? 'Add a note' : 'Edit the note', A4Icons.stickyNote, () async {
-                  final t = await askText(context, 'Note', text: s.note, lines: 6);
-                  if (t == null) return;
+                MenuItem(s.note.isEmpty ? t('marks.addNote') : t('marks.editNote'), A4Icons.stickyNote, () async {
+                  final note = await askText(context, t('marks.note'), text: s.note, lines: 6);
+                  if (note == null) return;
                   s
-                    ..note = t
+                    ..note = note
                     ..updatedAt = clock();
                   app.lib.putSaved(s);
                 }),
-                MenuItem('Delete', A4Icons.trash2, () {
+                MenuItem(t('common.delete'), A4Icons.trash2, () {
                   app.lib.dropSaved(s);
-                  showNote('Deleted', action: 'Undo', onAction: () => app.lib.putSaved(s..updatedAt = clock()));
+                  showNote(t('common.deleted'), action: t('common.undo'), onAction: () => app.lib.putSaved(s..updatedAt = clock()));
                 }, danger: true),
               ],
             ),

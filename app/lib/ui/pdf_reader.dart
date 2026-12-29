@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../audio/sentences.dart';
 import '../audio/sound.dart';
 import '../buddy/buddy.dart' show Beat;
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../platform/awake.dart';
@@ -35,8 +36,8 @@ import 'reader_menu.dart';
 import 'voice_sheet.dart';
 import 'widgets.dart';
 
-const pdfLayouts = {'scroll': 'One long page', 'pages': 'Page by page', 'double': 'Two pages'};
-const pdfPapers = {'original': 'Original', 'sepia': 'Sepia', 'dark': 'Dark'};
+Map<String, String> get pdfLayouts => {'scroll': t('pdf.layoutScroll'), 'pages': t('pdf.layoutPages'), 'double': t('pdf.layoutDouble')};
+Map<String, String> get pdfPapers => {'original': t('pdf.paperOriginal'), 'sepia': t('look.sepia'), 'dark': t('look.dark')};
 
 class PdfReader extends StatefulWidget {
   const PdfReader({super.key, required this.item, this.place, this.narrate = false});
@@ -59,7 +60,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
 
   int _p = 0, _pages = 1;
   bool _chrome = true, _ready = false, _reflow = false;
-  String? _problem;
+  bool _missing = false;
   int? _slide;
   PdfTextSelection? _sel;
   List<PdfPageTextRange> _ranges = const [];
@@ -94,7 +95,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     _beat = Timer.periodic(const Duration(seconds: 10), (_) => _sitting.tick());
     _touch();
     if (app.settings.readerAwake) stayAwake(true);
-    if (!File(lib.path(item)).existsSync()) _problem = 'The file is missing.';
+    _missing = !File(lib.path(item)).existsSync();
     immerse(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.place?['here'] == true && app.narrator.item?.id == item.id) {
@@ -274,7 +275,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
       await _start();
     } on Object catch (e) {
       debugPrint('narrate pdf: $e');
-      if (mounted) showNote('The words of this file couldn\'t be read');
+      if (mounted) showNote(t('pdf.noVoice'));
     } finally {
       _opening = _starting = false;
     }
@@ -312,7 +313,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     var at = (_p, 0);
     try {
       if (!await script.speaks(_p)) {
-        if (mounted) showNote('These pages are pictures of text, so there are no words to read out');
+        if (mounted) showNote(t('pdf.onlyPictures'));
         return;
       }
       at = await _topOf(script) ?? at;
@@ -434,7 +435,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     void tooSmall(double height) {
       if (_smallTold || height >= 8.5) return;
       _smallTold = true;
-      showNote('The print is small on this screen', action: 'Text only', onAction: () => mounted && !_reflow ? _setReflow(true) : null);
+      showNote(t('pdf.smallPrint'), action: t('pdf.textOnly'), onAction: () => mounted && !_reflow ? _setReflow(true) : null);
     }
 
     if (app.settings.pdfLayout != 'scroll') {
@@ -528,7 +529,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   Saved? get _bookmark => lib.savedIn(item).where((s) => s.kind == MarkKind.bookmark && s.place['page'] == _p).firstOrNull;
   void _toggleBookmark() {
     if (_bookmark case final old?) return lib.dropSaved(old);
-    lib.putSaved(Saved(id: newId(), item: item.id, kind: MarkKind.bookmark, place: {'page': _p}, at: _p / max(1, _pages - 1), text: 'Page ${_p + 1}', createdAt: clock()));
+    lib.putSaved(Saved(id: newId(), item: item.id, kind: MarkKind.bookmark, place: {'page': _p}, at: _p / max(1, _pages - 1), text: t('common.page', {'n': _p + 1}), createdAt: clock()));
   }
 
   Future<void> _selected(PdfTextSelection s) async {
@@ -638,7 +639,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
       _contents(search: true);
     } else if (ctrl && k == LogicalKeyboardKey.keyC && _words.isNotEmpty) {
       Clipboard.setData(ClipboardData(text: _words));
-      showNote('Copied');
+      showNote(t('reader.copied'));
     } else if (!_reflow && _ready && (k == LogicalKeyboardKey.equal || k == LogicalKeyboardKey.numpadAdd)) {
       unawaited(_c.setZoom(_c.centerPosition, _c.currentZoom * 1.25));
     } else if (!_reflow && _ready && (k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract)) {
@@ -734,8 +735,8 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   @override
   Widget build(BuildContext context) {
     final c = context.c, set = app.settings;
-    if (_problem != null) {
-      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.fileText, 'Couldn\'t open this file', _problem!)]);
+    if (_missing) {
+      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.fileText, t('pdf.wontOpenTitle'), t('pdf.missing'))]);
     }
     final paper = set.pdfPaper, layout = set.pdfLayout;
     final many = _parts.length > 1;
@@ -811,8 +812,8 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                       pageImageColorFilter: paper == 'sepia' ? const ColorFilter.mode(Color(0xFFF4E8D3), BlendMode.multiply) : null,
                       pageDropShadow: null,
                       enableKeyboardNavigation: false,
-                      loadingBannerBuilder: (context, done, total) => Center(child: Text('Opening', style: T.bodyM.copyWith(color: c.text2))),
-                      errorBannerBuilder: (context, error, stack, ref) => Empty(A4Icons.fileText, 'Couldn\'t open this file', 'It may be damaged.'),
+                      loadingBannerBuilder: (context, done, total) => Center(child: Text(t('pdf.opening'), style: T.bodyM.copyWith(color: c.text2))),
+                      errorBannerBuilder: (context, error, stack, ref) => Empty(A4Icons.fileText, t('pdf.wontOpenTitle'), t('pdf.damaged')),
                       pagePaintCallbacks: [_paintMarks, _find.pageTextMatchPaintCallback],
                       matchTextColor: const Color(0x55E8C547),
                       activeMatchTextColor: const Color(0x88FFA726),
@@ -836,7 +837,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                         onLinkTap: (link) async {
                           if (link.dest case final d?) {
                             _c.goToDest(d);
-                          } else if (link.url case final u? when await confirm(context, title: 'Open this link?', body: '$u', yes: 'Open')) {
+                          } else if (link.url case final u? when await confirm(context, title: t('reader.openLink'), body: '$u', yes: t('common.open'))) {
                             await launchUrl(u, mode: LaunchMode.externalApplication);
                           }
                         },
@@ -872,7 +873,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
           if (_aloud) const QuietPage(hidden: true, child: SizedBox()) else ReaderChrome(
             show: _chrome,
             title: item.title,
-            sub: 'Page ${_p + 1} of $_pages${many ? ' · ${chapterName(_parts[_chapter].title, _chapter)}' : ''}',
+            sub: [t('common.pageOf', {'n': _p + 1, 'count': _pages}), if (many) chapterName(_parts[_chapter].title, _chapter)].join(' · '),
             marked: _bookmark != null,
             onMark: _toggleBookmark,
             value: _slide ?? _p,
@@ -882,18 +883,18 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
               _slide = null;
               _go(v);
             },
-            actions: [IconBtn(A4Icons.search, 'Find words', () => _contents(search: true))],
+            actions: [IconBtn(A4Icons.search, t('reader.findWords'), () => _contents(search: true))],
             onPrevious: _p > 0 ? () => _turn(-1) : null,
-            step: 'page',
+            byPage: true,
             onNext: _p + 1 < _pages ? () => _turn(1) : null,
             tools: [
-              Tool(A4Icons.list, 'Contents', _contents),
-              Tool(A4Icons.type, 'View', () => openSheet<void>(context, (_) => _PdfLook(this), tall: true)),
-              Tool(A4Icons.headphones, 'Listen', _listen, color: c.listenText),
-              Tool(_reflow ? A4Icons.fileText : A4Icons.wrapText, _reflow ? 'Pages' : 'Text only', () => _setReflow(!_reflow), color: _reflow ? c.accent : null),
-              Tool(A4Icons.highlighter, 'Saved', () => openSheet<void>(context, (_) => MarksSheet(item, onGo: _toMark), tall: true)),
+              Tool(A4Icons.list, t('reader.contents'), _contents),
+              Tool(A4Icons.type, t('pdf.view'), () => openSheet<void>(context, (_) => _PdfLook(this), tall: true)),
+              Tool(A4Icons.headphones, t('reader.listen'), _listen, color: c.listenText),
+              Tool(_reflow ? A4Icons.fileText : A4Icons.wrapText, _reflow ? t('reader.pages') : t('pdf.textOnly'), () => _setReflow(!_reflow), color: _reflow ? c.accent : null),
+              Tool(A4Icons.highlighter, t('reader.saved'), () => openSheet<void>(context, (_) => MarksSheet(item, onGo: _toMark), tall: true)),
               if (canFullScreen)
-                Tool(A4Icons.maximize, 'Full screen', () {
+                Tool(A4Icons.maximize, t('reader.fullScreen'), () {
                   toggleFullScreen();
                   setState(() => _chrome = false);
                 }),
@@ -929,18 +930,18 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                   _unselect();
                 },
                 onNote: () async {
-                  final o = _open, t = await askText(context, 'Note', text: o?.note ?? '', lines: 6);
-                  if (t == null) return;
+                  final o = _open, note = await askText(context, t('marks.note'), text: o?.note ?? '', lines: 6);
+                  if (note == null) return;
                   o == null
-                      ? _keep(0, note: t)
+                      ? _keep(0, note: note)
                       : lib.putSaved(o
-                        ..note = t
+                        ..note = note
                         ..updatedAt = clock());
                   _unselect();
                 },
                 onCopy: () {
                   Clipboard.setData(ClipboardData(text: _words));
-                  showNote('Copied');
+                  showNote(t('reader.copied'));
                   _unselect();
                 },
                 onLook: () => lookUpWord(context, _words, item.language),
@@ -978,18 +979,18 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
         child: Container(
           color: c.surface2,
           padding: EdgeInsets.only(top: pad.top),
-          child: TopBar(item.title, sub: ['Page ${_p + 1} of $_pages', if (name.isNotEmpty) name].join(' · '), actions: [
+          child: TopBar(item.title, sub: [t('common.pageOf', {'n': _p + 1, 'count': _pages}), if (name.isNotEmpty) name].join(' · '), actions: [
             Builder(
               builder: (context) => IconBtn(
                 A4Icons.ellipsisVertical,
-                'More options',
+                t('common.moreOptions'),
                 () => openMenu(context, [
-                  MenuItem('Contents', A4Icons.list, _contents),
-                  MenuItem('Find words', A4Icons.search, () => _contents(search: true)),
-                  MenuItem(_reflow ? 'Text and page' : 'Page view', A4Icons.type, () => openSheet<void>(this.context, (_) => _PdfLook(this), tall: true)),
-                  MenuItem(_reflow ? 'Show the pages as printed' : 'Fit the text to the screen', A4Icons.wrapText, () => _setReflow(!_reflow)),
-                  MenuItem('Reading buddy', A4Icons.sparkles, () => openBuddies(this.context)),
-                  MenuItem('Stop reading aloud', A4Icons.x, _hush),
+                  MenuItem(t('reader.contents'), A4Icons.list, _contents),
+                  MenuItem(t('reader.findWords'), A4Icons.search, () => _contents(search: true)),
+                  MenuItem(_reflow ? t('look.title') : t('pdf.pageView'), A4Icons.type, () => openSheet<void>(this.context, (_) => _PdfLook(this), tall: true)),
+                  MenuItem(_reflow ? t('pdf.asPrinted') : t('pdf.fitText'), A4Icons.wrapText, () => _setReflow(!_reflow)),
+                  MenuItem(t('common.readingBuddy'), A4Icons.sparkles, () => openBuddies(this.context)),
+                  MenuItem(t('reader.stopAloud'), A4Icons.x, _hush),
                 ]),
                 color: c.text2,
               ),
@@ -1043,19 +1044,19 @@ class _Pill extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Tap(
           radius: 22,
-          tip: 'Listen',
+          tip: t('reader.listen'),
           onTap: onListen,
           child: Padding(padding: const EdgeInsets.fromLTRB(14, 10, 10, 10), child: A4Icon2(A4Icons.headphones, c.listenText, size: 20)),
         ),
         Container(width: 1, height: 20, color: c.lineStrong.withValues(alpha: .6)),
         Tap(
           radius: 22,
-          label: 'Page ${page + 1} of $pages. Show the controls',
+          label: t('pdf.showControls', {'n': page + 1, 'count': pages}),
           onTap: onOpen,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('${page + 1} of $pages', style: T.labelL.copyWith(color: c.text)),
+              Text(t('reader.placeOf', {'n': page + 1, 'count': pages}), style: T.labelL.copyWith(color: c.text)),
               const SizedBox(width: 6),
               RotatedBox(quarterTurns: 2, child: A4Icon2(A4Icons.chevronDown, c.text2, size: 16)),
             ]),
@@ -1133,19 +1134,19 @@ class _PdfLook extends StatelessWidget {
         listenable: app.settings,
         builder: (context, _) {
           final c = context.c, s = app.settings;
-          if (reader._reflow) return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: const [SheetTitle('Text and page'), LookControls()]);
-          Widget label(String t) => Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 10), child: Text(t, style: T.titleS.copyWith(color: c.text)));
+          if (reader._reflow) return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [SheetTitle(t('look.title')), const LookControls()]);
+          Widget label(String s) => Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 10), child: Text(s, style: T.titleS.copyWith(color: c.text)));
           return ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 12), children: [
-            const SheetTitle('Page view'),
-            label('Pages'),
+            SheetTitle(t('pdf.pageView')),
+            label(t('reader.pages')),
             Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 16), child: Seg(pdfLayouts, s.pdfLayout, (v) => s.set('pdfLayout', v))),
-            label('Paper'),
+            label(t('pdf.paper')),
             Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Seg(pdfPapers, s.pdfPaper, (v) => s.set('pdfPaper', v))),
-            A4Row('Fit the text to the screen', icon: A4Icons.wrapText, sub: 'Sets the words again at a size you can read. Tables and pictures stay on the printed page', onTap: () {
+            A4Row(t('pdf.fitText'), icon: A4Icons.wrapText, sub: t('pdf.fitTextSub'), onTap: () {
               Navigator.pop(context);
               reader._setReflow(true);
             }),
-            A4Row('Keep the screen on', icon: A4Icons.sun, on: s.readerAwake, onTap: () {
+            A4Row(t('pdf.awake'), icon: A4Icons.sun, on: s.readerAwake, onTap: () {
               s.set('readerAwake', !s.readerAwake);
               stayAwake(s.readerAwake);
             }),
@@ -1173,7 +1174,7 @@ class _PdfContentsState extends State<_PdfContents> {
         if (f.stop) break;
         final text = await page.loadStructuredText();
         if (text.fullText.trim().isEmpty) f.hollow = true;
-        f.look(text.fullText, (m) => (page.pageNumber - 1, r._part(text.getRangeFromAB(m.start, m.end - 1).bounds, page), m.start, m.end), (_) => 'Page ${page.pageNumber}');
+        f.look(text.fullText, (m) => (page.pageNumber - 1, r._part(text.getRangeFromAB(m.start, m.end - 1).bounds, page), m.start, m.end), (_) => t('common.page', {'n': page.pageNumber}));
         if (page.pageNumber % 5 == 0) f.more();
       }
     } finally {
@@ -1185,19 +1186,19 @@ class _PdfContentsState extends State<_PdfContents> {
   Widget build(BuildContext context) {
     final c = context.c, at = r._p;
     return FindPanel<_Spot>(
-      hint: 'Search in this file',
-      none: '. Scanned pages hold no text',
+      hint: t('pdf.search'),
+      none: 'pdf.notFound',
       focus: widget.search,
       search: _find,
       ahead: (s) => s.$1 >= at,
       idle: [
-        Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Seg(const {'contents': 'Contents', 'pages': 'Pages', 'marks': 'Saved'}, _tab, (v) => setState(() => _tab = v))),
+        Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Seg({'contents': t('reader.contents'), 'pages': t('reader.pages'), 'marks': t('reader.saved')}, _tab, (v) => setState(() => _tab = v))),
         Expanded(
           child: switch (_tab) {
                 'marks' => MarksSheet(r.item, bare: true, onGo: (s) => Navigator.pop(context, (s.place['page'] as int, markBoxes(s).firstOrNull))),
                 'pages' => _PdfPages(r),
                 _ => r._parts.isEmpty
-                    ? const Empty(A4Icons.list, 'No contents', 'This file doesn\'t list its chapters. The Pages tab shows every page.')
+                    ? Empty(A4Icons.list, t('pdf.noContents'), t('pdf.noContentsSub'))
                     : ListView.builder(
                         padding: const EdgeInsets.only(bottom: 16),
                         itemCount: r._parts.length,
@@ -1246,7 +1247,7 @@ class _PdfPages extends StatelessWidget {
                 itemCount: doc.pages.length,
                 itemBuilder: (context, i) => Tap(
                   radius: 8,
-                  label: 'Page ${i + 1}',
+                  label: t('common.page', {'n': i + 1}),
                   onTap: () => Navigator.pop(context, (i, null)),
                   child: Column(children: [
                     Expanded(

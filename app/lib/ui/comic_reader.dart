@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../audio/sound.dart';
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../formats/comic.dart';
@@ -27,8 +28,8 @@ import 'reader_chrome.dart';
 import 'settings_screen.dart' show comicLayouts, comicModes, comicScales;
 import 'widgets.dart';
 
-const _zones = {'sides': 'Left and right', 'forward': 'Forward everywhere', 'off': 'Off'};
-const _backs = {'ink': 'Dark grey', 'black': 'Black', 'white': 'White'};
+Map<String, String> get _zones => {'sides': t('comic.zonesSides'), 'forward': t('comic.zonesForward'), 'off': t('common.off')};
+Map<String, String> get _backs => {'ink': t('comic.backGrey'), 'black': t('look.black'), 'white': t('comic.backWhite')};
 const _whole = Rect.fromLTWH(0, 0, 1, 1);
 
 /// How one comic is shown: its own choices first, then the defaults.
@@ -102,7 +103,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
   late final look = ComicLook(item);
   late final List<Chapter> _parts = lib.store.chapters(item.id);
   ComicBook? _book;
-  String? _problem;
+  Object? _problem;
   final _pages = <int, _Page>{};
   final _loading = <int>{};
   final _paint = ValueNotifier(0);
@@ -159,7 +160,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
       _want();
     } on Object catch (e) {
       debugPrint('comic ${item.id}: $e');
-      if (mounted) setState(() => _problem = e is FormatException ? e.message : 'The file may be damaged.');
+      if (mounted) setState(() => _problem = e);
     }
   }
 
@@ -545,7 +546,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
   void _finished() {
     _save();
     final next = _following;
-    showNote('That was the last page of ${item.title}', action: next == null ? 'Close' : 'Next one', onAction: () {
+    showNote(t('reader.finished', {'title': item.title}), action: next == null ? t('common.close') : t('comic.nextOne'), onAction: () {
       Navigator.maybePop(context);
       if (next != null) openBook(app.rootContext, next);
     });
@@ -762,7 +763,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
 
   void _bookmark() {
     if (_mark case final old?) return lib.dropSaved(old);
-    lib.putSaved(Saved(id: newId(), item: item.id, kind: MarkKind.bookmark, place: {'page': _p}, at: _p / max(1, count - 1), text: 'Page ${_p + 1}', createdAt: clock()));
+    lib.putSaved(Saved(id: newId(), item: item.id, kind: MarkKind.bookmark, place: {'page': _p}, at: _p / max(1, count - 1), text: t('common.page', {'n': _p + 1}), createdAt: clock()));
   }
 
   void _set(String key, Object? v) {
@@ -793,11 +794,11 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
             go();
           });
       return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-        const SheetTitle('Rotation'),
-        row('Follow the phone', A4Icons.smartphone, () => SystemChrome.setPreferredOrientations(const [])),
-        row('Keep upright', A4Icons.arrowUpDown, () => SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp])),
-        row('Keep sideways', A4Icons.arrowLeftRight, () => SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight])),
-        row('Turn the page by a quarter', A4Icons.rotateCw, () {
+        SheetTitle(t('comic.rotation')),
+        row(t('comic.rotateFollow'), A4Icons.smartphone, () => SystemChrome.setPreferredOrientations(const [])),
+        row(t('comic.rotateUpright'), A4Icons.arrowUpDown, () => SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp])),
+        row(t('comic.rotateSideways'), A4Icons.arrowLeftRight, () => SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight])),
+        row(t('comic.rotateQuarter'), A4Icons.rotateCw, () {
           setState(() => _turn = (_turn + 1) % 4);
           _relook();
         }),
@@ -813,7 +814,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
   Future<void> _savePage() async {
     final name = _book!.pages[_p].split('/').last, end = name.split('.').last.toLowerCase();
     final ok = await Files.saveBytes('${item.title} ${_p + 1}.$end', end == 'png' ? 'image/png' : end == 'webp' ? 'image/webp' : 'image/jpeg', await _book!.page(_p));
-    if (ok) showNote('Page saved');
+    if (ok) showNote(t('comic.pageSaved'));
   }
 
   int get _part {
@@ -828,7 +829,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final c = context.c;
     if (_problem != null) {
-      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.image, 'Couldn\'t open this comic', _problem!)]);
+      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.image, t('comic.wontOpenTitle'), switch (_problem) { final FormatException e => e.message, _ => t('comic.wontOpen') })]);
     }
     final back = switch (app.settings.raw('comicBack')) { 'black' => const Color(0xFF000000), 'white' => const Color(0xFFFFFFFF), _ => Dye.ink };
     final here = _spread(_p), part = _parts.isEmpty ? '' : ' · ${chapterName(_parts[_part].title, _part)}';
@@ -861,12 +862,12 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
                   onLongPress: () => openSheet<void>(
                     context,
                     (context) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-                      SheetTitle('Page ${_p + 1}'),
-                      A4Row(_mark == null ? 'Bookmark this page' : 'Take the bookmark off', icon: A4Icons.bookmark, onTap: () {
+                      SheetTitle(t('common.page', {'n': _p + 1})),
+                      A4Row(_mark == null ? t('reader.markPage') : t('reader.unmarkPage'), icon: A4Icons.bookmark, onTap: () {
                         Navigator.pop(context);
                         _bookmark();
                       }),
-                      A4Row('Save this page as a picture', icon: A4Icons.download, onTap: () {
+                      A4Row(t('comic.savePage'), icon: A4Icons.download, onTap: () {
                         Navigator.pop(context);
                         _savePage();
                       }),
@@ -874,7 +875,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
                   ),
                   child: Semantics(
                     image: true,
-                    label: 'Page ${_p + 1} of $count',
+                    label: t('common.pageOf', {'n': _p + 1, 'count': count}),
                     child: CustomPaint(size: box.biggest, painter: _ComicPainter(this)),
                   ),
                 ),
@@ -885,10 +886,10 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
           ReaderChrome(
             show: _chrome,
             title: item.title,
-            sub: '${here.length > 1 ? 'Pages ${here.first + 1} and ${here.last + 1}' : 'Page ${_p + 1}'} of $count${many ? part : ''}',
+            sub: '${here.length > 1 ? t('comic.pagesOf', {'a': here.first + 1, 'b': here.last + 1, 'count': count}) : t('common.pageOf', {'n': _p + 1, 'count': count})}${many ? part : ''}',
             marked: _mark != null,
             onMark: _bookmark,
-            actions: [IconBtn(A4Icons.layoutGrid, 'Pages and bookmarks', _grid)],
+            actions: [IconBtn(A4Icons.layoutGrid, t('comic.pagesTip'), _grid)],
             value: _p,
             count: count,
             rtl: look.rtl,
@@ -900,13 +901,13 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
             onPrevious: many ? () => _go(_parts[_parts[_part].a == _p ? max(0, _part - 1) : _part].a) : () => _go(0),
             onNext: many ? (_part + 1 < _parts.length ? () => _go(_parts[_part + 1].a) : null) : () => _go(_spread(count - 1).first),
             tools: [
-              Tool(A4Icons.smartphone, 'Mode', () => _openLook(0), tip: 'Reading mode'),
-              Tool(A4Icons.crop, look.crop ? 'Uncrop' : 'Crop', () {
+              Tool(A4Icons.smartphone, t('comic.mode'), () => _openLook(0), tip: t('comic.readingMode')),
+              Tool(A4Icons.crop, look.crop ? t('comic.uncrop') : t('comic.crop'), () {
                 _set('crop', !look.crop);
-                showNote(look.crop ? 'Blank borders are trimmed' : 'Whole pages are shown');
+                showNote(look.crop ? t('comic.cropped') : t('comic.uncropped'));
               }, color: look.crop ? c.accent : null),
-              Tool(A4Icons.rotate3d, 'Rotation', _rotate),
-              Tool(A4Icons.settings, 'Settings', () => _openLook(1)),
+              Tool(A4Icons.rotate3d, t('comic.rotation'), _rotate),
+              Tool(A4Icons.settings, t('comic.settings'), () => _openLook(1)),
             ],
           ),
         ]),
@@ -924,10 +925,10 @@ class _ComicPainter extends CustomPainter {
   void _page(Canvas canvas, int p, Rect to, Paint paint) {
     final page = s._pages[p], image = page?.image;
     if (image == null) {
-      final t = TextPainter(
-          text: TextSpan(text: page?.broken ?? false ? 'Page ${p + 1} is damaged' : '${p + 1}', style: T.titleM.copyWith(color: const Color(0xFF8A8699))), textDirection: TextDirection.ltr)
+      final words = TextPainter(
+          text: TextSpan(text: page?.broken ?? false ? t('comic.pageDamaged', {'n': p + 1}) : '${p + 1}', style: T.titleM.copyWith(color: const Color(0xFF8A8699))), textDirection: TextDirection.ltr)
         ..layout(maxWidth: to.width);
-      t.paint(canvas, to.center - Offset(t.width / 2, t.height / 2));
+      words.paint(canvas, to.center - Offset(words.width / 2, words.height / 2));
       return;
     }
     final c = s._crop(p);
@@ -1003,9 +1004,9 @@ class _LookSheetState extends State<_LookSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.c, s = app.settings;
-    Widget label(String t) => Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 8), child: Text(t.toUpperCase(), style: T.labelS.copyWith(color: c.text3)));
+    Widget label(String s) => Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 8), child: Text(s, style: T.labelS.copyWith(color: c.text3)));
     Widget slider(String name, IconPaths icon, double v, double min, double max, String key, double neutral) => Column(children: [
-          A4Row(name, icon: icon, value: v == neutral ? 'Normal' : '${(v * 100).round()}%'),
+          A4Row(name, icon: icon, value: v == neutral ? t('comic.normal') : '${(v * 100).round()}%'),
           Padding(
             padding: const EdgeInsets.fromLTRB(52, 0, 12, 4),
             child: A4Slider(value: v, min: min, max: max, steps: ((max - min) * 20).round(), label: name, say: (x) => '${(x * 100).round()}%', onChanged: (x) => _set(key, (x - neutral).abs() < .02 ? null : x)),
@@ -1013,70 +1014,70 @@ class _LookSheetState extends State<_LookSheet> {
         ]);
     final body = switch (_tab) {
       0 => [
-          label('For this comic · overrides your defaults'),
-          Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: Text('Reading direction', style: T.titleS.copyWith(color: c.text))),
+          label(t('comic.thisComicMode')),
+          Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: Text(t('comic.direction'), style: T.titleS.copyWith(color: c.text))),
           Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: Seg(comicModes, l.mode, (v) => _set('mode', v))),
-          A4Row('Page layout', icon: A4Icons.columns2, value: comicLayouts[l.layout], dim: l.webtoon, onTap: () => _pick('layout', 'Page layout', comicLayouts, l.layout)),
-          A4Row('Scale', icon: A4Icons.moveVertical, value: comicScales[l.scale], dim: l.webtoon, onTap: () => _pick('scale', 'Scale', comicScales, l.scale)),
-          A4Row('Tap zones', icon: A4Icons.arrowLeftRight, value: _zones[l.zones], onTap: () => _pick('zones', 'Tap zones', _zones, l.zones)),
-          A4Row('Crop borders', icon: A4Icons.crop, sub: 'Trim white margins from scans', on: l.crop, onTap: () => _set('crop', !l.crop)),
-          A4Row('Keep screen on', icon: A4Icons.sun, sub: 'While this comic is open', on: l.awake, onTap: () => _set('awake', !l.awake)),
-          A4Row('Panel by panel', icon: A4Icons.scan, sub: 'Zooms from one panel to the next', on: l.panels, dim: l.webtoon, onTap: () => _set('panels', !l.panels)),
+          A4Row(t('comic.layout'), icon: A4Icons.columns2, value: comicLayouts[l.layout], dim: l.webtoon, onTap: () => _pick('layout', t('comic.layout'), comicLayouts, l.layout)),
+          A4Row(t('comic.scale'), icon: A4Icons.moveVertical, value: comicScales[l.scale], dim: l.webtoon, onTap: () => _pick('scale', t('comic.scale'), comicScales, l.scale)),
+          A4Row(t('comic.tapZones'), icon: A4Icons.arrowLeftRight, value: _zones[l.zones], onTap: () => _pick('zones', t('comic.tapZones'), _zones, l.zones)),
+          A4Row(t('comic.cropBorders'), icon: A4Icons.crop, sub: t('comic.cropBordersSub'), on: l.crop, onTap: () => _set('crop', !l.crop)),
+          A4Row(t('comic.awake'), icon: A4Icons.sun, sub: t('comic.awakeThis'), on: l.awake, onTap: () => _set('awake', !l.awake)),
+          A4Row(t('comic.panels'), icon: A4Icons.scan, sub: t('comic.panelsSub'), on: l.panels, dim: l.webtoon, onTap: () => _set('panels', !l.panels)),
           if (l.changed)
-            A4Row('Use my defaults again', icon: A4Icons.rotateCcw, onTap: () {
+            A4Row(t('comic.useDefaults'), icon: A4Icons.rotateCcw, onTap: () {
               l.clear();
               widget.reload();
               setState(() {});
             }),
         ],
       1 => [
-          label('For every comic'),
-          A4Row('Reading direction', icon: A4Icons.arrowLeftRight, value: comicModes[s.comicMode], onTap: () async {
-            final v = await pickOne(context, 'Reading direction', comicModes, s.comicMode, sub: 'For comics that don\'t say which way they go');
+          label(t('comic.everyComic')),
+          A4Row(t('comic.direction'), icon: A4Icons.arrowLeftRight, value: comicModes[s.comicMode], onTap: () async {
+            final v = await pickOne(context, t('comic.direction'), comicModes, s.comicMode, sub: t('comic.directionSub'));
             if (v != null) s.set('comicMode', v);
             _again();
           }),
-          A4Row('Page layout', icon: A4Icons.columns2, value: comicLayouts[s.comicLayout], onTap: () async {
-            final v = await pickOne(context, 'Page layout', comicLayouts, s.comicLayout);
+          A4Row(t('comic.layout'), icon: A4Icons.columns2, value: comicLayouts[s.comicLayout], onTap: () async {
+            final v = await pickOne(context, t('comic.layout'), comicLayouts, s.comicLayout);
             if (v != null) s.set('comicLayout', v);
             _again();
           }),
-          A4Row('Scale', icon: A4Icons.moveVertical, value: comicScales[s.comicScale], onTap: () async {
-            final v = await pickOne(context, 'Scale', comicScales, s.comicScale);
+          A4Row(t('comic.scale'), icon: A4Icons.moveVertical, value: comicScales[s.comicScale], onTap: () async {
+            final v = await pickOne(context, t('comic.scale'), comicScales, s.comicScale);
             if (v != null) s.set('comicScale', v);
             _again();
           }),
-          A4Row('Around the page', icon: A4Icons.palette, value: _backs[s.raw('comicBack') ?? 'ink'], onTap: () async {
-            final v = await pickOne(context, 'Around the page', _backs, s.raw('comicBack') as String? ?? 'ink');
+          A4Row(t('comic.aroundPage'), icon: A4Icons.palette, value: _backs[s.raw('comicBack') ?? 'ink'], onTap: () async {
+            final v = await pickOne(context, t('comic.aroundPage'), _backs, s.raw('comicBack') as String? ?? 'ink');
             if (v != null) s.set('comicBack', v);
             _again();
           }),
-          A4Row('Crop borders', icon: A4Icons.crop, sub: 'Trim white margins from scans', on: s.comicCrop, onTap: () {
+          A4Row(t('comic.cropBorders'), icon: A4Icons.crop, sub: t('comic.cropBordersSub'), on: s.comicCrop, onTap: () {
             s.set('comicCrop', !s.comicCrop);
             _again();
           }),
-          A4Row('Keep screen on', icon: A4Icons.sun, sub: 'While a comic is open', on: s.comicAwake, onTap: () {
+          A4Row(t('comic.awake'), icon: A4Icons.sun, sub: t('comic.awakeEvery'), on: s.comicAwake, onTap: () {
             s.set('comicAwake', !s.comicAwake);
             _again();
           }),
           if (Platform.isAndroid)
-            A4Row('Turn pages with the volume keys', icon: A4Icons.volume2, on: s.volumeKeys, onTap: () {
+            A4Row(t('comic.volumeKeys'), icon: A4Icons.volume2, on: s.volumeKeys, onTap: () {
               s.set('volumeKeys', !s.volumeKeys);
               setState(() {});
             }),
         ],
       _ => [
-          label('For this comic'),
-          slider('Brightness', A4Icons.sun, l.light, .3, 1, 'light', 1),
-          slider('Contrast', A4Icons.contrast, l.contrast, .6, 1.6, 'contrast', 1),
-          slider('Warmth', A4Icons.moon, l.warmth, 0, 1, 'warmth', 0),
-          A4Row('Black and white', icon: A4Icons.circle, on: l.grey, onTap: () => _set('grey', l.grey ? null : true)),
-          A4Row('Swap light and dark', icon: A4Icons.arrowUpDown, sub: 'For black and white pages at night', on: l.invert, onTap: () => _set('invert', l.invert ? null : true)),
+          label(t('comic.thisComic')),
+          slider(t('comic.brightness'), A4Icons.sun, l.light, .3, 1, 'light', 1),
+          slider(t('comic.contrast'), A4Icons.contrast, l.contrast, .6, 1.6, 'contrast', 1),
+          slider(t('comic.warmth'), A4Icons.moon, l.warmth, 0, 1, 'warmth', 0),
+          A4Row(t('comic.grey'), icon: A4Icons.circle, on: l.grey, onTap: () => _set('grey', l.grey ? null : true)),
+          A4Row(t('comic.invert'), icon: A4Icons.arrowUpDown, sub: t('comic.invertSub'), on: l.invert, onTap: () => _set('invert', l.invert ? null : true)),
         ],
     };
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        for (final (i, t) in const ['Reading mode', 'General', 'Filters'].indexed)
+        for (final (i, name) in [t('comic.readingMode'), t('comic.general'), t('comic.filters')].indexed)
           Expanded(
             child: Tap(
               radius: 8,
@@ -1084,7 +1085,7 @@ class _LookSheetState extends State<_LookSheet> {
               onTap: () => setState(() => _tab = i),
               child: Column(children: [
                 const SizedBox(height: 6),
-                Text(t, style: T.titleS.copyWith(color: _tab == i ? c.accent : c.text2)),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(name, style: T.titleS.copyWith(color: _tab == i ? c.accent : c.text2))),
                 const SizedBox(height: 11),
                 Container(height: 3, width: 105, decoration: BoxDecoration(color: _tab == i ? c.accent : null, borderRadius: const BorderRadius.vertical(top: Radius.circular(3)))),
               ]),
@@ -1123,13 +1124,13 @@ class _PagesState extends State<_Pages> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        child: Seg({'pages': 'Pages', if (widget.parts.length > 1) 'parts': 'Issues', 'marks': 'Bookmarks'}, _tab, (v) => setState(() => _tab = v)),
+        child: Seg({'pages': t('reader.pages'), if (widget.parts.length > 1) 'parts': t('comic.issues'), 'marks': t('marks.bookmarks')}, _tab, (v) => setState(() => _tab = v)),
       ),
       Expanded(
         child: switch (_tab) {
           'marks' => MarksSheet(widget.item, bare: true, only: MarkKind.bookmark, onGo: (s) => Navigator.pop(context, s.place['page'] as int)),
           'parts' => ListView(padding: EdgeInsets.zero, children: [
-              for (final (i, x) in widget.parts.indexed) A4Row(chapterName(x.title, i), value: 'Page ${x.a + 1}', onTap: () => Navigator.pop(context, x.a)),
+              for (final (i, x) in widget.parts.indexed) A4Row(chapterName(x.title, i), value: t('common.page', {'n': x.a + 1}), onTap: () => Navigator.pop(context, x.a)),
             ]),
           _ => LayoutBuilder(builder: (context, box) {
               final n = max(3, box.maxWidth ~/ 116), w = (box.maxWidth - 40 - (n - 1) * 10) / n, h = w * 1.5 + 22;
@@ -1140,7 +1141,7 @@ class _PagesState extends State<_Pages> {
                 itemCount: widget.book.pages.length,
                 itemBuilder: (context, i) => Tap(
                   radius: 8,
-                  label: 'Page ${i + 1}',
+                  label: t('common.page', {'n': i + 1}),
                   onTap: () => Navigator.pop(context, i),
                   child: Column(children: [
                     Expanded(

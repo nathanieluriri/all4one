@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/open_library.dart';
 import '../formats/book.dart';
@@ -90,7 +91,7 @@ class _SelectionBarState extends State<SelectionBar> {
           child: Tap(
             radius: 8,
             onTap: go,
-            child: SizedBox(height: 44, child: Center(child: Text(label, maxLines: 1, style: T.labelL.copyWith(color: color ?? c.text)))),
+            child: SizedBox(height: 44, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: T.labelL.copyWith(color: color ?? c.text))))),
           ),
         );
     return Stack(children: [
@@ -106,7 +107,7 @@ class _SelectionBarState extends State<SelectionBar> {
             if (note.isNotEmpty) ...[
               Tap(
                 radius: 8,
-                tip: 'Edit the note',
+                tip: t('marks.editNote'),
                 onTap: widget.onNote,
                 child: Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 6), child: Text(note, maxLines: 5, overflow: TextOverflow.ellipsis, style: T.bodyM.copyWith(color: c.text))),
               ),
@@ -117,7 +118,7 @@ class _SelectionBarState extends State<SelectionBar> {
                 for (var i = 0; i < 4; i++)
                   Tap(
                     circle: true,
-                    tip: 'Highlight in ${markNames[i].toLowerCase()}',
+                    tip: t(const ['marks.violet', 'marks.yellow', 'marks.green', 'marks.coral'][i]),
                     onTap: () => widget.onColor(i),
                     child: SizedBox(
                       width: 48,
@@ -132,13 +133,13 @@ class _SelectionBarState extends State<SelectionBar> {
                     ),
                   ),
               const Spacer(),
-              if (widget.onDelete != null) IconBtn(A4Icons.trash2, 'Delete this highlight', widget.onDelete, size: 20, box: 44, color: c.error),
-              IconBtn(A4Icons.stickyNote, widget.open?.note.isNotEmpty ?? false ? 'Edit the note' : 'Add a note', widget.onNote, size: 20, box: 44),
+              if (widget.onDelete != null) IconBtn(A4Icons.trash2, t('marks.deleteHighlight'), widget.onDelete, size: 20, box: 44, color: c.error),
+              IconBtn(A4Icons.stickyNote, widget.open?.note.isNotEmpty ?? false ? t('marks.editNote') : t('marks.addNote'), widget.onNote, size: 20, box: 44),
             ]),
             Row(children: [
-              act('Copy', widget.onCopy),
-              act('Look up', widget.onLook),
-              act('Translate', widget.onTranslate),
+              act(t('reader.copy'), widget.onCopy),
+              act(t('reader.lookUp'), widget.onLook),
+              act(t('reader.translate'), widget.onTranslate),
             ]),
           ]),
         ),
@@ -197,11 +198,11 @@ Future<void> lookUpWord(BuildContext context, String text, String? language) asy
           Text(word, style: T.headline.copyWith(color: c.text)),
           const SizedBox(height: 8),
           if (f.connectionState != ConnectionState.done)
-            Text('Looking it up', style: T.bodyM.copyWith(color: c.text2))
+            Text(t('reader.lookingUp'), style: T.bodyM.copyWith(color: c.text2))
           else if (f.hasError)
-            Text('Couldn\'t reach the dictionary. Check your connection.', style: T.bodyM.copyWith(color: c.text2))
+            Text(t('reader.noDictionary'), style: T.bodyM.copyWith(color: c.text2))
           else if (f.data!.isEmpty)
-            Text('Wiktionary has no entry for this.', style: T.bodyM.copyWith(color: c.text2)),
+            Text(t('reader.noEntry'), style: T.bodyM.copyWith(color: c.text2)),
           for (final s in f.data ?? const <_Sense>[]) ...[
             Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(s.part, style: T.labelM.copyWith(color: c.accent))),
             for (final (i, m) in s.meanings.take(6).indexed)
@@ -214,7 +215,7 @@ Future<void> lookUpWord(BuildContext context, String text, String? language) asy
               ),
           ],
           const SizedBox(height: 12),
-          Text('From Wiktionary. Only this word was sent.', style: T.bodyS.copyWith(color: c.text3)),
+          Text(t('reader.fromWiktionary'), style: T.bodyS.copyWith(color: c.text3)),
         ]);
       },
     ),
@@ -245,7 +246,7 @@ class _PictureViewState extends State<PictureView> {
               builder: (context, f) => f.data == null ? const SizedBox() : InteractiveViewer(maxScale: 8, child: Center(child: Image.memory(f.data!, fit: BoxFit.contain, width: double.infinity, height: double.infinity))),
             ),
           ),
-          SafeArea(child: Padding(padding: const EdgeInsets.all(8), child: IconBtn(A4Icons.x, 'Close', () => Navigator.pop(context), color: A4Colors.night.text, back: A4Colors.scrim))),
+          SafeArea(child: Padding(padding: const EdgeInsets.all(8), child: IconBtn(A4Icons.x, t('common.close'), () => Navigator.pop(context), color: A4Colors.night.text, back: A4Colors.scrim))),
         ]),
       )));
 }

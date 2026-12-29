@@ -6,6 +6,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import 'live.dart';
@@ -38,7 +39,7 @@ class MediaKeys {
           config: AudioServiceConfig(
             androidNotificationChannelId: 'com.nathanieluriri.all4one.listening',
             // Linux shows this as the name of the app.
-            androidNotificationChannelName: Platform.isLinux ? 'all4one' : 'Listening',
+            androidNotificationChannelName: Platform.isLinux ? 'all4one' : t('player.channel'),
             androidNotificationIcon: 'drawable/ic_logo',
             androidStopForegroundOnPause: true,
             notificationColor: const Color(0xFFF5A524),
@@ -128,10 +129,10 @@ class MediaKeys {
       }
     }
     unawaited(live.follow(s));
-    final title = s.heading, chapter = s is Player ? 'Chapter ${s.chapterIndex + 1}' : (s as Narrator).chapterTitle;
+    final title = s.heading, chapter = s is Player ? t('player.chapter', {'n': s.chapterIndex + 1}) : (s as Narrator).chapterTitle;
     final look = live.settings.buddyOn ? live.settings.buddy : '';
     final wait = s is Narrator && s.waiting;
-    final key = '${i.id}|$look|$chapter|${s.playing}|$wait|${s.speed}|${s.chapterLengthMs}';
+    final key = '${Lang.code}|${i.id}|$look|$chapter|${s.playing}|$wait|${s.speed}|${s.chapterLengthMs}';
     // Android and Windows count on by themselves, so they only hear about jumps.
     final passed = s.playing && !wait && !Platform.isLinux ? (_clock.elapsedMilliseconds * s.speed).round() : 0;
     if (key == _shown && (s.chapterMs - _at - passed).abs() < 1500) return;
@@ -188,11 +189,11 @@ class _Handler extends BaseAudioHandler {
       // Newer Android versions place the two chapter buttons themselves and add
       // the other two beside them.
       controls: [
-        if (Platform.isAndroid) const MediaControl(androidIcon: 'drawable/ic_back', label: 'Back', action: MediaAction.rewind) else MediaControl.rewind,
-        MediaControl.skipToPrevious,
-        s.playing ? MediaControl.pause : MediaControl.play,
-        MediaControl.skipToNext,
-        if (Platform.isAndroid) const MediaControl(androidIcon: 'drawable/ic_forward', label: 'Forward', action: MediaAction.fastForward) else MediaControl.fastForward,
+        _button(Platform.isAndroid ? 'drawable/ic_back' : MediaControl.rewind.androidIcon, 'player.back', MediaAction.rewind),
+        _button(MediaControl.skipToPrevious.androidIcon, 'player.previous', MediaAction.skipToPrevious),
+        s.playing ? _button(MediaControl.pause.androidIcon, 'common.pause', MediaAction.pause) : _button(MediaControl.play.androidIcon, 'common.play', MediaAction.play),
+        _button(MediaControl.skipToNext.androidIcon, 'player.next', MediaAction.skipToNext),
+        _button(Platform.isAndroid ? 'drawable/ic_forward' : MediaControl.fastForward.androidIcon, 'player.forward', MediaAction.fastForward),
       ],
       androidCompactActionIndices: const [0, 2, 4],
       systemActions: const {MediaAction.seek, MediaAction.skipToNext, MediaAction.skipToPrevious},
@@ -203,6 +204,8 @@ class _Handler extends BaseAudioHandler {
       speed: s.speed,
     ));
   }
+
+  static MediaControl _button(String icon, String say, MediaAction action) => MediaControl(androidIcon: icon, label: t(say), action: action);
 
   void none() {
     playbackState.add(PlaybackState());

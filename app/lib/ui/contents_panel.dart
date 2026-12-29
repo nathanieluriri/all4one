@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../reader/document.dart';
 import '../reader/piece.dart';
@@ -18,7 +19,7 @@ Future<Object?> openContents(BuildContext context, Document doc, Item item, {req
   return showGeneralDialog<Object>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Close the contents',
+    barrierLabel: t('reader.closeContents'),
     barrierColor: Colors.black.withValues(alpha: .4),
     transitionDuration: const Duration(milliseconds: 200),
     transitionBuilder: (_, a, _, child) =>
@@ -84,8 +85,7 @@ class _ContentsPanelState extends State<ContentsPanel> {
   Widget build(BuildContext context) {
     final c = context.c, s = widget.s, o = widget.o;
     return FindPanel<Run>(
-      hint: 'Search in this book',
-      none: '',
+      hint: t('reader.searchBook'),
       focus: widget.search,
       shrink: true,
       search: _find,
@@ -93,7 +93,7 @@ class _ContentsPanelState extends State<ContentsPanel> {
       idle: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Seg(const {0: 'Contents', 1: 'Saved'}, _tab, (v) => setState(() => _tab = v)),
+          child: Seg({0: t('reader.contents'), 1: t('reader.saved')}, _tab, (v) => setState(() => _tab = v)),
         ),
         Flexible(
           child: _tab == 1

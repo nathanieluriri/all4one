@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import '../audio/phrases.dart';
 import '../audio/read_along.dart';
 import '../buddy/buddy.dart';
+import '../data/lang.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -435,7 +436,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
           Positioned(
             right: 16,
             bottom: 12,
-            child: ValueListenableBuilder(valueListenable: _words, builder: (context, _, _) => A4Button('Back to now', _back, icon: _now < _anchor ? _up : A4Icons.arrowDownToLine, look: Look.listenTonal)),
+            child: ValueListenableBuilder(valueListenable: _words, builder: (context, _, _) => A4Button(t('lyrics.backToNow'), _back, icon: _now < _anchor ? _up : A4Icons.arrowDownToLine, look: Look.listenTonal)),
           ),
       ]);
     });

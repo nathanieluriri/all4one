@@ -3,8 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
-
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'widgets.dart';
@@ -13,7 +13,8 @@ import 'widgets.dart';
 class Hit<P> {
   const Hit(this.place, this.before, this.match, this.after, this.where);
   final P place;
-  final String before, match, after, where;
+  final String before, match, after;
+  final String Function() where;
 }
 
 /// Words that are looked for, and every place found so far. The search goes on
@@ -40,7 +41,7 @@ class Found<P> extends ChangeNotifier {
     for (final m in pattern(words).allMatches(text)) {
       if (stop) return;
       final (before, after) = around(text, m.start, m.end);
-      hits.add(Hit(place(m), clean(before), clean(m[0]!), clean(after), where(m)));
+      hits.add(Hit(place(m), clean(before), clean(m[0]!), clean(after), () => where(m)));
     }
   }
 
@@ -93,11 +94,11 @@ class FoundBar extends StatelessWidget {
         builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: Text(found.words, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelL.copyWith(color: c.text))),
           const SizedBox(width: 10),
-          Text('${found.at + 1} of ${found.hits.length}${found.busy ? '+' : ''}', style: T.labelM.copyWith(color: c.text2)),
-          RotatedBox(quarterTurns: 2, child: IconBtn(A4Icons.chevronDown, 'The one before', () => onStep(-1), size: 20, box: 40)),
-          IconBtn(A4Icons.chevronDown, 'The next one', () => onStep(1), size: 20, box: 40),
-          if (onListen != null) IconBtn(A4Icons.play, 'Listen from here', onListen, size: 20, box: 40, color: c.listenText),
-          IconBtn(A4Icons.x, 'Done', onDone, size: 20, box: 40),
+          Text(t('reader.placeOf', {'n': found.at + 1, 'count': '${found.hits.length}${found.busy ? '+' : ''}'}), style: T.labelM.copyWith(color: c.text2)),
+          RotatedBox(quarterTurns: 2, child: IconBtn(A4Icons.chevronDown, t('reader.foundBefore'), () => onStep(-1), size: 20, box: 40)),
+          IconBtn(A4Icons.chevronDown, t('reader.foundNext'), () => onStep(1), size: 20, box: 40),
+          if (onListen != null) IconBtn(A4Icons.play, t('reader.listenFromHere'), onListen, size: 20, box: 40, color: c.listenText),
+          IconBtn(A4Icons.x, t('common.done'), onDone, size: 20, box: 40),
         ]),
       ),
     );
@@ -108,8 +109,11 @@ class FoundBar extends StatelessWidget {
 /// while nothing is typed. Closes its sheet with the [Found] when a place is
 /// picked, or on Enter.
 class FindPanel<P> extends StatefulWidget {
-  const FindPanel({super.key, required this.hint, required this.none, required this.search, required this.ahead, required this.idle, this.focus = false, this.shrink = false});
-  final String hint, none;
+  const FindPanel({super.key, required this.hint, this.none = 'reader.notFound', required this.search, required this.ahead, required this.idle, this.focus = false, this.shrink = false});
+  final String hint;
+
+  /// The text for no place at all where some pages are [Found.hollow].
+  final String none;
   final Future<void> Function(Found<P> found) search;
   final bool Function(P) ahead;
   final List<Widget> idle;
@@ -219,7 +223,7 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
             ),
           ),
           if (q.isNotEmpty)
-            IconBtn(A4Icons.x, 'Clear', () {
+            IconBtn(A4Icons.x, t('reader.clearSearch'), () {
               _query.clear();
               _start();
             }, size: 18, box: 40),
@@ -231,7 +235,7 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Text(
-            busy ? 'Searching. ${hits.length} so far' : hits.isEmpty ? 'Nothing found for “$q”${f.hollow ? widget.none : ''}' : hits.length >= f.most ? 'First ${f.most} places' : many(hits.length, 'place'),
+            busy ? t('reader.searching', {'n': hits.length}) : hits.isEmpty ? t(f.hollow ? widget.none : 'reader.notFound', {'words': q}) : hits.length >= f.most ? t('reader.firstPlaces', {'n': f.most}) : t('reader.places', {'n': hits.length}),
             style: T.labelM.copyWith(color: c.text3),
           ),
         ),
@@ -261,7 +265,7 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
-                    Text(h.where, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text3)),
+                    Text(h.where(), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text3)),
                   ]),
                 ),
               );
