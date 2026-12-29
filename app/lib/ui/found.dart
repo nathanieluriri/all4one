@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
+
 
 import '../data/fmt.dart';
 import '../theme/icons.g.dart';
@@ -22,9 +24,11 @@ class Found<P> extends ChangeNotifier {
   final int most;
   final hits = <Hit<P>>[];
 
-  /// The place that is shown, or -1 while there is none yet.
-  int at = -1;
-  bool busy = true, _over = false;
+  /// The place that is shown.
+  int at = 0;
+
+  /// [hollow] when some pages hold no text at all.
+  bool busy = true, hollow = false, _over = false;
 
   bool get stop => _over || hits.length >= most;
 
@@ -50,9 +54,8 @@ class Found<P> extends ChangeNotifier {
   }
 
   /// Picks the first place that is [ahead], or the very first one once
-  /// everything was looked through. True when that just happened.
+  /// everything was looked through. False while that can't be told.
   bool settle(bool Function(P) ahead) {
-    if (at >= 0) return false;
     final i = hits.indexWhere((h) => ahead(h.place));
     if (i < 0 && (busy || hits.isEmpty)) return false;
     at = max(0, i);
@@ -68,15 +71,15 @@ class Found<P> extends ChangeNotifier {
 
 /// The words, how many places there are, and a way from one to the next.
 class FoundBar extends StatelessWidget {
-  const FoundBar(this.found, {super.key, required this.onStep, required this.onDone});
+  const FoundBar(this.found, {super.key, required this.onStep, required this.onDone, this.onListen});
   final Found<Object?> found;
   final ValueChanged<int> onStep;
   final VoidCallback onDone;
+  final VoidCallback? onListen;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    void step(int by) => found.at < 0 ? null : onStep(by);
     return Container(
       constraints: BoxConstraints(maxWidth: min(420, MediaQuery.sizeOf(context).width - 24)),
       decoration: BoxDecoration(
@@ -90,10 +93,11 @@ class FoundBar extends StatelessWidget {
         builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: Text(found.words, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelL.copyWith(color: c.text))),
           const SizedBox(width: 10),
-          Text(found.at < 0 ? 'Searching' : '${found.at + 1} of ${found.hits.length}${found.busy ? '+' : ''}', style: T.labelM.copyWith(color: c.text2)),
-          RotatedBox(quarterTurns: 2, child: IconBtn(A4Icons.chevronDown, 'The one before', () => step(-1), size: 20)),
-          IconBtn(A4Icons.chevronDown, 'The next one', () => step(1), size: 20),
-          IconBtn(A4Icons.x, 'Done', onDone, size: 20),
+          Text('${found.at + 1} of ${found.hits.length}${found.busy ? '+' : ''}', style: T.labelM.copyWith(color: c.text2)),
+          RotatedBox(quarterTurns: 2, child: IconBtn(A4Icons.chevronDown, 'The one before', () => onStep(-1), size: 20, box: 40)),
+          IconBtn(A4Icons.chevronDown, 'The next one', () => onStep(1), size: 20, box: 40),
+          if (onListen != null) IconBtn(A4Icons.play, 'Listen from here', onListen, size: 20, box: 40, color: c.listenText),
+          IconBtn(A4Icons.x, 'Done', onDone, size: 20, box: 40),
         ]),
       ),
     );
@@ -117,13 +121,25 @@ class FindPanel<P> extends StatefulWidget {
 class _FindPanelState<P> extends State<FindPanel<P>> {
   final _query = TextEditingController();
   Timer? _wait;
+  final _focus = FocusNode();
   Found<P>? _found;
+
+  /// Enter was pressed, so the first place that turns up is opened.
+  bool _enter = false;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_key);
+  }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_key);
     _wait?.cancel();
     _drop();
     _query.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -132,13 +148,24 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
     _found = null;
   }
 
-  void _more() => setState(() {});
+  bool _key(KeyEvent e) {
+    final k = HardwareKeyboard.instance;
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.keyF || !k.isControlPressed && !k.isMetaPressed || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
+    _focus.requestFocus();
+    return true;
+  }
+
+  void _more() {
+    if (_enter && _found!.settle(widget.ahead)) return _close();
+    setState(() {});
+  }
 
   void _start() {
     _wait?.cancel();
     final q = _query.text.trim();
     if (q == _found?.words) return;
     setState(_drop);
+    _enter = false;
     if (q.length < 2) return;
     final f = _found = Found<P>(q)..addListener(_more);
     unawaited(widget.search(f).then((_) {}, onError: (Object _) {}).whenComplete(f.done));
@@ -150,14 +177,15 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
     setState(() {});
   }
 
-  void _open([int at = -1]) {
+  void _first() {
     _start();
-    final f = _found;
-    if (f == null || !f.busy && f.hits.isEmpty) return;
-    f.at = at;
-    f
-      ..settle(widget.ahead)
-      ..removeListener(_more);
+    if (_found == null) return;
+    _enter = true;
+    _more();
+  }
+
+  void _close() {
+    final f = _found!..removeListener(_more);
     _found = null;
     Navigator.pop(context, f);
   }
@@ -177,11 +205,15 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
           Expanded(
             child: TextField(
               controller: _query,
+              focusNode: _focus,
               autofocus: widget.focus,
               cursorColor: c.accent,
               style: T.bodyL.copyWith(color: c.text),
               textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _open(),
+              onSubmitted: (_) {
+                _focus.requestFocus();
+                _first();
+              },
               onChanged: _typed,
               decoration: InputDecoration.collapsed(hintText: widget.hint, hintStyle: T.bodyL.copyWith(color: c.text3)),
             ),
@@ -199,7 +231,7 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Text(
-            busy ? 'Searching. ${hits.length} so far' : hits.isEmpty ? 'Nothing found for “$q”${widget.none}' : hits.length >= f.most ? 'First ${f.most} places' : many(hits.length, 'place'),
+            busy ? 'Searching. ${hits.length} so far' : hits.isEmpty ? 'Nothing found for “$q”${f.hollow ? widget.none : ''}' : hits.length >= f.most ? 'First ${f.most} places' : many(hits.length, 'place'),
             style: T.labelM.copyWith(color: c.text3),
           ),
         ),
@@ -212,7 +244,10 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
             itemBuilder: (context, i) {
               final h = hits[i];
               return Tap(
-                onTap: () => _open(i),
+                onTap: () {
+                  _found!.at = i;
+                  _close();
+                },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

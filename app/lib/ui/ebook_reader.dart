@@ -431,12 +431,11 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     });
   }
 
-  void _foundMore() {
-    final f = _found!, s = _s, o = _o;
-    if (f.settle((r) => r.section > s || r.section == s && r.from >= o)) return _toFound(f.at);
-    if (f.busy || f.hits.isNotEmpty) return;
-    showNote('Nothing found for “${f.words}”');
-    _lose();
+  void _here() {
+    final f = _found;
+    if (f != null) _lose();
+    setState(() => _away = false);
+    unawaited(f == null ? app.narrator.jump(_s, _o) : app.narrator.jump(f.hits[f.at].place.section, f.hits[f.at].place.from));
   }
 
   void _lose() {
@@ -545,7 +544,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       }
       return true;
     }
-    if (_found != null && _found!.at >= 0 && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
+    if (_found != null && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
       _toFound(_found!.at + (HardwareKeyboard.instance.isShiftPressed ? -1 : 1));
     } else if (_aloud && k == LogicalKeyboardKey.space) {
       app.narrator.toggle();
@@ -693,8 +692,8 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     if (_found != null) _lose();
     if (go is Found<Run>) {
       _back.add((_s, _o));
-      setState(() => _found = go..addListener(_foundMore));
-      return go.at < 0 ? _foundMore() : _toFound(go.at);
+      _found = go;
+      return _toFound(go.at);
     }
     if (go is! Run) return;
     if (_aloud) {
@@ -895,7 +894,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                 child: IgnorePointer(
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 150),
-                    opacity: _chrome ? 0 : 1,
+                    opacity: _chrome || _found != null && MediaQuery.sizeOf(context).width < Gap.wide ? 0 : 1,
                     child: ColoredBox(
                       color: paged ? const Color(0x00000000) : ink.paper,
                       child: Padding(
@@ -991,7 +990,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: pad.bottom + 12,
+                bottom: pad.bottom + 1,
                 child: Center(child: FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose)),
               ),
             if (_sel != null) _selection(context),
@@ -1068,15 +1067,10 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
           child: FloatingBars(
             over: ink.paper,
             children: [
-              if (_away)
-                VoiceAway(
-                  onBack: () => setState(() => _away = false),
-                  onHere: () {
-                    setState(() => _away = false);
-                    unawaited(app.narrator.jump(_s, _o));
-                  },
-                ),
-              if (_found case final f?) FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose),
+              if (_found case final f?)
+                FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose, onListen: _away ? _here : null)
+              else
+                VoiceAway(onBack: () => setState(() => _away = false), onHere: _here),
             ],
           ),
         ),

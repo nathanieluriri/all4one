@@ -197,12 +197,6 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   }
 
   void _foundMore() {
-    final f = _found!, at = _p;
-    if (f.settle((s) => s.$1 >= at)) return _toFound(f.at);
-    if (!f.busy && f.hits.isEmpty) {
-      showNote('Nothing found for “${f.words}”. Scanned pages hold no text');
-      return _lose();
-    }
     if (_reflow) {
       setState(() {});
     } else if (_ready) {
@@ -298,8 +292,11 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   Future<void> _fromHere() async {
     final d = app.narrator.doc;
     if (d is! PdfScript) return;
-    final at = await _topOf(d);
+    final f = _found;
+    final (p, box, _, _) = f?.hits[f.at].place ?? (0, null, 0, 0);
+    final at = box == null ? await _topOf(d) : await d.spotAt(p, box.centerLeft);
     if (at == null || !mounted) return;
+    if (f != null) _lose();
     setState(() => _away = false);
     await app.narrator.jump(at.$1, at.$2);
   }
@@ -640,7 +637,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
       unawaited(_c.setZoom(_c.centerPosition, _c.currentZoom / 1.25));
     } else if (ctrl) {
       return false;
-    } else if (_found != null && _found!.at >= 0 && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
+    } else if (_found != null && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
       _toFound(_found!.at + (HardwareKeyboard.instance.isShiftPressed ? -1 : 1));
     } else if (_aloud && k == LogicalKeyboardKey.space) {
       app.narrator.toggle();
@@ -697,8 +694,8 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     if (go != null && _found != null) _lose();
     if (go is Found<_Spot>) {
       _unselect();
-      setState(() => _found = go..addListener(_foundMore));
-      go.at < 0 ? _foundMore() : _toFound(go.at);
+      _found = go..addListener(_foundMore);
+      _toFound(go.at);
     } else if (go case (final int p, final Rect? box)) {
       _go(p, show: box);
     }
@@ -998,8 +995,10 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
           right: 0,
           bottom: pad.bottom + NarrationBar.height(context),
           child: FloatingBars(over: _reflow ? PageInk.of(context, app.settings.readerTheme).paper : null, children: [
-            if (_away) VoiceAway(onBack: () => setState(() => _away = false), onHere: _fromHere),
-            if (_found case final f?) FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose),
+            if (_found case final f?)
+              FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose, onListen: _away ? _fromHere : null)
+            else
+              VoiceAway(onBack: () => setState(() => _away = false), onHere: _fromHere),
           ]),
         ),
       Positioned(left: 0, right: 0, bottom: 0, child: NarrationBar(marked: _bookmark != null, onMark: _toggleBookmark, onStop: _hush)),
@@ -1160,6 +1159,7 @@ class _PdfContentsState extends State<_PdfContents> {
       for (final page in doc.pages) {
         if (f.stop) break;
         final text = await page.loadStructuredText();
+        if (text.fullText.trim().isEmpty) f.hollow = true;
         f.look(text.fullText, (m) => (page.pageNumber - 1, r._part(text.getRangeFromAB(m.start, m.end - 1).bounds, page), m.start, m.end), (_) => 'Page ${page.pageNumber}');
         if (page.pageNumber % 5 == 0) f.more();
       }
