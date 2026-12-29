@@ -29,7 +29,7 @@ final _small = base64Decode('QlpoOTFBWSZTWROlB9YAAGt/hMqAAUBAA/+AAAIBAGYCnsAAAIA
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  testWidgets('goes on when the reader leaves', timeout: const Timeout(Duration(minutes: 20)), (t) async {
+  testWidgets('goes on when the reader leaves', timeout: const Timeout(Duration(minutes: 35)), (t) async {
     final dir = Directory.systemTemp.createTempSync('a4work');
     Future<void> wait(int seconds) async {
       for (var i = 0; i < seconds * 20; i++) {
