@@ -142,7 +142,7 @@ class _ControlTileState extends State<ControlTile> with SingleTickerProviderStat
             IconBtn(A4Icons.play, 'Play ${control.title}', _play, size: 20),
           ]),
           SizedBox(
-            height: film.size.height,
+            height: (film.size.height * .6).clamp(110, 260),
             child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: film.width ?? film.size.width - 24), child: ControlLive(control, key: _key, role: widget.role))),
           ),
           const SizedBox(height: 8),

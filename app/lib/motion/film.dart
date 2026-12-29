@@ -30,6 +30,7 @@ class ControlLiveState extends State<ControlLive> {
   void initState() {
     super.initState();
     film.start?.call(toy);
+    if (widget.toy == null) film.pose?.call(toy);
   }
 
   @override

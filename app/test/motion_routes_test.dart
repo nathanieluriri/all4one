@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:all4one/motion/controls.dart';
 import 'package:all4one/motion/kit.dart';
-import 'package:all4one/theme/icons.g.dart';
 import 'package:all4one/ui/app.dart';
 import 'package:all4one/ui/widgets.dart' hide MenuItem, Look;
 import 'package:flutter/foundation.dart';

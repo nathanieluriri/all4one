@@ -11,7 +11,7 @@ final mangaToggle = Control(
   film: Film(
     (toy) => ToggleData(toy.on, onChanged: (v) => toy.on = v, label: 'Notifications', role: toy.role),
     acts: [...tap(.05, hold: .07), ...tap(1.9, hold: .07)],
-    shots: const [0, .12, .22, .34, .5, .64, .8, 1.02, 1.6, 2.05, 2.2, 2.4],
+    shots: const [0, .12, .2, .28, .4, .5, .66, .9, 1.4, 2.04, 2.12, 2.3],
     size: const Size(170, 170),
   ),
 );
@@ -122,7 +122,9 @@ class _MangaToggleState extends State<MangaToggle> with FxControl {
     // Thirty drawings a second, whatever the screen does.
     for (_beat += dt * 30; _beat >= .97; _beat--) {
       final n = _now, was = n.f;
-      n.f = min(n.held ? (n.on ? 3 : 1) : n.end, n.f + n.rate);
+      // The original takes its time to cross. Here the knob lands after a quarter of a second.
+      final dash = !n.held && n.rate > 0 && n.f < (n.on ? _onHit : _offHit) - 1.5 ? 1.6 : 1.0;
+      n.f = min(n.held ? (n.on ? 3 : 1) : n.end, n.f + n.rate * dash);
       if (n.f <= 0 && n.rate < 0) {
         final w = _was;
         _rest(!n.on);
@@ -145,7 +147,7 @@ class _MangaToggleState extends State<MangaToggle> with FxControl {
       Haptic.beat();
       shout(_box.center(Offset.zero));
     }
-    if (n.on && at(17)) front.sfx('kachi', const Offset(34, -44), or: const Offset(34, 60), size: 68, rot: -.1, life: .62);
+    if (n.on && at(17)) front.sfx('kachi', const Offset(-22, -20), or: const Offset(-22, 62), size: 56, rot: -.1, life: .5);
     if (!n.on && at(9)) {
       Haptic.tick();
       front.puff(const Offset(-3, 22), size: 5, n: 3, v: const Offset(-26, -6), life: .5);

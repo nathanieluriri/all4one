@@ -258,9 +258,9 @@ void main() {
       var n = 0;
       var on = false;
       await t.pumpWidget(frame(StatefulBuilder(builder: (context, set) => Column(mainAxisSize: MainAxisSize.min, children: [A4Button('Go on', () => n++), A4Switch(on, label: 'Wind', onChanged: (v) => set(() => on = v)), const A4Button('Closed', null)]))));
-      expect(t.getSemantics(find.text('Go on')), containsSemantics(label: 'Go on', isButton: true, isEnabled: true, hasTapAction: true, isFocusable: true));
-      expect(t.getSemantics(find.text('Closed')), containsSemantics(label: 'Closed', isButton: true, isEnabled: false, hasTapAction: false));
-      expect(t.getSemantics(find.byType(MangaToggle)), containsSemantics(label: 'Wind', hasToggledState: true, isToggled: false, hasTapAction: true));
+      expect(t.getSemantics(find.text('Go on')), isSemantics(label: 'Go on', isButton: true, isEnabled: true, hasTapAction: true, isFocusable: true));
+      expect(t.getSemantics(find.text('Closed')), isSemantics(label: 'Closed', isButton: true, isEnabled: false, hasTapAction: false));
+      expect(t.getSemantics(find.byType(MangaToggle)), isSemantics(label: 'Wind', hasToggledState: true, isToggled: false, hasTapAction: true));
       await t.sendKeyEvent(LogicalKeyboardKey.tab);
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(n, 1);

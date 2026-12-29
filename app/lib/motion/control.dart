@@ -100,7 +100,7 @@ List<Act> run(double at, double seconds, double from, double to) => [
 
 /// What happens at which second, and the moments worth a picture.
 class Film {
-  const Film(this.data, {this.acts = const [], this.shots = const [0, .15, .25, .35, .55, .95], this.size = const Size(240, 180), this.width, this.start, this.show});
+  const Film(this.data, {this.acts = const [], this.shots = const [0, .15, .25, .35, .55, .95], this.size = const Size(240, 180), this.width, this.start, this.pose, this.show});
 
   /// What the control is given, made again whenever the toy changes.
   final Object Function(Toy toy) data;
@@ -111,6 +111,9 @@ class Film {
   final Size size;
   final double? width;
   final void Function(Toy toy)? start;
+
+  /// How it stands in the settings and the gallery until somebody touches it, like a bar that is half full.
+  final void Function(Toy toy)? pose;
 
   /// For what opens over the page (a dialog, a menu, a note): builds the thing to press, which opens it with the
   /// app's own functions.

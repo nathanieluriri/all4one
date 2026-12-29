@@ -10,6 +10,7 @@ final mangaProgress = Control(
   film: Film(
     (toy) => ProgressData(toy.value, label: 'Making speech', done: 'Ready', height: 30, role: toy.role == FxRole.read ? FxRole.read : toy.role),
     acts: run(0, 6, 0, 1),
+    pose: (toy) => toy.value = .62,
     shots: const [.6, 1.6, 2.8, 4.2, 5.6, 6.35, 6.5, 6.7, 7, 7.6],
     size: const Size(290, 270),
     width: 220,
@@ -178,7 +179,7 @@ class _MangaProgressState extends State<MangaProgress> with FxControl {
       final way = polar(i / 7 * tau + rnd(.5), 1);
       f.puff(end + Offset(way.dx * 70 - 70, way.dy * 34) * u, size: rnd(8, 13), n: 4, v: Offset(way.dx * 46, way.dy * 30 - 8) * u, life: rnd(.6, 1));
     }
-    front.sfx('don', Offset(w / 2 - 26 * u, -62 * u), size: 170 * max(.6, u), life: 1.05);
+    if (_roomy) front.sfx('don', Offset(w / 2 - 26 * u, -62 * u), size: 170 * max(.6, u), life: 1.05);
   }
 
   void _paintBar(Canvas c, Size size) {
