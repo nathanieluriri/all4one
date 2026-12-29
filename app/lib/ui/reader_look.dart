@@ -1,3 +1,4 @@
+import '../data/lang.dart';
 import '../data/settings.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -24,8 +25,8 @@ class PageInk {
   };
 }
 
-const pageThemes = {'app': 'Same as the app', 'light': 'Light', 'sepia': 'Sepia', 'dark': 'Dark', 'black': 'True black'};
-const readerFonts = {'Reddit Sans': 'Reddit Sans', 'Literata': 'Literata', 'Atkinson Hyperlegible': 'Atkinson Hyperlegible', 'book': 'The book\'s own style'};
+Map<String, String> get pageThemes => {'app': t('look.sameAsApp'), 'light': t('look.light'), 'sepia': t('look.sepia'), 'dark': t('look.dark'), 'black': t('look.trueBlack')};
+Map<String, String> get readerFonts => {'Reddit Sans': 'Reddit Sans', 'Literata': 'Literata', 'Atkinson Hyperlegible': 'Atkinson Hyperlegible', 'book': t('look.ownStyle')};
 
 /// What the page looks like with the settings as they are.
 class LookPreview extends StatelessWidget {
@@ -42,7 +43,7 @@ class LookPreview extends StatelessWidget {
         border: Border.all(color: context.c.lineStrong),
       ),
       child: Text(
-        'Call me Ishmael. Some years ago, never mind how long precisely, having little or no money in my purse, I thought I would sail about a little.',
+        t('look.sample'),
         textAlign: s.readerJustify ? TextAlign.justify : TextAlign.start,
         style: TextStyle(
           fontFamily: s.readerFont == 'book' ? 'Literata' : s.readerFont,
@@ -72,7 +73,7 @@ class LookControls extends StatelessWidget {
           children: [
             SizedBox(
               width: 92,
-              child: Text(name, style: T.bodyM.copyWith(color: c.text2)),
+              child: Padding(padding: const EdgeInsets.only(right: 6), child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(name, style: T.bodyM.copyWith(color: c.text2)))),
             ),
             Expanded(
               child: A4Slider(value: v.clamp(min, max), min: min, max: max, steps: steps, label: name, say: say, onChanged: set),
@@ -95,7 +96,7 @@ class LookControls extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Row(
               children: [
-                for (final (k, name) in const [('app', 'App'), ('light', 'Light'), ('sepia', 'Sepia'), ('dark', 'Dark'), ('black', 'Black')])
+                for (final (k, name) in [('app', t('look.app')), ('light', t('look.light')), ('sepia', t('look.sepia')), ('dark', t('look.dark')), ('black', t('look.black'))])
                   Expanded(
                     child: Tap(
                       radius: 12,
@@ -115,7 +116,7 @@ class LookControls extends StatelessWidget {
                             ),
                             child: Text('Aa', style: T.titleM.copyWith(color: PageInk.of(context, k).text)),
                           ),
-                          Text(name, style: T.labelM.copyWith(color: s.readerTheme == k ? c.text : c.text2)),
+                          FittedBox(fit: BoxFit.scaleDown, child: Text(name, style: T.labelM.copyWith(color: s.readerTheme == k ? c.text : c.text2))),
                         ],
                       ),
                     ),
@@ -124,31 +125,31 @@ class LookControls extends StatelessWidget {
             ),
           ),
           A4Row(
-            'Font',
+            t('look.font'),
             icon: A4Icons.type,
             value: readerFonts[s.readerFont],
             onTap: () async {
-              final v = await pickOne(context, 'Font', readerFonts, s.readerFont);
+              final v = await pickOne(context, t('look.font'), readerFonts, s.readerFont);
               if (v != null) s.set('readerFont', v);
             },
           ),
-          line('Size', (v) => '${v.round()}', s.readerSize, 12, 36, 24, (v) => s.set('readerSize', v.roundToDouble())),
-          line('Line height', (v) => v.toStringAsFixed(2), s.readerLine, 1.2, 2.2, 20, (v) => s.set('readerLine', double.parse(v.toStringAsFixed(2)))),
-          line('Paragraphs', (v) => '${(v * 100).round()}%', s.readerGap, 0, 2, 8, (v) => s.set('readerGap', v)),
-          line('Margins', (v) => '${v.round()}', s.readerMargin, 8, 72, 16, (v) => s.set('readerMargin', v)),
+          line(t('look.size'), (v) => '${v.round()}', s.readerSize, 12, 36, 24, (v) => s.set('readerSize', v.roundToDouble())),
+          line(t('look.lineHeight'), (v) => v.toStringAsFixed(2), s.readerLine, 1.2, 2.2, 20, (v) => s.set('readerLine', double.parse(v.toStringAsFixed(2)))),
+          line(t('look.paragraphs'), (v) => '${(v * 100).round()}%', s.readerGap, 0, 2, 8, (v) => s.set('readerGap', v)),
+          line(t('look.margins'), (v) => '${v.round()}', s.readerMargin, 8, 72, 16, (v) => s.set('readerMargin', v)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-            child: Seg(const {PageStyle.paged: 'Pages', PageStyle.scroll: 'Scroll'}, s.readerStyle, (v) => s.set('readerStyle', v.name)),
+            child: Seg({PageStyle.paged: t('look.pages'), PageStyle.scroll: t('look.scroll')}, s.readerStyle, (v) => s.set('readerStyle', v.name)),
           ),
           A4Row(
-            'Even edges',
+            t('look.evenEdges'),
             icon: A4Icons.fileText,
-            sub: 'Stretches lines to the same width',
+            sub: t('look.evenEdgesSub'),
             on: s.readerJustify,
             onTap: () => s.set('readerJustify', !s.readerJustify),
           ),
           if (MediaQuery.sizeOf(context).width >= Gap.wide)
-            A4Row('Two pages when wide', icon: A4Icons.columns2, on: s.readerTwoPage, onTap: () => s.set('readerTwoPage', !s.readerTwoPage)),
+            A4Row(t('look.twoPages'), icon: A4Icons.columns2, on: s.readerTwoPage, onTap: () => s.set('readerTwoPage', !s.readerTwoPage)),
         ],
       );
     },

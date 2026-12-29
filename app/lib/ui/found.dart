@@ -13,7 +13,8 @@ import 'widgets.dart';
 class Hit<P> {
   const Hit(this.place, this.before, this.match, this.after, this.where);
   final P place;
-  final String before, match, after, where;
+  final String before, match, after;
+  final String Function() where;
 }
 
 /// Words that are looked for, and every place found so far. The search goes on
@@ -40,7 +41,7 @@ class Found<P> extends ChangeNotifier {
     for (final m in pattern(words).allMatches(text)) {
       if (stop) return;
       final (before, after) = around(text, m.start, m.end);
-      hits.add(Hit(place(m), clean(before), clean(m[0]!), clean(after), where(m)));
+      hits.add(Hit(place(m), clean(before), clean(m[0]!), clean(after), () => where(m)));
     }
   }
 
@@ -261,7 +262,7 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
-                    Text(h.where, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text3)),
+                    Text(h.where(), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.bodyS.copyWith(color: c.text3)),
                   ]),
                 ),
               );

@@ -13,6 +13,7 @@ import '../audio/sentences.dart';
 import '../audio/sound.dart';
 import '../buddy/buddy.dart' show Beat, buddyOnReel, speciesOf;
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/pairing.dart';
@@ -55,7 +56,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   Item get item => widget.item;
   Library get lib => app.lib;
   Document? _doc;
-  String? _problem;
+  Object? _problem;
 
   /// The first word on the page: section and offset.
   int _s = 0, _o = 0;
@@ -116,10 +117,10 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       setState(() => _doc = d);
       if (app.settings.readerAwake) stayAwake(true);
     } on LockedFile catch (e) {
-      setState(() => _problem = '$e');
+      setState(() => _problem = e);
     } on Object catch (e) {
       debugPrint('open ${item.id}: $e');
-      setState(() => _problem = 'This book couldn\'t be opened. The file may be damaged.');
+      setState(() => _problem = e);
     }
     _marked();
     if (_doc == null || !mounted) return;
@@ -645,7 +646,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
 
   Future<void> _follow(int from, String href) async {
     if (RegExp('^(https?|mailto):').hasMatch(href)) {
-      if (await confirm(context, title: 'Open this link?', body: href, yes: 'Open')) await launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
+      if (await confirm(context, title: t('reader.openLink'), body: href, yes: t('common.open'))) await launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
       return;
     }
     final d = _doc!;
@@ -664,13 +665,13 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
           shrinkWrap: true,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           children: [
-            Text('Note', style: T.titleL.copyWith(color: context.c.text)),
+            Text(t('marks.note'), style: T.titleL.copyWith(color: context.c.text)),
             const SizedBox(height: 12),
             Text(b.text, style: T.bodyL.copyWith(color: context.c.text2)),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
-              child: A4Button('Go there', () => Navigator.pop(context, true), look: Look.text),
+              child: A4Button(t('reader.goThere'), () => Navigator.pop(context, true), look: Look.text),
             ),
           ],
         ),
@@ -678,7 +679,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       if (go != true) return;
     }
     _goTo(s, o);
-    showNote('Went to ${chapterName(d.chapters.isEmpty ? 'the note' : d.chapters[d.chapterAt(s, o)].title, 0)}', action: 'Back', onAction: _return);
+    showNote(d.chapters.isEmpty ? t('reader.wentToNote') : t('reader.wentTo', {'chapter': chapterName(d.chapters[d.chapterAt(s, o)].title, 0)}), action: t('common.back'), onAction: _return);
   }
 
   void _return() {
@@ -689,7 +690,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
 
   void _copy() {
     Clipboard.setData(ClipboardData(text: _words(_sel!)));
-    showNote('Copied');
+    showNote(t('reader.copied'));
     setState(_unselect);
   }
 
@@ -732,7 +733,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     final set = app.settings, c = context.c;
     final ink = PageInk.of(context, set.readerTheme);
     if (_problem != null) {
-      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.fileText, 'Couldn\'t open this book', _problem!)]);
+      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.fileText, t('reader.wontOpenTitle'), _problem is LockedFile ? '$_problem' : t('reader.wontOpen'))]);
     }
     final d = _doc;
     if (d == null) return ColoredBox(color: ink.paper, child: const SizedBox.expand());
@@ -924,7 +925,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                                 const SizedBox(width: 12),
                                 Text(
                                   paged && left != null && !front
-                                      ? '${left <= 0 ? 'Last page' : '${many(left, 'page')} left'} · ${percent(progress)}'
+                                      ? '${left <= 0 ? t('reader.lastPage') : t('reader.pagesLeft', {'n': left})} · ${percent(progress)}'
                                       : percent(progress),
                                   style: T.bodyS.copyWith(color: ink.quiet),
                                 ),
@@ -961,7 +962,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                 show: _chrome,
                 title: item.title,
                 sub: name,
-                actions: [IconBtn(A4Icons.search, 'Find words', () => _contents(search: true))],
+                actions: [IconBtn(A4Icons.search, t('reader.findWords'), () => _contents(search: true))],
                 marked: _bookmark != null,
                 onMark: _toggleBookmark,
                 value: slide,
@@ -982,12 +983,12 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                 },
                 onNext: chapter + 1 < d.chapters.length ? () => _goTo(d.chapters[chapter + 1].a, d.chapters[chapter + 1].b) : null,
                 tools: [
-                  Tool(A4Icons.list, 'Contents', _contents),
-                  Tool(A4Icons.type, 'Text', () => openSheet<void>(context, (_) => const _LookSheet(), tall: true), tip: 'Text and page'),
-                  Tool(A4Icons.headphones, 'Listen', _listen, color: c.listenText, tip: audio != null ? 'Listen from here' : 'Read aloud'),
-                  Tool(A4Icons.highlighter, 'Saved', _openMarks, tip: 'Saved highlights and bookmarks'),
+                  Tool(A4Icons.list, t('reader.contents'), _contents),
+                  Tool(A4Icons.type, t('reader.text'), () => openSheet<void>(context, (_) => const _LookSheet(), tall: true), tip: t('look.title')),
+                  Tool(A4Icons.headphones, t('reader.listen'), _listen, color: c.listenText, tip: audio != null ? t('reader.listenFromHere') : t('reader.readAloud')),
+                  Tool(A4Icons.highlighter, t('reader.saved'), _openMarks, tip: t('reader.savedTip')),
                   if (canFullScreen)
-                    Tool(A4Icons.maximize, 'Full screen', () {
+                    Tool(A4Icons.maximize, t('reader.fullScreen'), () {
                       toggleFullScreen();
                       setState(() => _chrome = false);
                     }),
@@ -1042,14 +1043,14 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                   Builder(
                     builder: (context) => IconBtn(
                       A4Icons.ellipsisVertical,
-                      'More options',
+                      t('common.moreOptions'),
                       () => openMenu(context, [
-                        MenuItem('Contents', A4Icons.list, _contents),
-                        MenuItem('Find words', A4Icons.search, () => _contents(search: true)),
-                        MenuItem('Text and page', A4Icons.type, () => openSheet<void>(this.context, (_) => const _LookSheet(), tall: true)),
-                        MenuItem('Reading buddy', A4Icons.sparkles, () => openBuddies(this.context)),
-                        MenuItem('Highlights and bookmarks', A4Icons.highlighter, _openMarks),
-                        MenuItem('Stop reading aloud', A4Icons.x, _hush),
+                        MenuItem(t('reader.contents'), A4Icons.list, _contents),
+                        MenuItem(t('reader.findWords'), A4Icons.search, () => _contents(search: true)),
+                        MenuItem(t('look.title'), A4Icons.type, () => openSheet<void>(this.context, (_) => const _LookSheet(), tall: true)),
+                        MenuItem(t('common.readingBuddy'), A4Icons.sparkles, () => openBuddies(this.context)),
+                        MenuItem(t('marks.title'), A4Icons.highlighter, _openMarks),
+                        MenuItem(t('reader.stopAloud'), A4Icons.x, _hush),
                       ]),
                       color: c.text2,
                     ),
@@ -1090,7 +1091,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   void _finished() {
     if (!_atEnd(_doc!)) return;
     _save();
-    showNote('That was the last page of ${item.title}', action: 'Close', onAction: () => Navigator.maybePop(context));
+    showNote(t('reader.finished', {'title': item.title}), action: t('common.close'), onAction: () => Navigator.maybePop(context));
   }
 
   Widget _selection(BuildContext context) {
@@ -1120,15 +1121,15 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       },
       onNote: () async {
         final o = _open;
-        final t = await askText(context, 'Note', text: o?.note ?? '', lines: 6);
-        if (t == null) return;
+        final note = await askText(context, t('marks.note'), text: o?.note ?? '', lines: 6);
+        if (note == null) return;
         if (o != null) {
           o
-            ..note = t
+            ..note = note
             ..updatedAt = clock();
           lib.putSaved(o);
         } else {
-          _keep(0, note: t);
+          _keep(0, note: note);
         }
         setState(_unselect);
       },
@@ -1148,7 +1149,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
 class _LookSheet extends StatelessWidget {
   const _LookSheet();
   @override
-  Widget build(BuildContext context) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: const [SheetTitle('Text and page'), LookControls()]);
+  Widget build(BuildContext context) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [SheetTitle(t('look.title')), const LookControls()]);
 }
 
 /// Taps, holds and mouse drags over a page. Swipes stay with the pager.

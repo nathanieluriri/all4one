@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../data/lang.dart';
 import '../motion/stage.dart' show QuietPage;
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
@@ -40,7 +41,7 @@ class ReaderChrome extends StatelessWidget {
     this.rtl = false,
     this.lift = 0,
     this.bottom = true,
-    this.step = 'chapter',
+    this.byPage = false,
   });
   final bool show, marked, rtl, bottom;
   final String title, sub;
@@ -52,8 +53,8 @@ class ReaderChrome extends StatelessWidget {
   final String? left, right;
   final double lift;
 
-  /// What the arrows beside the slider skip.
-  final String step;
+  /// Whether the arrows beside the slider go by pages, and not by chapters.
+  final bool byPage;
 
   @override
   Widget build(BuildContext context) {
@@ -70,8 +71,9 @@ class ReaderChrome extends StatelessWidget {
             child: ExcludeSemantics(excluding: !show, child: ExcludeFocus(excluding: !show, child: w)),
           ),
         );
+    final before = byPage ? t('reader.previousPage') : t('reader.previousChapter'), after = byPage ? t('reader.nextPage') : t('reader.nextChapter');
     final slider = Row(children: [
-      _Side(rtl ? A4Icons.skipForward : A4Icons.skipBack, rtl ? 'Next $step' : 'Previous $step', rtl ? onNext : onPrevious, glass),
+      _Side(rtl ? A4Icons.skipForward : A4Icons.skipBack, rtl ? after : before, rtl ? onNext : onPrevious, glass),
       const SizedBox(width: 8),
       Expanded(
         child: Container(
@@ -89,8 +91,8 @@ class ReaderChrome extends StatelessWidget {
                   min: 0,
                   max: count > 1 ? count - 1 : 1,
                   steps: count > 1 && count < 5000 ? count - 1 : null,
-                  label: 'Page',
-                  say: (v) => '${v.round() + 1} of $count',
+                  label: t('reader.page'),
+                  say: (v) => t('reader.placeOf', {'n': v.round() + 1, 'count': count}),
                   onChanged: onSlide == null ? null : (v) => onSlide!(v.round()),
                   onEnd: onSlideEnd == null ? null : (v) => onSlideEnd!(v.round()),
                 ),
@@ -102,7 +104,7 @@ class ReaderChrome extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 8),
-      _Side(rtl ? A4Icons.skipBack : A4Icons.skipForward, rtl ? 'Previous $step' : 'Next $step', rtl ? onPrevious : onNext, glass),
+      _Side(rtl ? A4Icons.skipBack : A4Icons.skipForward, rtl ? before : after, rtl ? onPrevious : onNext, glass),
     ]);
     return QuietPage(hidden: !show, child: Stack(children: [
       if (bottom) Positioned(left: 0, top: 0, child: NoteLift(show ? 136 + lift : 64 + lift)),
@@ -116,7 +118,7 @@ class ReaderChrome extends StatelessWidget {
             padding: EdgeInsets.only(top: pad.top),
             child: TopBar(title, sub: sub, actions: [
               ...actions,
-              if (onMark != null) IconBtn(A4Icons.bookmark, marked ? 'Take the bookmark off' : 'Bookmark this page', onMark, filled: marked, color: marked ? c.accent : null),
+              if (onMark != null) IconBtn(A4Icons.bookmark, marked ? t('reader.unmarkPage') : t('reader.markPage'), onMark, filled: marked, color: marked ? c.accent : null),
             ]),
           ),
           -1,
@@ -169,7 +171,7 @@ class _ToolBtn extends StatelessWidget {
           A4Icon(t.icon, size: 22, color: t.color ?? c.icon),
           const SizedBox(height: 4),
           ExcludeSemantics(
-            child: FittedBox(fit: BoxFit.scaleDown, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Text(t.label, maxLines: 1, style: T.labelS.copyWith(color: t.color ?? c.text2, letterSpacing: 0, fontWeight: FontWeight.w500)))),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: FittedBox(fit: BoxFit.scaleDown, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Text(t.label, maxLines: 1, style: T.labelS.copyWith(color: t.color ?? c.text2, letterSpacing: 0, fontWeight: FontWeight.w500))))),
           ),
         ]),
       ),

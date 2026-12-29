@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../reader/layout.dart' show codeFonts;
 import '../reader/pdf_script.dart';
@@ -257,24 +258,24 @@ class ReflowState extends State<Reflow> {
                 width: wide,
                 child: FutureBuilder(
                   future: _text(doc, i),
-                  builder: (context, t) => Padding(
+                  builder: (context, read) => Padding(
                     padding: const EdgeInsets.only(bottom: 28),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Row(children: [
-                          Text('Page ${i + 1}', style: T.labelM.copyWith(color: ink.quiet)),
+                          Text(t('common.page', {'n': i + 1}), style: T.labelM.copyWith(color: ink.quiet)),
                           if (widget.ribbons.contains(i)) Padding(padding: const EdgeInsets.only(left: 6), child: A4Icon(A4Icons.bookmark, size: 16, filled: true, color: ink.link)),
                           const SizedBox(width: 12),
                           Expanded(child: Container(height: 1, color: ink.quiet.withValues(alpha: .25))),
                         ]),
                       ),
-                      if (!t.hasData)
+                      if (!read.hasData)
                         const SizedBox(height: 400)
-                      else if (t.data!.isEmpty)
+                      else if (read.data!.isEmpty)
                         AspectRatio(aspectRatio: doc.pages[i].width / doc.pages[i].height, child: PdfPageView(document: doc, pageNumber: i + 1, decoration: const BoxDecoration()))
                       else
-                        for (final b in t.data!.map((b) => b.looks == Looks.code ? _wrapped(b, columns) : b))
+                        for (final b in read.data!.map((b) => b.looks == Looks.code ? _wrapped(b, columns) : b))
                           Padding(
                             padding: EdgeInsets.only(bottom: style.fontSize! * (b.looks == Looks.row ? .1 : .55 * s.readerGap), top: b.heading ? style.fontSize! * .5 : 0),
                             child: _Para(

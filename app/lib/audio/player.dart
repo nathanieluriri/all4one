@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:media_kit/media_kit.dart' as mk;
 
 import '../data/fmt.dart' as fmt;
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/pairing.dart';
@@ -41,7 +43,10 @@ class Player extends Sound {
   @override
   bool playing = false;
   bool loading = false;
-  String? problem;
+  String? _problem;
+
+  /// What went wrong, for the reader.
+  String? get problem => _problem == null ? null : t(_problem!);
   @override
   double speed = 1;
   double boost = 0;
@@ -76,16 +81,16 @@ class Player extends Sound {
   @override
   String get heading => (text ?? item)?.title ?? '';
   @override
-  String get line => 'Chapter ${chapterIndex + 1} · ${fmt.timer(chapterLengthMs - chapterMs)} left';
+  String get line => t('player.chapterLeft', {'n': chapterIndex + 1, 'time': fmt.timer(chapterLengthMs - chapterMs)});
   @override
   double get part => chapterMs / chapterLengthMs;
 
   /// Shown on the sleep button.
   String? get sleepLabel {
     if (sleep == null) return null;
-    if (sleep!.chapter) return 'End of ch.';
+    if (sleep!.chapter) return t('player.sleepChapterShort');
     final left = _sleepAt!.difference(DateTime.now());
-    return left.inSeconds < 60 ? '${max(0, left.inSeconds)}s' : '${(left.inSeconds / 60).ceil()} min';
+    return left.inSeconds < 60 ? t('player.sleepSeconds', {'n': max(0, left.inSeconds)}) : t('player.sleepMinutes', {'n': (left.inSeconds / 60).ceil()});
   }
 
   Future<mk.Player> _engine() async {
@@ -112,7 +117,8 @@ class Player extends Sound {
         if (v) _ended();
       }),
       p.stream.error.listen((e) {
-        problem = e;
+        debugPrint('player: $e');
+        _problem = 'player.wontPlay';
         loading = false;
         notifyListeners();
       }),
@@ -139,7 +145,7 @@ class Player extends Sound {
     speed = (audio.extra['speed'] as num?)?.toDouble() ?? settings.speed;
     boost = (audio.extra['boost'] as num?)?.toDouble() ?? settings.boost;
     skipSilence = settings.skipSilence;
-    problem = null;
+    _problem = null;
     _sitting = Sitting(lib, audio, Act.listen, () => progress);
     setSleep(Sleep.parse(settings.sleep));
     notifyListeners();
@@ -165,7 +171,7 @@ class Player extends Sound {
 
   Future<void> _load({required bool play}) async {
     if (_tracks.isEmpty) {
-      problem = 'The audio file is missing';
+      _problem = 'player.missing';
       notifyListeners();
       return;
     }
@@ -174,7 +180,7 @@ class Player extends Sound {
     final t = _tracks[_track];
     final path = lib.path(item!, t.file);
     if (!File(path).existsSync()) {
-      problem = 'The audio file is missing';
+      _problem = 'player.missing';
       notifyListeners();
       return;
     }
