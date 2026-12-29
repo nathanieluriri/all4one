@@ -12,11 +12,11 @@ final Control mangaSelect = Control(
   skins: [Skin<MenuData>(MangaSelect.new)],
   film: Film(
     (_) => 0,
-    acts: [...tap(.05, y: .11, hold: .05), ...tap(1.6, y: .7, hold: .05)],
+    acts: [...tap(.05, y: .28, hold: .05), ...tap(1.6, y: .575, hold: .05)],
     shots: const [0, .12, .15, .19, .24, .3, .4, .6, 1.4, 1.68, 1.78, 1.84, 1.95, 2.15],
     size: const Size(320, 350),
-    show: (context, toy) => Padding(
-      padding: const EdgeInsets.only(bottom: 150),
+    show: (context, toy) => Align(
+      alignment: const Alignment(0, -.5),
       child: Opener('Sort by', (context, from) => Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: mangaSelect, from: from, role: toy.role, items: [MenuItem('Last opened', A4Icons.clock, () {}), MenuItem('Title', A4Icons.type, () {}), MenuItem('Delete', A4Icons.trash2, () {}, danger: true)]))),
     ),
   ),

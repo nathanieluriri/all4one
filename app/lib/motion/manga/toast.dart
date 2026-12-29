@@ -13,11 +13,11 @@ final Control mangaToast = Control(
     (toy) => NoteData('Saved to your library', action: 'Open', onAction: () => toy.on = false, leaving: toy.leaving, close: () => toy.on = false, role: toy.role),
     acts: [...tap(.05, y: .15, hold: .05), ...tap(2, y: .15, hold: .05)],
     shots: const [.1, .16, .2, .25, .3, .36, .45, .6, .9, 1.4, 2.12, 2.18, 2.26],
-    size: const Size(340, 220),
+    size: const Size(340, 260),
     width: 300,
     show: (context, toy) => Column(mainAxisSize: MainAxisSize.min, children: [
       A4Button(toy.on ? 'Send it off' : 'Show a note', look: Look.text, () => toy.on = !toy.on),
-      const SizedBox(height: 24),
+      const SizedBox(height: 12),
       SizedBox(
         height: 72,
         child: Leaving(
