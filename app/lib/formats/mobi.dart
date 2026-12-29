@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../data/lang.dart';
 import 'book.dart';
 import 'zip.dart';
 
 class _Head {
   _Head(Uint8List r) : _r = r, _v = ByteData.sublistView(r) {
-    if (r.length < 32 || latin1.decode(r.sublist(16, 20)) != 'MOBI') throw const FormatException('Not a Kindle book');
+    if (r.length < 32 || latin1.decode(r.sublist(16, 20)) != 'MOBI') throw BadFile.damaged('no Kindle book');
   }
   final Uint8List _r;
   final ByteData _v;
@@ -99,7 +100,7 @@ class MobiBook extends RawBook {
     final v = ByteData.sublistView(file);
     if (file.length < 80 || latin1.decode(file.sublist(60, 68)) != 'BOOKMOBI') {
       if (file.length > 4 && latin1.decode(file.sublist(0, 4)) == 'TPZ0') throw const LockedFile();
-      throw const FormatException('Not a Kindle book');
+      throw BadFile.damaged('no Kindle book');
     }
     final n = v.getUint16(76);
     final at = [for (var i = 0; i < n; i++) v.getUint32(78 + i * 8), file.length];
@@ -140,7 +141,7 @@ class MobiBook extends RawBook {
 
     final raw = _text();
     h.version >= 8 ? _readNew(raw) : _readOld(raw);
-    if (sections.isEmpty) throw const FormatException('This book has no text');
+    if (sections.isEmpty) throw BadFile(t('import.noText'));
   }
 
   static String? _names(List<Uint8List>? names, _Head h) => names
@@ -156,7 +157,7 @@ class MobiBook extends RawBook {
       1 => (b) => b,
       2 => _palmDoc,
       17480 => _Huff(_rec(_head.huff), [for (var i = 1; i < _head.huffCount; i++) _rec(_head.huff + i)]).unpack,
-      _ => throw const FormatException('Unknown Kindle compression'),
+      _ => throw BadFile.damaged('unknown Kindle compression'),
     };
     final flags = _head.trailing == 0xffffffff ? 0 : _head.trailing;
     for (var i = 1; i <= _head.textRecords && _base + i < _records.length; i++) {
@@ -207,7 +208,7 @@ class MobiBook extends RawBook {
   (List<_Row>, Map<int, String>) _index(int at) {
     final main = _rec(at);
     final v = ByteData.sublistView(main);
-    if (latin1.decode(main.sublist(0, 4)) != 'INDX') throw const FormatException('Damaged index');
+    if (latin1.decode(main.sublist(0, 4)) != 'INDX') throw BadFile.damaged('Kindle index');
     final tagx = v.getUint32(4), count = v.getUint32(24), strings = v.getUint32(52);
     final tagxLen = v.getUint32(tagx + 4), controls = v.getUint32(tagx + 8);
     final table = [for (var p = tagx + 12; p + 4 <= tagx + tagxLen; p += 4) main.sublist(p, p + 4)];
@@ -504,7 +505,7 @@ class MobiBook extends RawBook {
 class _Huff {
   _Huff(Uint8List huff, List<Uint8List> cdics) {
     final v = ByteData.sublistView(huff);
-    if (latin1.decode(huff.sublist(0, 4)) != 'HUFF') throw const FormatException('Damaged Kindle text');
+    if (latin1.decode(huff.sublist(0, 4)) != 'HUFF') throw BadFile.damaged('Kindle text');
     final a = v.getUint32(8), b = v.getUint32(12);
     _quick = [for (var i = 0; i < 256; i++) v.getUint32(a + i * 4)];
     _min = [0, for (var i = 0; i < 32; i++) v.getUint32(b + i * 8)];

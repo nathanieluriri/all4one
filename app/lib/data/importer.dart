@@ -15,6 +15,7 @@ import '../formats/open_book.dart';
 import '../formats/unpack.dart';
 import '../formats/zip.dart' show naturalCompare;
 import '../platform/work.dart';
+import 'lang.dart';
 import 'library.dart';
 import 'models.dart';
 
@@ -70,12 +71,12 @@ class Importer {
               return;
             }
             state.value = ImportState(i, jobs.length, j.name);
-            progress?.call(i / jobs.length, 'Book ${i + 1} of ${jobs.length}');
+            progress?.call(i / jobs.length, t('import.bookOf', {'n': i + 1, 'all': jobs.length}));
             await _one(j, move, report);
           }
         }
 
-        await (_big(jobs) ? Work.run('Adding books', all, about: this, onStop: (_) => stop()) : all());
+        await (_big(jobs) ? Work.run(() => t('import.adding'), all, about: this, onStop: (_) => stop()) : all());
       } finally {
         state.value = null;
         done.complete(report);
@@ -200,10 +201,10 @@ class Importer {
           'mobi' => 'mobi',
           _ => null,
         };
-        if (real == null) throw FormatException(_unsupported(fmt));
+        if (real == null) throw BadFile(_unsupported(fmt));
         fmt = real;
       }
-      if (await File(source).length() == 0) throw const FormatException('This file is empty');
+      if (await File(source).length() == 0) throw BadFile(t('import.empty'));
       final hash = await fingerprint(source) + (job.files.length > 1 ? ':${job.files.length}' : '');
       final same = lib.everything.where((i) => i.hash == hash).firstOrNull;
       if (same != null) {
@@ -233,25 +234,25 @@ class Importer {
       _pair(item, report);
     } on LockedFile catch (e) {
       report.failed.add((job.name, '$e'));
-    } on FormatException catch (e) {
+    } on BadFile catch (e) {
       report.failed.add((job.name, e.message));
     } on FileSystemException catch (e) {
       final full = const {28, 112, 122}.contains(e.osError?.errorCode);
-      report.failed.add((job.name, full ? 'There is not enough space on this device' : 'This file couldn\'t be read'));
+      report.failed.add((job.name, t(full ? 'import.noSpace' : 'import.unreadable')));
     } on Object catch (e) {
       debugPrint('import ${job.name}: $e');
-      report.failed.add((job.name, 'This file is damaged or not what its name says'));
+      report.failed.add((job.name, t('import.damaged')));
     } finally {
       if (lib[id] == null && dir.existsSync()) await dir.delete(recursive: true);
     }
   }
 
   static String _unsupported(String fmt) => switch (fmt) {
-    'acsm' => 'This is an Adobe download ticket, not a book. Locked store files can\'t be opened here',
-    'kfx' || 'azw4' || 'aax' || 'aa' => 'This file is locked by its store, so it can\'t be opened here',
-    'doc' => 'Old Word files aren\'t supported. Save it as DOCX first',
-    '' => 'This kind of file isn\'t supported',
-    _ => '${fmt.toUpperCase()} files aren\'t supported',
+    'acsm' => t('import.acsm'),
+    'kfx' || 'azw4' || 'aax' || 'aa' => t('import.locked'),
+    'doc' => t('import.oldWord'),
+    '' => t('import.unknownKind'),
+    _ => t('import.unsupported', {'format': fmt.toUpperCase()}),
   };
 
   static Future<void> _take(String from, String to, bool move) async {
@@ -295,13 +296,13 @@ class Importer {
         heads.add((i, book.sections[i].title ?? doc.blocks.where((b) => b.kind == BlockKind.heading).firstOrNull?.text));
         if (i % 4 == 3) await Future<void>.delayed(Duration.zero);
       }
-      if (lens.fold(0, (a, b) => a + b) < 2) throw const FormatException('There is no text in this book');
+      if (lens.fold(0, (a, b) => a + b) < 2) throw BadFile(t('import.noText'));
       item.extra['lens'] = lens;
       final toc = book.toc.where((t) => t.section < lens.length).toList();
       final list = <Chapter>[];
-      for (final (i, t) in toc.indexed) {
-        final leaf = i + 1 >= toc.length || toc[i + 1].depth <= t.depth;
-        list.add(Chapter(t.title, t.section, t.anchor == null ? 0 : anchors[(t.section, t.anchor!)]!, depth: leaf ? t.depth : -1 - t.depth));
+      for (final (i, e) in toc.indexed) {
+        final leaf = i + 1 >= toc.length || toc[i + 1].depth <= e.depth;
+        list.add(Chapter(e.title, e.section, e.anchor == null ? 0 : anchors[(e.section, e.anchor!)]!, depth: leaf ? e.depth : -1 - e.depth));
       }
       if (list.where((c) => c.depth >= 0).length < 2) {
         list
@@ -326,13 +327,13 @@ class Importer {
     try {
       doc = await PdfDocument.openFile(p.join(dir, item.file));
     } on PdfPasswordException {
-      throw const FormatException('This PDF has a password. Save a copy without it first');
+      throw BadFile(t('import.pdfPassword'));
     } on PdfException {
-      throw const FormatException('This PDF is damaged');
+      throw BadFile(t('import.pdfDamaged'));
     }
     try {
       item.units = doc.pages.length;
-      if (item.units == 0) throw const FormatException('There are no pages in this PDF');
+      if (item.units == 0) throw BadFile(t('import.pdfNoPages'));
       final page = await doc.pages.first.ensureLoaded();
       final h = (480 * page.height / page.width).round();
       final img = await page.render(fullWidth: 480, fullHeight: h.toDouble(), width: 480, height: h, backgroundColor: 0xffffffff);
@@ -401,7 +402,7 @@ class Importer {
     Uint8List? cover;
     for (final (i, (path, info)) in read.indexed) {
       if (info.durationMs <= 0) info.durationMs = await measure?.call(path) ?? 0;
-      if (info.durationMs <= 0) throw const FormatException('The length of this audio couldn\'t be read');
+      if (info.durationMs <= 0) throw BadFile(t('import.audioNoLength'));
       final name = read.length == 1 ? 'audio.${extOf(path)}' : '${'${i + 1}'.padLeft(4, '0')}.${extOf(path)}';
       if (i == 0) item.file = name;
       await _take(path, p.join(dir, name), move);

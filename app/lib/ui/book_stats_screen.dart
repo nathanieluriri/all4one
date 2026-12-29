@@ -1,4 +1,5 @@
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/stats.dart';
 import '../platform/files.dart';
@@ -24,35 +25,35 @@ class BookStatsScreen extends StatelessWidget {
       final c = context.c, s = BookStats(app.lib, i);
       final audio = app.lib.audioOf(i), both = audio != null && audio != i, date$ = app.settings.dateFormat;
       final paged = i.kind == Kind.pdf || i.kind == Kind.comic;
-      final sessions = s.sessions == 0 ? 'None yet' : '${s.sessions} · avg ${span(s.average)}';
+      final sessions = s.sessions == 0 ? t('stats.noneYet') : t('stats.book.sessions', {'n': s.sessions, 'time': span(s.average)});
       String at(double speed) => span((s.leftListenMs / 1000 / speed).round());
-      final unit = paged ? 'Page' : 'Chapter';
-      final here = i.status == Status.want ? 'Not started' : '${i.unit + 1} of ${i.units}';
-      final pace = s.leftReading == null ? 'Too early' : span(s.leftReading!);
+      final unit = t(paged ? 'stats.book.page' : 'stats.book.chapter');
+      final here = i.status == Status.want ? t('common.notStarted') : t('stats.book.spot', {'n': i.unit + 1, 'all': i.units});
+      final pace = s.leftReading == null ? t('stats.book.tooEarly') : span(s.leftReading!);
       final figures = both
-          ? [Figure(pace, 'Left reading'), Figure(at(1), 'Left listening'), Figure(span(s.total), 'Time spent')]
+          ? [Figure(pace, t('stats.book.leftReading')), Figure(at(1), t('stats.book.leftListening')), Figure(span(s.total), t('stats.book.timeSpent'))]
           : i.isAudio
-          ? [Figure(at(s.speed), 'Left at ${speed(s.speed)}'), Figure(here, 'Chapter'), Figure(span(s.listen), 'Listened')]
-          : [Figure(pace, 'Left at your pace'), paged ? Figure('${s.pagesLeft}', 'Pages left') : Figure(here, 'Chapter'), Figure(span(s.read), 'Read so far')];
+          ? [Figure(at(s.speed), t('stats.book.leftAt', {'speed': speed(s.speed)})), Figure(here, t('stats.book.chapter')), Figure(span(s.listen), t('stats.book.listened'))]
+          : [Figure(pace, t('stats.book.leftAtPace')), paged ? Figure('${s.pagesLeft}', t('stats.book.pagesLeft')) : Figure(here, t('stats.book.chapter')), Figure(span(s.read), t('stats.book.readSoFar'))];
       final faster = s.speed < 1.5 ? 1.5 : 2.0;
       final rows = <(String, String)>[
-        if (both) ...[('Read', span(s.read)), ('Listened', span(s.listen)), (unit, here)],
-        if (!both && i.isAudio) ('Time left at ${speed(faster)}', at(faster)),
+        if (both) ...[(t('stats.book.read'), span(s.read)), (t('stats.book.listened'), span(s.listen)), (unit, here)],
+        if (!both && i.isAudio) (t('stats.book.timeLeftAt', {'speed': speed(faster)}), at(faster)),
         if (!both && paged) (unit, here),
-        if (s.highlights > 0 || !i.isAudio) ('Highlights', '${s.highlights}'),
-        if (s.notes > 0 || !i.isAudio) ('Notes', '${s.notes}'),
-        if (i.isAudio || s.bookmarks > 0) ('Bookmarks', '${s.bookmarks}'),
-        if (!both) ('Sessions', sessions),
-        if (i.isAudio) ('Usual speed', speed(s.speed)),
-        ('Started', i.startedAt == null ? 'Not yet' : date(i.startedAt!, date$)),
-        if (i.finishedAt != null) ('Finished', date(i.finishedAt!, date$)),
+        if (s.highlights > 0 || !i.isAudio) (t('common.highlights'), '${s.highlights}'),
+        if (s.notes > 0 || !i.isAudio) (t('common.notes'), '${s.notes}'),
+        if (i.isAudio || s.bookmarks > 0) (t('common.bookmarks'), '${s.bookmarks}'),
+        if (!both) (t('stats.book.sessionsLabel'), sessions),
+        if (i.isAudio) (t('stats.book.usualSpeed'), speed(s.speed)),
+        (t('stats.book.started'), i.startedAt == null ? t('stats.book.notYet') : date(i.startedAt!, date$)),
+        if (i.finishedAt != null) (t('stats.book.finished'), date(i.finishedAt!, date$)),
         if (s.last != null)
           (
-            both
-                ? 'Last opened'
+            t(both
+                ? 'stats.book.lastOpened'
                 : i.isAudio
-                ? 'Last listened'
-                : 'Last read',
+                ? 'stats.book.lastListened'
+                : 'stats.book.lastRead'),
             when(s.last!.start, date$),
           ),
       ];
@@ -60,20 +61,20 @@ class BookStatsScreen extends StatelessWidget {
       return A4Page(
         width: 560,
         bar: TopBar(
-          'Book stats',
+          t('item.stats'),
           actions: [
             MoreBtn(
               () => [
-                MenuItem('Open the book page', A4Icons.info, () => goToItem(i)),
-                MenuItem('Highlights and bookmarks', A4Icons.highlighter, () => openSheet<void>(context, (_) => MarksSheet(i), tall: true)),
-                MenuItem('Save these stats as a file', A4Icons.arrowDownToLine, () async {
+                MenuItem(t('stats.book.openPage'), A4Icons.info, () => goToItem(i)),
+                MenuItem(t('item.marks'), A4Icons.highlighter, () => openSheet<void>(context, (_) => MarksSheet(i), tall: true)),
+                MenuItem(t('stats.book.save'), A4Icons.arrowDownToLine, () async {
                   String cell(String v) => '"${v.replaceAll('"', '""')}"';
                   final csv = [
-                    'Date,Kind,Minutes,From,To',
+                    [t('stats.file.date'), t('stats.file.kind'), t('stats.file.minutes'), t('stats.file.from'), t('stats.file.to')].join(','),
                     for (final x in app.lib.sessions.where((x) => x.item == i.id || x.item == i.pair))
-                      '${date(x.start, 'y-MM-dd')},${cell(x.act == Act.read ? 'Reading' : 'Listening')},${(x.seconds / 60).toStringAsFixed(1)},${(x.from * 100).toStringAsFixed(1)}%,${(x.to * 100).toStringAsFixed(1)}%',
+                      '${date(x.start, 'y-MM-dd')},${cell(t(x.act == Act.read ? 'common.reading' : 'common.listening'))},${(x.seconds / 60).toStringAsFixed(1)},${(x.from * 100).toStringAsFixed(1)}%,${(x.to * 100).toStringAsFixed(1)}%',
                   ].join('\r\n');
-                  if (await Files.saveText('${i.title} sessions.csv', 'text/csv', csv)) showNote('Saved the sessions');
+                  if (await Files.saveText('${i.title} sessions.csv', 'text/csv', csv)) showNote(t('stats.book.saved'));
                 }),
               ],
             ),
@@ -116,7 +117,7 @@ class BookStatsScreen extends StatelessWidget {
                 Bar(read, listen: listen),
                 if (both) ...[
                   const SizedBox(height: 8),
-                  Row(children: [Dot(c.accent, 'Read'), const SizedBox(width: 16), Dot(c.listen, 'Listened')]),
+                  Wrap(spacing: 16, children: [Dot(c.accent, t('stats.book.read')), Dot(c.listen, t('stats.book.listened'))]),
                 ],
               ],
             ),
@@ -126,7 +127,7 @@ class BookStatsScreen extends StatelessWidget {
           for (final (n, (name, value)) in rows.indexed)
             MergeSemantics(
               child: Container(
-                height: 51 * grow(context),
+                constraints: BoxConstraints(minHeight: 51 * grow(context)),
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 decoration: BoxDecoration(
                   border: n == rows.length - 1 ? null : Border(bottom: BorderSide(color: c.line)),
@@ -136,7 +137,11 @@ class BookStatsScreen extends StatelessWidget {
                     Expanded(
                       child: Text(name, style: T.bodyL.copyWith(color: c.text2)),
                     ),
-                    Text(value, style: T.bodyL.copyWith(color: c.text)),
+                    const SizedBox(width: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 180),
+                      child: Text(value, textAlign: TextAlign.end, style: T.bodyL.copyWith(color: c.text)),
+                    ),
                   ],
                 ),
               ),

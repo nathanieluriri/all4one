@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
 
+import '../data/lang.dart';
 import 'book.dart';
 import 'unpack.dart';
 import 'zip.dart';
@@ -22,7 +23,7 @@ class ComicBook {
     final pages = zip.entries.keys.where((n) => _image.hasMatch(n) && !n.contains('__MACOSX') && !p.basename(n).startsWith('.')).toList()..sort(naturalCompare);
     if (pages.isEmpty) {
       await zip.close();
-      throw const FormatException('There are no pictures in this comic');
+      throw BadFile(t('import.noPictures'));
     }
     final meta = BookMeta();
     var rtl = false;
@@ -63,7 +64,7 @@ Future<void> repackComic(String source, String target) async {
   final work = Directory('$target.parts');
   try {
     final names = await unpackArchive(source, work.path);
-    if (!names.any(_image.hasMatch)) throw const FormatException('There are no pictures in this comic');
+    if (!names.any(_image.hasMatch)) throw BadFile(t('import.noPictures'));
     final out = ZipStoreWriter(target);
     for (var i = 0; i < names.length; i++) {
       out.add(names[i].replaceAll('\\', '/'), await File('${work.path}/$i').readAsBytes());

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/open_library.dart';
 import '../platform/files.dart';
@@ -41,36 +42,36 @@ class _ItemScreenState extends State<ItemScreen> {
       final f = await lookUp(i);
       if (!mounted) return;
       if (f == null) {
-        showNote('Open Library doesn\'t know this title');
+        showNote(t('item.notKnown'));
       } else {
         await openSheet<void>(context, (_) => EditDetails(i, found: f), tall: true, share: .7);
       }
     } on Object {
-      showNote('Couldn\'t reach Open Library. Check your connection');
+      showNote(t('item.offline'));
     } finally {
       if (mounted) setState(() => _looking = false);
     }
   }
 
   List<MenuItem> _menu(Item i) => [
-    MenuItem('Book stats', A4Icons.chartLine, () => goTo(BookStatsScreen(id: i.id))),
-    MenuItem('Highlights and bookmarks', A4Icons.highlighter, () => openSheet<void>(context, (_) => MarksSheet(i), tall: true)),
-    MenuItem('Add to a tab', A4Icons.folderInput, () => addToTabs(context, {i.id})),
+    MenuItem(t('item.stats'), A4Icons.chartLine, () => goTo(BookStatsScreen(id: i.id))),
+    MenuItem(t('item.marks'), A4Icons.highlighter, () => openSheet<void>(context, (_) => MarksSheet(i), tall: true)),
+    MenuItem(t('common.addToTab'), A4Icons.folderInput, () => addToTabs(context, {i.id})),
     if (i.kind == Kind.ebook || i.isAudio)
       i.pair == null
-          ? MenuItem(i.isAudio ? 'Link the ebook' : 'Link an audiobook', A4Icons.link, () => linkOther(context, i))
-          : MenuItem('Unlink the audiobook', A4Icons.link, () {
+          ? MenuItem(t(i.isAudio ? 'item.linkEbook' : 'item.linkAudiobook'), A4Icons.link, () => linkOther(context, i))
+          : MenuItem(t('item.unlink'), A4Icons.link, () {
               app.lib.unlink(i);
               app.player.reloadPairing();
-              showNote('Unlinked. They are two books again');
+              showNote(t('item.unlinked'));
             }),
-    if (!i.finished) MenuItem('Mark as finished', A4Icons.check, () => app.lib.setStatus([i], Status.finished)),
-    if (i.status != Status.want) MenuItem('Mark as not started', A4Icons.rotateCcw, () => app.lib.setStatus([i], Status.want)),
-    MenuItem('Save a copy of the file', A4Icons.arrowDownToLine, () async {
+    if (!i.finished) MenuItem(t('common.markFinished'), A4Icons.check, () => app.lib.setStatus([i], Status.finished)),
+    if (i.status != Status.want) MenuItem(t('common.markNotStarted'), A4Icons.rotateCcw, () => app.lib.setStatus([i], Status.want)),
+    MenuItem(t('item.saveCopy'), A4Icons.arrowDownToLine, () async {
       final name = '${i.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ')}.${i.fmt == 'cbr' || i.fmt == 'cb7' || i.fmt == 'cbt' ? 'cbz' : i.fmt}';
-      if (await Files.saveBytes(name, 'application/octet-stream', await File(app.lib.path(i)).readAsBytes())) showNote('Saved $name');
+      if (await Files.saveBytes(name, 'application/octet-stream', await File(app.lib.path(i)).readAsBytes())) showNote(t('item.savedFile', {'name': name}));
     }),
-    MenuItem('Delete from this device', A4Icons.trash2, () async {
+    MenuItem(t('common.deleteFromDevice'), A4Icons.trash2, () async {
       if (await deleteBooks(context, [i]) && mounted) await Navigator.maybePop(context);
     }, danger: true),
   ];
@@ -118,16 +119,16 @@ class _ItemScreenState extends State<ItemScreen> {
                                 Expanded(
                                   child: Text(
                                     i.kind == Kind.pdf
-                                        ? 'Outline'
+                                        ? t('item.outline')
                                         : i.kind == Kind.comic
-                                        ? many(chapters.length, 'issue')
+                                        ? t('item.issues', {'n': chapters.length})
                                         : i.unitsLong,
                                     style: T.titleM.copyWith(color: c.text),
                                   ),
                                 ),
                                 IconBtn(
                                   A4Icons.listFilter,
-                                  _newest ? 'Show first to last' : 'Show last to first',
+                                  t(_newest ? 'item.firstToLast' : 'item.lastToFirst'),
                                   () => setState(() => _newest = !_newest),
                                   color: _newest ? c.accent : null,
                                 ),
@@ -173,7 +174,7 @@ class _ItemScreenState extends State<ItemScreen> {
                   height: 64,
                   child: Row(children: [
                     const SizedBox(width: 4),
-                    IconBtn(A4Icons.arrowLeft, 'Back', () => Navigator.maybePop(context)),
+                    IconBtn(A4Icons.arrowLeft, t('common.back'), () => Navigator.maybePop(context)),
                     Expanded(
                       child: ExcludeSemantics(
                         child: AnimatedOpacity(
@@ -195,7 +196,7 @@ class _ItemScreenState extends State<ItemScreen> {
         );
       },
       child: Row(children: [
-        IconBtn(A4Icons.pencil, 'Edit details', () => openSheet<void>(context, (_) => EditDetails(i), tall: true, share: .7)),
+        IconBtn(A4Icons.pencil, t('item.edit'), () => openSheet<void>(context, (_) => EditDetails(i), tall: true, share: .7)),
         MoreBtn(() => _menu(i)),
         const SizedBox(width: 4),
       ]),
@@ -208,7 +209,7 @@ class _ItemScreenState extends State<ItemScreen> {
     final list = app.lib.store.chapters(i.id);
     if (i.unit >= list.length) return i.place$;
     final name = chapterName(list[i.unit].title, i.unit);
-    return name.length > 28 || name == 'Chapter ${i.unit + 1}' ? i.place$ : '$name · ${i.unit + 1} of ${list.length}';
+    return name.length > 28 || name == 'Chapter ${i.unit + 1}' || name == t('common.chapterNo', {'n': i.unit + 1}) ? i.place$ : t('item.spot', {'chapter': name, 'n': i.unit + 1, 'all': list.length});
   }
 
   Widget _head(BuildContext context, Item i, bool wide) {
@@ -217,10 +218,10 @@ class _ItemScreenState extends State<ItemScreen> {
     final started = i.progress > 0 && !i.finished;
     final missing = !i.isAudio && (i.year == null || i.description == null || i.author.isEmpty) || i.isAudio && i.author.isEmpty;
     final status = i.finished
-        ? 'Finished'
+        ? t('common.finished')
         : started
-        ? '${i.isAudio ? 'Listening' : 'Reading'} · ${_spot(i)}'
-        : 'Not started';
+        ? t(i.isAudio ? 'item.nowListening' : 'item.nowReading', {'place': _spot(i)})
+        : t('common.notStarted');
     final narrating = app.sound.value?.item?.id == i.id && (app.sound.value?.playing ?? false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -249,7 +250,7 @@ class _ItemScreenState extends State<ItemScreen> {
                     if (i.series != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        '${i.series}${i.seriesNo == null ? '' : ', book ${i.seriesNo! % 1 == 0 ? i.seriesNo!.round() : i.seriesNo}'}',
+                        i.seriesNo == null ? i.series! : t('item.series', {'series': i.series!, 'n': decimal(i.seriesNo!, i.seriesNo! % 1 == 0 ? 0 : i.seriesNo! * 10 % 1 == 0 ? 1 : 2)}),
                         style: T.bodyS.copyWith(color: c.text3),
                       ),
                     ],
@@ -292,11 +293,11 @@ class _ItemScreenState extends State<ItemScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final t in i.tags)
+                for (final tag in i.tags)
                   A4Chip(
-                    t,
+                    tag,
                     onTap: () {
-                      app.settings.set('libraryFilter', ['t:$t']);
+                      app.settings.set('libraryFilter', ['t:$tag']);
                       shellNav.currentState?.popUntil((r) => r.isFirst);
                       shellTab.value = 0;
                     },
@@ -310,7 +311,7 @@ class _ItemScreenState extends State<ItemScreen> {
             child: Tap(
               radius: 8,
               onTap: () => setState(() => _wholeStory = !_wholeStory),
-              label: _wholeStory ? 'Show less' : 'Show the whole description',
+              label: t(_wholeStory ? 'item.showLess' : 'item.showAll'),
               child: Text(
                 i.description!.replaceAll(RegExp(r'<[^>]+>'), ' ').trim(),
                 maxLines: _wholeStory ? null : 4,
@@ -332,12 +333,12 @@ class _ItemScreenState extends State<ItemScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Fill in missing details', style: T.titleS.copyWith(color: c.text)),
-                      Text('Look up year, series and description on Open Library', style: T.bodyS.copyWith(color: c.text2)),
+                      Text(t('item.fill'), style: T.titleS.copyWith(color: c.text)),
+                      Text(t('item.fill.body'), style: T.bodyS.copyWith(color: c.text2)),
                     ],
                   ),
                 ),
-                A4Button(_looking ? 'Looking' : 'Look up', _looking ? null : () => _lookUp(i), look: Look.text),
+                A4Button(t(_looking ? 'item.lookingUp' : 'item.lookUp'), _looking ? null : () => _lookUp(i), look: Look.text),
               ],
             ),
           ),
@@ -354,16 +355,16 @@ class _ItemScreenState extends State<ItemScreen> {
         runSpacing: 10,
         children: [
           A4Button(
-            sounding
-                ? 'Playing'
+            t(sounding
+                ? 'item.playing'
                 : started
-                ? 'Continue listening'
-                : 'Listen',
+                ? 'item.continueListening'
+                : 'common.listen'),
             () => openBook(context, i),
             icon: A4Icons.headphones,
             look: Look.listen,
           ),
-          A4Button('Link the ebook', () => linkOther(context, i), icon: A4Icons.link, look: Look.outline),
+          A4Button(t('item.linkEbook'), () => linkOther(context, i), icon: A4Icons.link, look: Look.outline),
         ],
       );
     }
@@ -372,11 +373,11 @@ class _ItemScreenState extends State<ItemScreen> {
       runSpacing: 10,
       children: [
         A4Button(
-          started
-              ? 'Continue reading'
+          t(started
+              ? 'item.continueReading'
               : i.finished
-              ? 'Read again'
-              : 'Start reading',
+              ? 'item.readAgain'
+              : 'item.startReading'),
           () {
             if (i.finished) app.lib.setStatus([i], Status.want);
             openBook(context, i);
@@ -384,9 +385,9 @@ class _ItemScreenState extends State<ItemScreen> {
           icon: A4Icons.play,
         ),
         if (i.pair != null)
-          A4Button('Listen', () => openPlayer(context, app.lib.audioOf(i)!), icon: A4Icons.headphones, look: Look.listen)
+          A4Button(t('common.listen'), () => openPlayer(context, app.lib.audioOf(i)!), icon: A4Icons.headphones, look: Look.listen)
         else if (i.kind == Kind.ebook || i.kind == Kind.pdf)
-          A4Button('Listen', () => openBook(context, i, narrate: true), icon: A4Icons.headphones, look: Look.listen),
+          A4Button(t('common.listen'), () => openBook(context, i, narrate: true), icon: A4Icons.headphones, look: Look.listen),
       ],
     );
   }
@@ -395,7 +396,7 @@ class _ItemScreenState extends State<ItemScreen> {
     final list = app.lib.store.chapters(i.id);
     if (i.kind == Kind.pdf || i.kind == Kind.comic) {
       return [
-        for (final ch in list) _ChapterRow$(ch.title, 'Page ${ch.a + 1}', _State.none, () => openBook(context, i, place: {'page': ch.a}), indent: ch.depth),
+        for (final ch in list) _ChapterRow$(ch.title, t('common.pageNo', {'n': ch.a + 1}), _State.none, () => openBook(context, i, place: {'page': ch.a}), indent: ch.depth),
       ];
     }
     final sound = app.sound.value;
@@ -409,7 +410,7 @@ class _ItemScreenState extends State<ItemScreen> {
         out.add(
           _ChapterRow$(
             chapterName(ch.title, n),
-            here ? '${playing ? 'Listening' : 'Left off'} · ${timer(ch.b - ms)} left' : (i.finished || n < i.unit ? 'Finished' : span((ch.b - ch.a) ~/ 1000)),
+            here ? t(playing ? 'item.chapter.listening' : 'item.chapter.leftOff', {'time': timer(ch.b - ms)}) : (i.finished || n < i.unit ? t('common.finished') : span((ch.b - ch.a) ~/ 1000)),
             here ? (playing ? _State.sounding : _State.here) : (i.finished || n < i.unit ? _State.done : _State.none),
             () => openBook(context, i, place: {'ms': here ? ms : ch.a}),
             part: here ? part : 0,
@@ -441,7 +442,7 @@ class _ItemScreenState extends State<ItemScreen> {
       out.add(
         _ChapterRow$(
           chapterName(ch.title, n),
-          on ? '${playing ? 'Narrating' : 'Reading'} · ${percent(part)}' : (i.finished || n < i.unit ? 'Read' : 'Not started'),
+          on ? t(playing ? 'item.chapter.narrating' : 'item.chapter.reading', {'percent': percent(part)}) : t(i.finished || n < i.unit ? 'item.chapter.read' : 'common.notStarted'),
           on ? (playing ? _State.sounding : _State.here) : (i.finished || n < i.unit ? _State.done : _State.none),
           () => openBook(context, i, place: on ? null : {'s': ch.a, 'o': ch.b}),
           part: on ? part : 0,

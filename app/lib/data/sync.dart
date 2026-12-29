@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'lang.dart';
 import 'library.dart';
 import 'models.dart';
 import 'settings.dart';
@@ -28,8 +29,8 @@ class Sync extends ChangeNotifier {
   final Future<Map<String, String>> Function(String folder) read;
   final Future<void> Function(String folder, String name, String text) write;
 
-  bool busy = false;
-  String? problem;
+  bool busy = false, _lost = false;
+  String? get problem => _lost ? t('sync.unreachable') : null;
   List<String> devices = const [];
   final _ahead = <String, Ahead>{};
 
@@ -37,6 +38,7 @@ class Sync extends ChangeNotifier {
   List<Ahead> get ahead => _ahead.values.toList()..sort((a, b) => b.when.compareTo(a.when));
   Ahead? aheadIn(Item i) => _ahead[i.id];
 
+  /// One that the reader didn't name says what it is in English, and each device shows that in its own language.
   String get name => settings.deviceName.isNotEmpty ? settings.deviceName : (Platform.isAndroid ? 'phone' : Platform.isWindows ? 'Windows computer' : 'Linux computer');
 
   static String _plain(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ').trim();
@@ -46,7 +48,7 @@ class Sync extends ChangeNotifier {
     final folder = settings.syncFolder;
     if (!on || busy) return;
     busy = true;
-    problem = null;
+    _lost = false;
     notifyListeners();
     try {
       final mine = '${settings.deviceId}.all4one.json';
@@ -70,7 +72,7 @@ class Sync extends ChangeNotifier {
       settings.set('syncedAt', DateTime.now().millisecondsSinceEpoch);
     } on Object catch (e) {
       debugPrint('sync: $e');
-      problem = 'The sync folder can\'t be reached';
+      _lost = true;
     }
     busy = false;
     lib.changed();

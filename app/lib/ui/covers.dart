@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
@@ -353,7 +354,7 @@ class Cover extends StatelessWidget {
     );
     return Semantics(
       image: true,
-      label: 'Cover of ${item.title}',
+      label: t('library.coverOf', {'title': item.title}),
       excludeSemantics: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius ?? max(1.8, width * .051)),
@@ -560,8 +561,19 @@ class BookTile extends StatelessWidget {
                 children: [
                   Cover(item, width: width, radius: 0, badges: item.cover == null && k < 1.35),
                   if (selected) Positioned.fill(child: ColoredBox(color: c.accent.withValues(alpha: .2))),
-                  Positioned(left: 6, top: 6, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: CountBadge(item))),
-                  Positioned(right: 6, top: 6, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: FormatBadge(item.badge, audio: item.isAudio))),
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    top: 6,
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.1,
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: Align(alignment: Alignment.topLeft, child: FittedBox(fit: BoxFit.scaleDown, child: CountBadge(item)))),
+                        const SizedBox(width: 2),
+                        FormatBadge(item.badge, audio: item.isAudio),
+                      ]),
+                    ),
+                  ),
                   if (started) ...[
                     Positioned(left: 0, right: 0, bottom: 0, height: 4, child: ColoredBox(color: item.cover == null ? A4Colors.scrim : A4Colors.glass)),
                     Positioned(
@@ -573,8 +585,8 @@ class BookTile extends StatelessWidget {
                     ),
                   ],
                   if (!selecting && !item.isAudio && item.pair != null)
-                    Positioned(right: 6, bottom: 10, child: _Round(c.listen, A4Icons.headphones, A4Colors.night.inverse, 22, 'Has an audiobook')),
-                  if (item.finished) Positioned(left: 6, bottom: 6, child: _Round(c.success, A4Icons.check, A4Colors.night.inverse, 22, 'Finished')),
+                    Positioned(right: 6, bottom: 10, child: _Round(c.listen, A4Icons.headphones, A4Colors.night.inverse, 22, t('library.hasAudiobook'))),
+                  if (item.finished) Positioned(left: 6, bottom: 6, child: _Round(c.success, A4Icons.check, A4Colors.night.inverse, 22, t('common.finished'))),
                   if (selected) ...[
                     Positioned.fill(
                       child: DecoratedBox(
@@ -584,7 +596,7 @@ class BookTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Positioned(right: 6, bottom: 6, child: _Round(c.accent, A4Icons.check, c.onAccent, 28, 'Selected')),
+                    Positioned(right: 6, bottom: 6, child: _Round(c.accent, A4Icons.check, c.onAccent, 28, t('library.picked'))),
                   ],
                 ],
               ),

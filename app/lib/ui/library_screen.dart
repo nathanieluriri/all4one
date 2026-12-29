@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../data/fmt.dart';
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../theme/icons.g.dart';
@@ -17,7 +18,7 @@ import 'widgets.dart';
 
 final librarySearch = ValueNotifier(false);
 
-const sorts = {'opened': 'Last opened', 'added': 'Recently added', 'title': 'Title', 'author': 'Author', 'progress': 'Progress', 'series': 'Series'};
+Map<String, String> get sorts => {for (final by in const ['opened', 'added', 'title', 'author', 'progress', 'series']) by: t('library.sort.$by')};
 
 final _article = RegExp(r'^(the|a|an) ');
 
@@ -148,7 +149,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
                 else if (librarySearch.value)
                   Expanded(child: _results())
                 else ...[
-                  TabStrip(controller: _tabs, tabs: [for (final t in lib.tabs) (t.name, lib.inTab(t).length)], onEdit: () => goTo(const TabsScreen())),
+                  TabStrip(controller: _tabs, tabs: [for (final tab in lib.tabs) (tab.title, lib.inTab(tab).length)], onEdit: () => goTo(const TabsScreen())),
                   Expanded(
                     child: TabBarView(
                       controller: _tabs,
@@ -169,25 +170,25 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
     if (_picked.isNotEmpty) {
       final here = lib.tabs.isEmpty ? lib.titles : lib.inTab(lib.tabs[_tabs.index]);
       return TopBar(
-        '${_picked.length} selected',
+        t('library.selected', {'n': _picked.length}),
         close: true,
         onBack: _clear,
         actions: [
-          IconBtn(A4Icons.squareCheck, 'Select all', () => setState(() => _picked.addAll(here.map((i) => i.id)))),
-          IconBtn(A4Icons.folderInput, 'Add to a tab', () async {
+          IconBtn(A4Icons.squareCheck, t('library.selectAll'), () => setState(() => _picked.addAll(here.map((i) => i.id)))),
+          IconBtn(A4Icons.folderInput, t('common.addToTab'), () async {
             if (await addToTabs(context, {..._picked})) _clear();
           }, color: c.accent),
           MoreBtn(
             () => [
-              MenuItem('Mark as finished', A4Icons.check, () => _mark(Status.finished)),
-              MenuItem('Mark as not started', A4Icons.rotateCcw, () => _mark(Status.want)),
+              MenuItem(t('common.markFinished'), A4Icons.check, () => _mark(Status.finished)),
+              MenuItem(t('common.markNotStarted'), A4Icons.rotateCcw, () => _mark(Status.want)),
               if (lib.tabs.isNotEmpty && lib.tabs[_tabs.index].kind == TabKind.custom)
-                MenuItem('Take out of ${lib.tabs[_tabs.index].name}', A4Icons.x, () {
+                MenuItem(t('library.takeOut', {'tab': lib.tabs[_tabs.index].title}), A4Icons.x, () {
                   lib.tabs[_tabs.index].items.removeAll(_picked);
                   lib.saveTabs();
                   _clear();
                 }),
-              MenuItem('Delete from this device', A4Icons.trash2, () async {
+              MenuItem(t('common.deleteFromDevice'), A4Icons.trash2, () async {
                 if (await deleteBooks(context, [for (final id in _picked) lib[id]!])) _clear();
               }, danger: true),
             ],
@@ -208,32 +209,32 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
             style: T.bodyL.copyWith(color: c.text),
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration.collapsed(
-              hintText: 'Title, author, series or tag',
+              hintText: t('library.search.hint'),
               hintStyle: T.bodyL.copyWith(color: c.text3),
             ),
           ),
         ),
-        actions: [if (_query.text.isNotEmpty) IconBtn(A4Icons.x, 'Clear', () => setState(_query.clear))],
+        actions: [if (_query.text.isNotEmpty) IconBtn(A4Icons.x, t('common.clear'), () => setState(_query.clear))],
       );
     }
     return TopBar(
-      'Library',
+      t('library.title'),
       root: true,
       logo: isWide(context) ? null : const Nook(home: 1),
       actions: [
-        IconBtn(A4Icons.search, 'Search', () => librarySearch.value = true),
+        IconBtn(A4Icons.search, t('library.search'), () => librarySearch.value = true),
         IconBtn(
           A4Icons.listFilter,
-          'Sort and filter',
+          t('library.filter'),
           () => openSheet<void>(context, (_) => const FilterSheet()),
           color: app.settings.libraryFilter.isEmpty ? null : c.accent,
         ),
-        if (!isWide(context)) IconBtn(A4Icons.plus, 'Add files', addBooks),
+        if (!isWide(context)) IconBtn(A4Icons.plus, t('library.addFiles'), addBooks),
         MoreBtn(
           () => [
-            MenuItem('Add files', A4Icons.plus, addBooks),
-            MenuItem('Add a folder', A4Icons.folderPlus, () => addBooks(folder: true)),
-            MenuItem('Edit tabs', A4Icons.pencilLine, () => goTo(const TabsScreen())),
+            MenuItem(t('library.addFiles'), A4Icons.plus, addBooks),
+            MenuItem(t('library.addFolder'), A4Icons.folderPlus, () => addBooks(folder: true)),
+            MenuItem(t('library.editTabs'), A4Icons.pencilLine, () => goTo(const TabsScreen())),
           ],
         ),
       ],
@@ -251,8 +252,8 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
         ? <Item>[]
         : sorted(lib.titles.where((i) => matches(i, q) || (i.pair != null && matches(lib[i.pair]!, q))), 'title');
     if (q.isEmpty)
-      return const Empty(A4Icons.search, 'Search your library', 'Look for a title, an author, a series or a tag. Add a format, like PDF, to narrow it down.');
-    if (list.isEmpty) return Empty(A4Icons.search, 'Nothing found', 'No book here matches “$q”.');
+      return Empty(A4Icons.search, t('library.search.title'), t('library.search.body'));
+    if (list.isEmpty) return Empty(A4Icons.search, t('library.search.none'), t('library.search.noneBody', {'words': q}));
     return BookGrid(list, picked: _picked, onTap: _tap, onHold: _hold);
   }
 
@@ -263,16 +264,16 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
     if (all.isEmpty) {
       return Empty(
         A4Icons.libraryBig,
-        tab?.kind == TabKind.unsorted ? 'Everything is in a tab' : 'Nothing in ${tab?.name ?? 'here'} yet',
-        tab?.kind == TabKind.unsorted ? 'New books wait here until you add them to a tab.' : 'Long-press a book in another tab, then choose Add to a tab.',
+        tab == null ? t('library.nothingHere') : tab.kind == TabKind.unsorted ? t('library.allInTabs') : t('library.nothingInTab', {'tab': tab.title}),
+        t(tab?.kind == TabKind.unsorted ? 'library.allInTabs.body' : 'library.nothingInTab.body'),
       );
     }
     if (list.isEmpty) {
       return Empty(
         A4Icons.listFilter,
-        'No book fits the filter',
-        '${many(all.length, 'book')} in this tab ${all.length == 1 ? 'is' : 'are'} hidden.',
-        action: A4Button('Clear the filter', () => app.settings.set('libraryFilter', null), look: Look.tonal),
+        t('library.filter.none'),
+        t('library.filter.hidden', {'n': all.length}),
+        action: A4Button(t('library.filter.clear'), () => app.settings.set('libraryFilter', null), look: Look.tonal),
       );
     }
     return BookGrid(
@@ -306,13 +307,11 @@ class _UnsortedTip extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              isWide(context)
-                  ? 'New books wait here until you add them to a tab. Right-click or long-press a book to choose one.'
-                  : 'New books wait here until you add them to a tab. Long-press a book to choose one.',
+              t(isWide(context) ? 'library.tip.mouse' : 'library.tip'),
               style: T.bodyS.copyWith(color: c.text2),
             ),
           ),
-          IconBtn(A4Icons.x, 'Hide this tip', onClose, size: 20, color: c.text2),
+          IconBtn(A4Icons.x, t('library.tip.hide'), onClose, size: 20, color: c.text2),
         ],
       ),
     );
@@ -356,12 +355,16 @@ class BookGrid extends StatelessWidget {
                         final i = items[at + k];
                         return Tap(
                           radius: 8,
-                          label:
-                              '${i.title}${i.author.isEmpty ? '' : ' by ${i.author}'}, ${i.badge}, ${i.finished
-                                  ? 'finished'
-                                  : i.progress > 0
-                                  ? percent(i.progress)
-                                  : 'not started'}',
+                          label: t(i.author.isEmpty ? 'library.tile' : 'library.tileBy', {
+                            'title': i.title,
+                            'author': i.author,
+                            'format': i.badge,
+                            'state': i.finished
+                                ? t('common.finished')
+                                : i.progress > 0
+                                ? percent(i.progress)
+                                : t('common.notStarted'),
+                          }),
                           selected: picked.isEmpty ? null : picked.contains(i.id),
                           onTap: () => onTap(i),
                           onLongPress: () => onHold(i),
@@ -441,7 +444,7 @@ class TabStrip extends StatelessWidget {
                     ],
                   ))),
           ),
-          IconBtn(A4Icons.pencilLine, 'Edit tabs', onEdit, size: 20),
+          IconBtn(A4Icons.pencilLine, t('library.editTabs'), onEdit, size: 20),
         ],
       ),
     );
@@ -461,14 +464,14 @@ class _FilterSheetState extends State<FilterSheet> {
     final filter = s.libraryFilter;
     final tags = <String, int>{};
     for (final i in app.lib.titles) {
-      for (final t in i.tags) {
-        tags[t] = (tags[t] ?? 0) + 1;
+      for (final tag in i.tags) {
+        tags[tag] = (tags[tag] ?? 0) + 1;
       }
     }
     final best = (tags.keys.toList()..sort((a, b) => tags[b]! - tags[a]!)).take(16);
-    Widget label(String t) => Padding(
+    Widget label(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-      child: Text(t, style: T.labelM.copyWith(color: c.text3)),
+      child: Text(text, style: T.labelM.copyWith(color: c.text3)),
     );
     Widget chips(Map<String, String> m) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -492,8 +495,8 @@ class _FilterSheetState extends State<FilterSheet> {
       shrinkWrap: true,
       padding: EdgeInsets.zero,
       children: [
-        SheetTitle('Sort and filter', trailing: filter.isEmpty ? null : A4Button('Clear', () => setState(() => s.set('libraryFilter', null)), look: Look.text)),
-        label('Sort by'),
+        SheetTitle(t('library.filter'), trailing: filter.isEmpty ? null : A4Button(t('common.clear'), () => setState(() => s.set('libraryFilter', null)), look: Look.text)),
+        label(t('library.filter.sortBy')),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Wrap(
@@ -502,18 +505,18 @@ class _FilterSheetState extends State<FilterSheet> {
             children: [for (final e in sorts.entries) A4Chip(e.value, on: s.librarySort == e.key, onTap: () => setState(() => s.set('librarySort', e.key)))],
           ),
         ),
-        label('Show'),
-        chips(const {'s:reading': 'In progress', 's:want': 'Not started', 's:finished': 'Finished'}),
-        label('Kind'),
-        chips(const {'k:ebook': 'Ebooks', 'k:pdf': 'PDFs', 'k:comic': 'Comics', 'k:audio': 'Audiobooks'}),
+        label(t('library.filter.show')),
+        chips({'s:reading': t('common.inProgress'), 's:want': t('common.notStarted'), 's:finished': t('common.finished')}),
+        label(t('library.filter.kind')),
+        chips({'k:ebook': t('library.kind.ebooks'), 'k:pdf': t('library.kind.pdfs'), 'k:comic': t('library.kind.comics'), 'k:audio': t('library.kind.audiobooks')}),
         if (best.isNotEmpty) ...[
-          label('Tags'),
-          chips({for (final t in best) 't:$t': t}),
+          label(t('library.filter.tags')),
+          chips({for (final tag in best) 't:$tag': tag}),
         ],
-        label('Cover size'),
+        label(t('library.coverSize')),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Seg(const {0: 'Small', 1: 'Medium', 2: 'Large'}, s.coverSize, (v) => setState(() => s.set('coverSize', v))),
+          child: Seg({0: t('library.coverSize.small'), 1: t('library.coverSize.medium'), 2: t('library.coverSize.large')}, s.coverSize, (v) => setState(() => s.set('coverSize', v))),
         ),
       ],
     );
@@ -559,7 +562,7 @@ class _EmptyLibrary extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Text(
-          'Bring your books in',
+          t('library.empty.title'),
           textAlign: TextAlign.center,
           style: T.headline.copyWith(color: c.text),
         ),
@@ -568,17 +571,17 @@ class _EmptyLibrary extends StatelessWidget {
           child: SizedBox(
             width: 340,
             child: Text(
-              'Pick files or a whole folder. Books are copied into the app and never uploaded anywhere.',
+              t('library.empty.body'),
               textAlign: TextAlign.center,
               style: T.bodyM.copyWith(color: c.text2),
             ),
           ),
         ),
         const SizedBox(height: 24),
-        const Center(child: A4Button('Add files', addBooks, icon: A4Icons.plus)),
+        Center(child: A4Button(t('library.addFiles'), addBooks, icon: A4Icons.plus)),
         const SizedBox(height: 10),
         Center(
-          child: A4Button('Choose a folder', () => addBooks(folder: true), icon: A4Icons.folderPlus, look: Look.outline),
+          child: A4Button(t('library.empty.folder'), () => addBooks(folder: true), icon: A4Icons.folderPlus, look: Look.outline),
         ),
         const SizedBox(height: 32),
         Center(
@@ -604,7 +607,7 @@ class _EmptyLibrary extends StatelessWidget {
           child: SizedBox(
             width: 320,
             child: Text(
-              'DRM-free files only. Kindle and Audible downloads are locked and won\'t open here.',
+              t('library.empty.drm'),
               textAlign: TextAlign.center,
               style: T.bodyS.copyWith(color: c.text3),
             ),
@@ -613,7 +616,7 @@ class _EmptyLibrary extends StatelessWidget {
         if (isWide(context)) ...[
           const SizedBox(height: 16),
           Text(
-            'You can also drop files or folders anywhere in this window.',
+            t('library.empty.drop'),
             textAlign: TextAlign.center,
             style: T.bodyS.copyWith(color: c.text3),
           ),

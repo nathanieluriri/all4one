@@ -2,6 +2,7 @@ import 'dart:io';
 
 import '../data/fmt.dart';
 import '../data/importer.dart';
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/open_library.dart';
 import '../platform/files.dart';
@@ -13,13 +14,11 @@ import 'covers.dart';
 import 'widgets.dart';
 
 Future<bool> deleteBooks(BuildContext context, List<Item> items) async {
-  final n = many(items.length, 'book');
   final ok = await confirm(
     context,
-    title: items.length == 1 ? 'Delete ${items.first.title}?' : 'Delete $n?',
-    body:
-        'The copy in this app goes, with its highlights and bookmarks. Your original ${items.length == 1 ? 'file stays' : 'files stay'} where ${items.length == 1 ? 'it was' : 'they were'}.',
-    yes: 'Delete',
+    title: items.length == 1 ? t('item.delete.title', {'title': items.first.title}) : t('item.delete.titleMany', {'n': items.length}),
+    body: t('item.delete.body', {'n': items.length}),
+    yes: t('common.delete'),
     danger: true,
   );
   if (!ok) return false;
@@ -27,7 +26,7 @@ Future<bool> deleteBooks(BuildContext context, List<Item> items) async {
   await app.lib.remove([
     for (final i in items) ...[i.id, ?i.pair],
   ]);
-  showNote('Deleted $n');
+  showNote(t('item.deleted', {'n': items.length}));
   return true;
 }
 
@@ -46,8 +45,8 @@ Future<bool> linkOther(BuildContext context, Item item) async {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetTitle(
-          wantAudio ? 'Link the audiobook' : 'Link the ebook',
-          sub: wantAudio ? 'Reading and listening then share one place.' : 'Its text is matched to the audio on this device.',
+          t(wantAudio ? 'item.link.audiobook' : 'item.linkEbook'),
+          sub: t(wantAudio ? 'item.link.audiobook.body' : 'item.link.ebook.body'),
         ),
         Flexible(
           child: ListView(
@@ -82,12 +81,12 @@ Future<bool> linkOther(BuildContext context, Item item) async {
                             ],
                           ),
                         ),
-                        if (Importer.sameWork(i, item)) Text('Same title', style: T.labelM.copyWith(color: context.c.accent)),
+                        if (Importer.sameWork(i, item)) Text(t('item.link.sameTitle'), style: T.labelM.copyWith(color: context.c.accent)),
                       ],
                     ),
                   ),
                 ),
-              A4Row(wantAudio ? 'Pick an audiobook file' : 'Pick an ebook file', icon: A4Icons.plus, onTap: () => Navigator.pop(context, 'file')),
+              A4Row(t(wantAudio ? 'item.link.pickAudiobook' : 'item.link.pickEbook'), icon: A4Icons.plus, onTap: () => Navigator.pop(context, 'file')),
             ],
           ),
         ),
@@ -102,20 +101,23 @@ Future<bool> linkOther(BuildContext context, Item item) async {
     if (item.pair != null) return true;
     other = [...r.added, ...r.already].where((i) => wantAudio ? i.isAudio : i.kind == Kind.ebook).firstOrNull;
     if (other == null) {
-      showNote(r.failed.isEmpty ? 'That isn\'t ${wantAudio ? 'an audiobook' : 'an ebook'}' : r.failed.first.$2);
+      showNote(r.failed.isEmpty ? t(wantAudio ? 'item.link.notAudiobook' : 'item.link.notEbook') : r.failed.first.$2);
       return false;
     }
   }
   if (other == null) return false;
   item.isAudio ? app.lib.link(other, item) : app.lib.link(item, other);
   app.player.reloadPairing();
-  showNote('Linked. Reading and listening now share one place');
+  showNote(t('item.linked'));
   return true;
 }
 
+enum _Detail { title, author, year, series, language, tags, description }
+
 class _FieldState {
-  _FieldState(this.name, this.mine, this.found) : text = TextEditingController(text: found ?? mine ?? ''), use = found != null;
-  final String name;
+  _FieldState(this.what, this.mine, this.found) : text = TextEditingController(text: found ?? mine ?? ''), use = found != null;
+  final _Detail what;
+  String get name => t('item.field.${what.name}');
   final String? mine, found;
   final TextEditingController text;
   bool use, editing = false;
@@ -143,13 +145,13 @@ class _EditDetailsState extends State<EditDetails> {
     final i = widget.item, f = widget.found;
     String? news(String? mine, String? found) => f == null || found == null || found.isEmpty || (mine ?? '').isNotEmpty ? null : found;
     fields = [
-      _FieldState('Title', i.title, null),
-      _FieldState('Author', i.author, news(i.author, f?.author)),
-      _FieldState('Year', i.year?.toString(), news(i.year?.toString(), f?.year?.toString())),
-      _FieldState('Series', i.series == null ? null : [i.series!, if (i.seriesNo != null) _no(i.seriesNo!)].join(' #'), news(i.series, f?.series)),
-      _FieldState('Language', languageName(i.language), news(languageName(i.language), f?.language)),
-      _FieldState('Tags', i.tags.isEmpty ? null : i.tags.join(', '), news(i.tags.join(), f?.tags.join(', '))),
-      _FieldState('Description', i.description, news(i.description, f?.description)),
+      _FieldState(_Detail.title, i.title, null),
+      _FieldState(_Detail.author, i.author, news(i.author, f?.author)),
+      _FieldState(_Detail.year, i.year?.toString(), news(i.year?.toString(), f?.year?.toString())),
+      _FieldState(_Detail.series, i.series == null ? null : [i.series!, if (i.seriesNo != null) _no(i.seriesNo!)].join(' #'), news(i.series, f?.series)),
+      _FieldState(_Detail.language, languageName(i.language), news(languageName(i.language), languageName(f?.language))),
+      _FieldState(_Detail.tags, i.tags.isEmpty ? null : i.tags.join(', '), news(i.tags.join(), f?.tags.join(', '))),
+      _FieldState(_Detail.description, i.description, news(i.description, f?.description)),
     ];
     _useCover = f?.coverId != null && i.cover == null;
   }
@@ -159,25 +161,26 @@ class _EditDetailsState extends State<EditDetails> {
 
   Future<void> _apply() async {
     final i = widget.item;
-    String? at(String n) {
-      final f = fields.firstWhere((f) => f.name == n);
+    _FieldState field(_Detail d) => fields.firstWhere((f) => f.what == d);
+    String? at(_Detail d) {
+      final f = field(d);
       final v = f.offer ? (f.use ? f.text.text : f.mine) : f.text.text;
       return v == null || v.trim().isEmpty ? null : v.trim();
     }
 
-    final series = at('Series'), cut = RegExp(r'^(.*?)\s*#\s*([\d.]+)$').firstMatch(series ?? '');
+    final lang = at(_Detail.language), series = at(_Detail.series), cut = RegExp(r'^(.*?)\s*#\s*([\d.]+)$').firstMatch(series ?? '');
     i
-      ..title = at('Title') ?? i.title
-      ..author = at('Author') ?? ''
-      ..year = int.tryParse(at('Year') ?? '')
+      ..title = at(_Detail.title) ?? i.title
+      ..author = at(_Detail.author) ?? ''
+      ..year = int.tryParse(at(_Detail.year) ?? '')
       ..series = cut == null ? series : cut[1]
       ..seriesNo = cut == null ? i.seriesNo : double.tryParse(cut[2]!)
-      ..language = at('Language')
+      ..language = !field(_Detail.language).touched ? i.language : lang == null ? null : languageId(lang)
       ..tags = [
-        for (final t in (at('Tags') ?? '').split(','))
-          if (t.trim().isNotEmpty) t.trim(),
+        for (final tag in (at(_Detail.tags) ?? '').split(RegExp('[,、，]')))
+          if (tag.trim().isNotEmpty) tag.trim(),
       ]
-      ..description = at('Description');
+      ..description = at(_Detail.description);
     if (series == null) i.seriesNo = null;
     app.lib.save(i);
     Navigator.pop(context);
@@ -188,7 +191,7 @@ class _EditDetailsState extends State<EditDetails> {
         await Importer.setCover(app.lib, i, await fetchCover(widget.found!.coverId!));
       }
     } on Object {
-      showNote('The details are saved, but the cover couldn\'t be loaded');
+      showNote(t('item.edit.coverFailed'));
     }
   }
 
@@ -204,9 +207,9 @@ class _EditDetailsState extends State<EditDetails> {
           child: Row(
             children: [
               Expanded(
-                child: Text('Edit details', style: T.titleL.copyWith(color: c.text)),
+                child: Text(t('item.edit'), style: T.titleL.copyWith(color: c.text)),
               ),
-              A4Button(widget.found == null ? 'Save' : 'Apply $_count', _count == 0 ? null : _apply),
+              A4Button(widget.found == null ? t('common.save') : t('item.edit.apply', {'n': _count}), _count == 0 ? null : _apply),
             ],
           ),
         ),
@@ -218,7 +221,7 @@ class _EditDetailsState extends State<EditDetails> {
                 A4Icon2(A4Icons.globe, c.text2, size: 16),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('Found on Open Library · tap a field to keep yours', style: T.bodyS.copyWith(color: c.text2)),
+                  child: Text(t('item.edit.found'), style: T.bodyS.copyWith(color: c.text2)),
                 ),
               ],
             ),
@@ -240,19 +243,15 @@ class _EditDetailsState extends State<EditDetails> {
   Widget _plain(_FieldState f) => Field(
     controller: f.text,
     label: f.name,
-    hint: f.name == 'Series'
-        ? 'None'
-        : f.name == 'Tags'
-        ? 'Separate tags with commas'
-        : 'Unknown',
-    lines: f.name == 'Description' ? 8 : 1,
-    number: f.name == 'Year',
+    hint: t(switch (f.what) { _Detail.series => 'item.edit.none', _Detail.tags => 'item.edit.tagsHint', _ => 'item.edit.unknown' }),
+    lines: f.what == _Detail.description ? 8 : 1,
+    number: f.what == _Detail.year,
     onChanged: (_) => setState(() {}),
   );
 
   Widget _offer(A4Colors c, _FieldState f) {
-    final long = f.name == 'Description';
-    final old = f.mine == null || f.mine!.isEmpty ? (long ? 'From the file: none' : 'Unknown') : f.mine!;
+    final long = f.what == _Detail.description;
+    final old = f.mine == null || f.mine!.isEmpty ? t(long ? 'item.edit.noDescription' : 'item.edit.unknown') : f.mine!;
     final before = Text(
       old,
       style: T.bodyM.copyWith(color: c.text3, decoration: f.use ? TextDecoration.lineThrough : null, decorationColor: c.text3),
@@ -306,7 +305,7 @@ class _EditDetailsState extends State<EditDetails> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Cover', style: T.labelM.copyWith(color: c.text3)),
+        Text(t('item.field.cover'), style: T.labelM.copyWith(color: c.text3)),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -324,7 +323,7 @@ class _EditDetailsState extends State<EditDetails> {
                 runSpacing: 8,
                 children: [
                   A4Chip(
-                    'Pick a picture',
+                    t('item.edit.pickPicture'),
                     on: _picture != null,
                     onTap: () async {
                       final p = await Files.pickPicture();
@@ -337,7 +336,7 @@ class _EditDetailsState extends State<EditDetails> {
                   ),
                   if (widget.found?.coverId != null)
                     A4Chip(
-                      'Use the one from Open Library',
+                      t('item.edit.foundCover'),
                       on: _useCover,
                       onTap: () => setState(() {
                         _picture = null;
@@ -346,7 +345,7 @@ class _EditDetailsState extends State<EditDetails> {
                     ),
                   if (widget.item.cover != null)
                     A4Chip(
-                      'Use a drawn cover',
+                      t('item.edit.drawnCover'),
                       onTap: () {
                         widget.item.cover = null;
                         app.lib.save(widget.item);

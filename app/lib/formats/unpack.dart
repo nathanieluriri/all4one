@@ -5,6 +5,7 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
+import '../data/lang.dart';
 import 'book.dart';
 
 @Native<Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Int32>)>(symbol: 'a4_unpack')
@@ -50,10 +51,10 @@ Future<List<String>> unpackArchive(String path, String dir, {String ends = image
     look?.cancel();
     calloc.free(state);
   }
-  if (code == 2) throw const FormatException('This archive has a password or a method that can\'t be read');
+  if (code == 2) throw BadFile(t('import.archivePassword'));
   if (code == 3) throw FileSystemException('Couldn\'t write the files', dir, OSError('', why));
   if (code == 4) throw const Cancelled();
-  if (code != 0) throw const FormatException('This archive is damaged');
+  if (code != 0) throw BadFile(t('import.archiveDamaged'));
   final names = await File('$dir/names').readAsString();
   return names.split('\n').where((n) => n.isNotEmpty).toList();
 }

@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../data/lang.dart';
+import 'book.dart';
+
 class ZipEntry {
   ZipEntry(this.name, this.method, this.packed, this.size, this.offset, this.encrypted);
   final String name;
@@ -39,7 +42,7 @@ class ZipReader {
         break;
       }
     }
-    if (at < 0) throw const FormatException('Not a zip file');
+    if (at < 0) throw BadFile.damaged('no zip file');
     final end = ByteData.sublistView(tail, at);
     var count = end.getUint16(10, Endian.little);
     var dirSize = end.getUint32(12, Endian.little);
@@ -105,12 +108,12 @@ class ZipReader {
   Future<Uint8List?> read(String name) async {
     final e = entries[name] ?? entries[_lower[name.toLowerCase()]];
     if (e == null) return null;
-    if (e.encrypted) throw const FormatException('This file is password protected');
+    if (e.encrypted) throw BadFile(t('import.password'));
     final head = ByteData.sublistView(await _source.read(e.offset, 30));
     final start = e.offset + 30 + head.getUint16(26, Endian.little) + head.getUint16(28, Endian.little);
     final data = await _source.read(start, e.packed);
     if (e.method == 0) return data;
-    if (e.method != 8) throw FormatException('Unsupported zip method ${e.method}');
+    if (e.method != 8) throw BadFile.damaged('zip method ${e.method}');
     return Uint8List.fromList(ZLibDecoder(raw: true).convert(data));
   }
 
@@ -139,7 +142,7 @@ class _FileSource implements _Source {
   @override
   Future<Uint8List> read(int at, int count) {
     final result = _turn.then((_) async {
-      if (at < 0 || at + count > length) throw const FormatException('Damaged zip file');
+      if (at < 0 || at + count > length) throw BadFile.damaged('zip file cut off');
       await file.setPosition(at);
       return file.read(count);
     });
@@ -158,7 +161,7 @@ class _MemorySource implements _Source {
   int get length => bytes.length;
   @override
   Future<Uint8List> read(int at, int count) async {
-    if (at < 0 || at + count > length) throw const FormatException('Damaged zip file');
+    if (at < 0 || at + count > length) throw BadFile.damaged('zip file cut off');
     return Uint8List.sublistView(bytes, at, at + count);
   }
 
