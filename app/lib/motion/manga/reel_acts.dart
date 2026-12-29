@@ -41,7 +41,7 @@ class SilkAct extends Stunt {
   Offset get _end => s.nip + Offset(64 * u, -8 * u);
 
   Offset _at(double k) {
-    final a = s.on(const Offset(.44, -.36)), d = _end, b = a + Offset(34, -10) * u, c = d + Offset(20, -46) * u, q = 1 - k;
+    final a = s.on(Offset(s.looks > 0 ? .26 : .44, -.36)), d = _end, b = a + Offset(34, -10) * u, c = d + Offset(20, -46) * u, q = 1 - k;
     final p = a * (q * q * q) + b * (3 * q * q * k) + c * (3 * q * k * k) + d * (k * k * k);
     final loose = sin(k * pi) * (2.2 + s.rimSpeed / 70) * u;
     return p + Offset(sin(k * 11 - s.t * 9) * loose, cos(k * 8 - s.t * 7) * loose * .5);
@@ -186,7 +186,10 @@ class InkoAct extends Stunt {
   void _bite() {
     final hit = s.tape.riders.where((r) => r.at > 70 * u && r.at + r.wide < s.length - 6 && r.word.length > 3 && r.eaten == null).firstOrNull;
     if (hit == null) return;
-    final i = 1 + stage.random.nextInt(hit.word.length - 2), b = hit.letter(i);
+    // A thin letter in the air is only a line.
+    final fat = [for (var i = 1; i < hit.word.length - 1; i++) if (!'iljtfr1.,;:!()\'’“”-'.contains(hit.word[i])) i];
+    if (fat.isEmpty) return;
+    final i = fat[stage.random.nextInt(fat.length)], b = hit.letter(i);
     hit.eaten = i;
     _from = s.nip + Offset(hit.at + b.center.dx, -8 * u - hit.tall / 2);
     _letter = TextPainter(text: TextSpan(text: hit.word[i], style: s.tape.style.copyWith(fontSize: s.tape.style.fontSize! * 1.25, fontWeight: FontWeight.w800)), textDirection: TextDirection.ltr)..layout();
@@ -248,9 +251,9 @@ class TakoAct extends Stunt {
   void _write(_Strip x) {
     final all = s.d.coming;
     if (all.isEmpty) return;
-    final words = all[_count++ % all.length].split(RegExp(r'\s+'));
-    var text = words.first;
-    if (words.length > 1 && text.length + words[1].length < 9) text = '$text ${words[1]}';
+    final words = all[_count++ % all.length].split(RegExp(r'\s+')), at = stage.random.nextInt(max(1, words.length - 1));
+    var text = words[at];
+    if (at + 1 < words.length && text.length + words[at + 1].length < 9) text = '$text ${words[at + 1]}';
     if (text.length > 10) text = '${text.substring(0, 9)}…';
     x
       ..text = text
@@ -297,13 +300,15 @@ class TakoAct extends Stunt {
       double turn;
       if (q < .74) {
         final k = q / .74;
-        at = s.on(Offset(lerp(.72, -.72, k), hand - 4 * k * (1 - k) * .72));
+        at = s.on(Offset(lerp(.72, -.72, k), hand - 4 * k * (1 - k) * .66));
         turn = lerp(.5, -.5, k);
       } else {
         final k = (q - .74) / .26;
         at = s.on(Offset(lerp(-.72, .72, k), hand + 4 * k * (1 - k) * .16));
         turn = lerp(-.5, .5, k);
       }
+      // They stay where they are when it hops, off the title.
+      at += Offset(0, s.air * .8);
       var by = x.grown.x;
       if (_gone > 0) {
         at = Offset.lerp(at, s.axle, inn(_gone))!;

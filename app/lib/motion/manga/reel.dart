@@ -397,12 +397,12 @@ class ReelStage extends State<MangaReel> with FxControl {
     _hopHigh = high * u;
   }
 
-  double get _air => hop < 1 ? sin(hop * pi) * _hopHigh : 0;
+  double get air => hop < 1 ? sin(hop * pi) * _hopHigh : 0;
 
   /// A place on the buddy, in sizes of it from between its feet, on the stage.
   Offset on(Offset p) {
     if (act?.at case final at?) return at + p * size;
-    final a = lean - pi / 2, out = Offset.fromDirection(a, rim + _air), q = p * size;
+    final a = lean - pi / 2, out = Offset.fromDirection(a, rim + air), q = p * size;
     return axle + out + _deep + Offset(q.dx * cos(lean) - q.dy * sin(lean), q.dx * sin(lean) + q.dy * cos(lean));
   }
 
@@ -542,7 +542,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     front
       ..wob(axle + Offset(rim + 8 * u, 0), r: 12 * u, life: .4)
       ..wob(axle - Offset(rim + 8 * u, 0), dir: -1, r: 12 * u, life: .4)
-      ..ticks(axle, dir: .8, r: rim + 4 * u, len: 11 * u);
+      ..ticks(axle, dir: 2.5, r: rim + 4 * u, len: 11 * u);
     wake();
   }
 
@@ -576,8 +576,11 @@ class ReelStage extends State<MangaReel> with FxControl {
       ..translate(at.dx, at.dy + rim * k)
       ..scale((1 + give) * k, (1 - give) * k)
       ..translate(0, -rim);
+    // Below the top it runs behind the front disc.
+    final under = lean < -.8 && lean > -tau + 1 && live && !flies;
+    if (under) _paintBuddy(c);
     paintReel(c, p, radius: rim, turn: ran / rim + m * 5, part: _part, fresh: _lap);
-    if (!flies || !live) _paintBuddy(c);
+    if (!under && (!flies || !live)) _paintBuddy(c);
     c.restore();
     if (m < 1 && (!d.failed || flies)) act?.over(c, p);
     if (m < 1 && d.failed && who != null && live && hop == 1) _paintWorry(c, p);
@@ -597,7 +600,7 @@ class ReelStage extends State<MangaReel> with FxControl {
       c.restore();
       return;
     }
-    var up = _air, grown = 1.0;
+    var up = air, grown = 1.0;
     c.save();
     if (_boarding < 1) {
       // From the left edge in one arc.
