@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:flutter/rendering.dart' show ScrollDirection;
+
 import '../data/fmt.dart';
 import '../data/importer.dart' show ImportState;
 import '../data/lang.dart';
@@ -106,7 +108,16 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
   }
 
   void _moved() {
+    _rolls.value = false;
     if (!_tabs.indexIsChanging && _tabs.index < lib.tabs.length) app.settings.note('lastTab', lib.tabs[_tabs.index].id);
+  }
+
+  final _rolls = ValueNotifier(false);
+  bool _rolled(UserScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n.direction == ScrollDirection.reverse) _rolls.value = true;
+    if (n.direction == ScrollDirection.forward) _rolls.value = false;
+    return false;
   }
 
   void _searching() {
@@ -163,7 +174,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
                 else ...[
                   TabStrip(controller: _tabs, tabs: [for (final tab in lib.tabs) (tab.title, lib.inTab(tab).length)], onEdit: () => goTo(const TabsScreen())),
                   Expanded(
-                    child: Stack(children: [
+                    child: NotificationListener<UserScrollNotification>(onNotification: _rolled, child: Stack(children: [
                       PullPage(
                         key: libraryPull,
                         onPull: app.sync.run,
@@ -177,9 +188,20 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
                         ListenableBuilder(
                           listenable: app.sound,
                           builder: (context, child) => Positioned(right: 16, bottom: 16 + (app.sound.value == null ? 0 : 76), child: child!),
-                          child: Placed(Place.add, AddData(t('library.addFiles'), addItems()), plain: (_, _) => const SizedBox()),
+                          // It makes room while the shelf rolls by.
+                          child: ValueListenableBuilder(
+                            valueListenable: _rolls,
+                            builder: (context, away, child) => TweenAnimationBuilder(
+                              tween: Tween<double>(end: away ? 0 : 1),
+                              duration: Duration(milliseconds: Motion.of(context).reduced ? 0 : 180),
+                              curve: Curves.easeOut,
+                              builder: (context, k, child) => k == 0 ? const SizedBox.square(dimension: 64) : Transform.scale(scale: k, child: child),
+                              child: child,
+                            ),
+                            child: Placed(Place.add, AddData(t('library.addFiles'), addItems()), plain: (_, _) => const SizedBox()),
+                          ),
                         ),
-                    ]),
+                    ])),
                   ),
                 ],
               ],
