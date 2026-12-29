@@ -158,6 +158,17 @@ void main() {
     await close(t);
   });
 
+  test('on a phone it begins where the system had its picture, and the leap lifts it', () {
+    for (final short in [true, false]) {
+      final film = SplashFilm(short: short, colors: A4Colors.night, window: 900)..size = const Size(400, 852);
+      expect(film.cy, 450);
+      film.step(short ? .2 : .4);
+      expect(film.cy, 450);
+      film.step(.25);
+      expect(film.cy, closeTo(852 * .46, .01));
+    }
+  });
+
   testWidgets('a welcome page takes it before the library, and the lock before that', (t) async {
     await t.pumpWidget(const Directionality(textDirection: TextDirection.ltr, child: Column(children: [Nook(home: 1), SizedBox(height: 50), Nook(home: 2, scale: .5)])));
     final space = t.renderObject<RenderBox>(find.byType(Column));

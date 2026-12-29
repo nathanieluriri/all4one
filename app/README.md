@@ -54,6 +54,8 @@ flutter test integration_test/app_test.dart -d linux
 
 ## The buddies
 
+The logo is drawn in code in `lib/ui/nook.dart`. `python3 tool/logo.py` makes every icon outside the app from `docs/specs/art/logo`, and the picture of Android's own splash. That one and the first frame of `lib/ui/splash.dart` have to stay the same: `tool/splash_check.py` looks for a jump in a recorded start. `tool/splash_sheet.sh` lays the opening films under the ones in `docs/specs/art/splash`. A page that comes before the library gets the landing name with `Nook(home: 2)`, and its content rises with `Rise`.
+
 Each buddy is a 3D model in `tool/buddies`, rendered to small pictures that the app plays back. That costs a phone about as much as drawing an icon. `.github/workflows/buddies.yml` renders them again when a model changes and leaves the files on a draft release; copy them to `assets/buddies`.
 
 ## Notifications
