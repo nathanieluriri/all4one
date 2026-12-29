@@ -4,13 +4,22 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/control.dart';
+import '../motion/data.dart';
+import '../motion/fx.dart' show FxRole;
+import '../motion/routes.dart';
+import '../motion/style.dart';
+import '../motion/touch.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 
 export 'package:material_ui/material_ui.dart' hide IconButton, Badge, Switch, Slider;
+export '../motion/data.dart' show CheckData, ChoiceData, Look, MenuItem, Option;
+export '../motion/style.dart' show Place, Placed;
 
-/// Ripple, hover and keyboard focus for anything that can be pressed.
+/// Press, hover and keyboard focus for anything that can be pressed. With animations on it gives way and throws a few
+/// ticks, without them it is a ripple.
 class Tap extends StatelessWidget {
   const Tap({
     super.key,
@@ -23,18 +32,19 @@ class Tap extends StatelessWidget {
     this.tip,
     this.selected,
     this.circle = false,
+    this.listen = false,
   });
   final Widget child;
   final VoidCallback? onTap, onLongPress, onSecondary;
   final double radius;
   final String? label, tip;
   final bool? selected;
-  final bool circle;
+  final bool circle, listen;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    Widget w = Material(
+    Widget w = Motion.of(context).taps ? LiveTap(onTap: onTap, onLongPress: onLongPress, onSecondary: onSecondary, radius: radius, circle: circle, role: listen ? FxRole.listen : FxRole.read, child: child) : Material(
       type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
@@ -48,7 +58,7 @@ class Tap extends StatelessWidget {
         child: child,
       ),
     );
-    if (tip != null) w = Tooltip(message: tip!, waitDuration: const Duration(milliseconds: 500), excludeFromSemantics: true, child: w);
+    if (tip != null) w = Hint(tip!, child: w);
     return Semantics(button: onTap != null, label: label ?? tip, selected: selected, enabled: onTap != null || onLongPress != null, container: true, child: w);
   }
 }
@@ -80,53 +90,41 @@ class IconBtn extends StatelessWidget {
   }
 }
 
-enum Look { filled, tonal, listen, listenTonal, outline, text, danger }
-
 class A4Button extends StatelessWidget {
-  const A4Button(this.label, this.onTap, {super.key, this.icon, this.look = Look.filled, this.expand = false});
+  const A4Button(this.label, this.onTap, {super.key, this.icon, this.look = Look.filled, this.expand = false, this.place = Place.button});
   final String label;
   final VoidCallback? onTap;
   final IconPaths? icon;
   final Look look;
   final bool expand;
+  final Place place;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Placed(place, ButtonData(label, onTap, icon: icon, look: look, expand: expand), plain: _plain);
+
+  static Widget _plain(BuildContext context, ButtonData d) {
     final c = context.c;
-    var (back, ink) = switch (look) {
-      Look.filled => (c.accent, c.onAccent),
-      Look.tonal => (c.accentBox, c.onAccentBox),
-      Look.listen => (c.listen, A4Colors.night.inverse),
-      Look.listenTonal => (c.listenBox, c.onListenBox),
-      Look.outline => (null, c.text),
-      Look.text => (null, c.accent),
-      Look.danger => (null, c.error),
-    };
-    if (onTap == null) {
-      back = back == null ? null : c.surface3;
-      ink = c.text3;
-    }
-    final flat = look == Look.text || look == Look.danger;
+    final (back, ink) = d.paint(c);
     return Tap(
       radius: 22,
-      onTap: onTap,
-      label: label,
+      onTap: d.onTap,
+      label: d.label,
       child: Ink(
         height: 44,
-        padding: EdgeInsets.only(left: flat ? 12 : (icon == null ? 24 : 20), right: flat ? 12 : 24),
+        padding: EdgeInsets.only(left: d.left, right: d.right),
         decoration: BoxDecoration(
           color: back,
           borderRadius: BorderRadius.circular(22),
-          border: look == Look.outline ? Border.all(color: c.lineStrong) : null,
+          border: d.look == Look.outline ? Border.all(color: c.lineStrong) : null,
         ),
         child: Row(
-          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisSize: d.expand ? MainAxisSize.max : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null) ...[A4Icon(icon!, size: 18, color: ink), const SizedBox(width: 8)],
+            if (d.icon != null) ...[A4Icon(d.icon!, size: 18, color: ink), const SizedBox(width: 8)],
             Flexible(
               child: Text(
-                label,
+                d.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: T.labelL.copyWith(color: ink),
@@ -139,12 +137,22 @@ class A4Button extends StatelessWidget {
   }
 }
 
+/// Shows whether something is on. In a row that is tapped as a whole it only follows; with [onChanged] it is pressed itself.
 class A4Switch extends StatelessWidget {
-  const A4Switch(this.on, {super.key});
-  final bool on;
+  const A4Switch(this.on, {super.key, this.place = Place.toggle, this.onChanged, this.label, this.listen = false});
+  final bool on, listen;
+  final Place place;
+  final ValueChanged<bool>? onChanged;
+  final String? label;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Placed(
+    place,
+    ToggleData(on, onChanged: onChanged, label: label, role: listen ? FxRole.listen : FxRole.read),
+    plain: (context, d) => onChanged == null ? _plain(context) : Semantics(toggled: on, child: Tap(radius: 16, label: label, onTap: () => onChanged!(!on), child: _plain(context))),
+  );
+
+  Widget _plain(BuildContext context) {
     final c = context.c;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 160),
@@ -153,7 +161,7 @@ class A4Switch extends StatelessWidget {
       padding: EdgeInsets.all(on ? 4 : 6),
       alignment: on ? Alignment.centerRight : Alignment.centerLeft,
       decoration: BoxDecoration(
-        color: on ? c.accent : c.surface3,
+        color: on ? (listen ? c.listen : c.accent) : c.surface3,
         borderRadius: BorderRadius.circular(16),
         border: on ? null : Border.all(color: c.track, width: 2),
       ),
@@ -219,8 +227,12 @@ class A4Row extends StatelessWidget {
     this.plain = false,
     this.listen = false,
     this.dim = false,
+    this.place = Place.toggle,
   });
   final String title;
+
+  /// What its switch wears.
+  final Place place;
   final String? sub, value;
   final IconPaths? icon;
   final VoidCallback? onTap;
@@ -269,7 +281,7 @@ class A4Row extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (on != null) ...[const SizedBox(width: 12), A4Switch(on!)],
+                if (on != null) ...[const SizedBox(width: 12), A4Switch(on!, place: place, listen: listen)],
                 if (trailing != null) ...[const SizedBox(width: 12), trailing!],
                 if (chevron) ...[const SizedBox(width: 8), A4Icon(A4Icons.chevronRight, color: c.text3)],
               ],
@@ -413,14 +425,21 @@ class A4Page extends StatelessWidget {
 }
 
 class Seg<V> extends StatelessWidget {
-  const Seg(this.options, this.value, this.onPick, {super.key, this.listen = false});
+  const Seg(this.options, this.value, this.onPick, {super.key, this.listen = false, this.place = Place.segments});
   final Map<V, String> options;
   final V value;
   final ValueChanged<V> onPick;
   final bool listen;
+  final Place place;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Placed(
+    place,
+    ChoiceData([for (final l in options.values) Option(l)], options.keys.toList().indexOf(value), (i) => onPick(options.keys.elementAt(i)), role: listen ? FxRole.listen : FxRole.read),
+    plain: (context, _) => _plain(context),
+  );
+
+  Widget _plain(BuildContext context) {
     final c = context.c;
     return Container(
       height: 40,
@@ -465,7 +484,9 @@ class A4Slider extends StatelessWidget {
     this.listen = false,
     this.label,
     this.say,
+    this.place = Place.slide,
   });
+  final Place place;
   final double value, min, max;
   final ValueChanged<double>? onChanged;
   final ValueChanged<double>? onEnd;
@@ -475,7 +496,13 @@ class A4Slider extends StatelessWidget {
   final String Function(double)? say;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Placed(
+    place,
+    AmountData(value, min: min, max: max, onChanged: onChanged, onEnd: onEnd, steps: steps, label: label, say: say, role: listen ? FxRole.listen : FxRole.read),
+    plain: (context, _) => _plain(context),
+  );
+
+  Widget _plain(BuildContext context) {
     final c = context.c;
     double at(double dx, double w) {
       var t = ((dx - 10) / (w - 20)).clamp(0.0, 1.0);
@@ -585,7 +612,9 @@ class Field extends StatelessWidget {
     this.secret = false,
     this.number = false,
     this.onChanged,
+    this.place = Place.field,
   });
+  final Place place;
   final TextEditingController controller;
   final String? label, hint;
   final int lines;
@@ -593,7 +622,13 @@ class Field extends StatelessWidget {
   final bool auto, secret, number;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Placed(
+    place,
+    FieldData(controller, label: label, hint: hint, lines: lines, onSubmit: onSubmit, onChanged: onChanged, auto: auto, secret: secret, number: number),
+    plain: (context, _) => _plain(context),
+  );
+
+  Widget _plain(BuildContext context) {
     final c = context.c;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -764,8 +799,13 @@ Future<bool> confirm(
     ], danger: danger) ??
     false;
 
-Future<V?> openCard<V>(BuildContext context, WidgetBuilder body) {
-  final c = context.c;
+/// Lays a card over the page, with nothing in it but [body] and its padding.
+Future<V?> _overlay<V>(BuildContext context, EdgeInsets padding, WidgetBuilder body, FxRole role) {
+  final c = context.c, skin = Motion.read(context).at(Place.dialog);
+  Widget inside(BuildContext context) => Padding(padding: padding, child: Material(type: MaterialType.transparency, child: Builder(builder: body)));
+  if (skin != null) {
+    return Navigator.of(context, rootNavigator: true).push(SkinDialogRoute<V>(context: context, skin: skin, role: role, card: (context) => A4Theme(colors: c, child: inside(context))));
+  }
   return showDialog<V>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: .6),
@@ -776,9 +816,8 @@ Future<V?> openCard<V>(BuildContext context, WidgetBuilder body) {
           child: Container(
             width: 340,
             margin: const EdgeInsets.all(20),
-            padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(28)),
-            child: Material(type: MaterialType.transparency, child: Builder(builder: body)),
+            child: inside(context),
           ),
         ),
       ),
@@ -786,58 +825,44 @@ Future<V?> openCard<V>(BuildContext context, WidgetBuilder body) {
   );
 }
 
+Future<V?> openCard<V>(BuildContext context, WidgetBuilder body) => _overlay<V>(context, const EdgeInsets.all(24), body, FxRole.read);
+
 Future<V?> openDialog<V>(BuildContext context, String title, WidgetBuilder body, List<(String, V)> actions, {bool danger = false}) {
   final c = context.c;
-  return showDialog<V>(
-    context: context,
-    barrierColor: Colors.black.withValues(alpha: .6),
-    builder: (context) => A4Theme(
-      colors: c,
-      child: Center(
-        child: SingleChildScrollView(
-          child: Container(
-            width: 340,
-            margin: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(28)),
-            padding: const EdgeInsets.fromLTRB(24, 24, 12, 12),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(title, style: T.titleL.copyWith(color: c.text)),
-                        ),
-                        const SizedBox(height: 12),
-                        Builder(builder: body),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Wrap(
-                      alignment: WrapAlignment.end,
-                      children: [
-                        for (final (i, a) in actions.indexed)
-                          A4Button(a.$1, () => Navigator.pop(context, a.$2), look: danger && i == actions.length - 1 ? Look.danger : Look.text),
-                      ],
-                    ),
-                  ),
-                ],
+  return _overlay<V>(
+    context,
+    const EdgeInsets.fromLTRB(24, 24, 12, 12),
+    (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(title, style: T.titleL.copyWith(color: c.text)),
               ),
-            ),
+              const SizedBox(height: 12),
+              Builder(builder: body),
+            ],
           ),
         ),
-      ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            children: [
+              for (final (i, a) in actions.indexed) A4Button(a.$1, () => Navigator.pop(context, a.$2), look: danger && i == actions.length - 1 ? Look.danger : Look.text),
+            ],
+          ),
+        ),
+      ],
     ),
+    danger ? FxRole.danger : FxRole.read,
   );
 }
 
@@ -866,7 +891,7 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
                 children: [
                   Text(title, style: T.titleL.copyWith(color: c.text)),
                   const SizedBox(height: 12),
-                  Container(
+                  Placed(Place.field, FieldData(field, hint: hint, lines: lines, auto: true, secret: secret, number: secret, onSubmit: lines > 1 ? null : (v) => Navigator.pop(context, v.trim())), plain: (context, _) => Container(
                     decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     child: TextField(
@@ -885,7 +910,7 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
                       ),
                       onSubmitted: lines > 1 ? null : (v) => Navigator.pop(context, v.trim()),
                     ),
-                  ),
+                  )),
                   ValueListenableBuilder(
                     valueListenable: stuck,
                     builder: (context, on, _) => on
@@ -914,37 +939,40 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
 }
 
 /// One choice out of a list, as a sheet.
-Future<V?> pickOne<V>(BuildContext context, String title, Map<V, String> options, V value, {String? sub, Map<V, String> subs = const {}}) => openSheet<V>(
+Future<V?> pickOne<V>(BuildContext context, String title, Map<V, String> options, V value, {String? sub, Map<V, String> subs = const {}, Place place = Place.pick}) => openSheet<V>(
   context,
   (context) => ListView(
     shrinkWrap: true,
     padding: EdgeInsets.zero,
     children: [
       SheetTitle(title, sub: sub),
-      for (final e in options.entries)
-        A4Row(
-          e.value,
-          sub: subs[e.key],
-          onTap: () => Navigator.pop(context, e.key),
-          trailing: e.key == value ? A4Icon(A4Icons.check, color: context.c.accent, label: 'Chosen') : null,
-        ),
+      Placed(
+        place,
+        ChoiceData([for (final e in options.entries) Option(e.value, sub: subs[e.key])], options.keys.toList().indexOf(value), (i) => Navigator.pop(context, options.keys.elementAt(i))),
+        plain: (context, _) => Column(children: [
+          for (final e in options.entries)
+            A4Row(
+              e.value,
+              sub: subs[e.key],
+              onTap: () => Navigator.pop(context, e.key),
+              trailing: e.key == value ? A4Icon(A4Icons.check, color: context.c.accent, label: 'Chosen') : null,
+            ),
+        ]),
+      ),
     ],
   ),
 );
 
-class MenuItem {
-  const MenuItem(this.label, this.icon, this.onTap, {this.danger = false});
-  final String label;
-  final IconPaths icon;
-  final VoidCallback onTap;
-  final bool danger;
-}
-
 /// The menu behind a "more" button, opened where the button is.
-Future<void> openMenu(BuildContext context, List<MenuItem> items, {Offset? at}) async {
-  final c = context.c;
+Future<void> openMenu(BuildContext context, List<MenuItem> items, {Offset? at, Place place = Place.menu}) async {
+  final c = context.c, skin = Motion.read(context).at(place);
   final box = context.findRenderObject()! as RenderBox;
   final over = Navigator.of(context, rootNavigator: true).overlay!.context.findRenderObject()! as RenderBox;
+  if (skin != null) {
+    final from = at == null ? box.localToGlobal(Offset.zero, ancestor: over) & box.size : at & Size.zero;
+    final pick = await Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: skin, from: from, items: items));
+    return pick?.onTap();
+  }
   final p = at ?? box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: over);
   final pick = await showMenu<MenuItem>(
     context: context,
@@ -1055,53 +1083,60 @@ class NoteLayer extends StatelessWidget {
       ListenableBuilder(
         listenable: Listenable.merge([_note, noteLift, _sheets]),
         builder: (context, _) {
-          final n = _note.value, c = context.c;
+          final n = _note.value, look = Motion.of(context), skin = look.at(Place.note);
           final up = _sheets.value > 0, pad = MediaQuery.paddingOf(context);
           return Positioned(
             left: 8,
             right: 8,
             top: up ? pad.top + 8 : null,
             bottom: up ? null : noteLift.value + pad.bottom,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: n == null
-                  ? const SizedBox(width: double.infinity)
-                  : Center(
+            child: skin == null
+                ? AnimatedSwitcher(duration: const Duration(milliseconds: 180), child: n == null ? const SizedBox(width: double.infinity) : Center(key: ValueKey(n), child: _plain(context, n)))
+                : Leaving(
+                    seconds: look.reduced ? 0 : skin.leave,
+                    here: n != null,
+                    builder: (context, leaving) => Center(
                       key: ValueKey(n),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 52, maxWidth: 560),
-                          padding: const EdgeInsets.only(left: 16, right: 6),
-                          decoration: BoxDecoration(
-                            color: c.surface3,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 4))],
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  child: Text(n.text, style: T.bodyM.copyWith(color: c.text)),
-                                ),
-                              ),
-                              if (n.action != null)
-                                A4Button(n.action!, () {
-                                  _note.value = null;
-                                  n.onAction?.call();
-                                }, look: Look.text),
-                            ],
-                          ),
-                        ),
-                      ),
+                      child: Semantics(liveRegion: true, child: skin.wear(NoteData(n!.text, action: n.action, onAction: n.onAction == null ? null : () => _answer(n), leaving: leaving, close: () => _note.value = null))),
                     ),
-            ),
+                  ),
           );
         },
       ),
     ],
   );
+
+  static void _answer(Note n) {
+    _note.value = null;
+    n.onAction?.call();
+  }
+
+  static Widget _plain(BuildContext context, Note n) {
+    final c = context.c;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52, maxWidth: 560),
+        padding: const EdgeInsets.only(left: 16, right: 6),
+        decoration: BoxDecoration(
+          color: c.surface3,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 4))],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(n.text, style: T.bodyM.copyWith(color: c.text)),
+              ),
+            ),
+            if (n.action != null) A4Button(n.action!, () => _answer(n), look: Look.text),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class Empty extends StatelessWidget {
@@ -1139,12 +1174,20 @@ class Empty extends StatelessWidget {
   );
 }
 
+/// How far something is. With a [place] it is something that is running right now, and may be more than a bar.
 class Bar extends StatelessWidget {
-  const Bar(this.read, {super.key, this.listen = 0, this.height = 8});
+  const Bar(this.read, {super.key, this.listen = 0, this.height = 8, this.place, this.label, this.done, this.failed = false});
   final double read, listen;
   final double height;
+  final Place? place;
+  final String? label, done;
+  final bool failed;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => place == null
+      ? _plain(context)
+      : Placed(place!, ProgressData((read + listen).clamp(0, 1).toDouble(), label: label, done: done, height: height, failed: failed, role: listen > 0 || read == 0 ? FxRole.listen : FxRole.read), plain: (context, _) => _plain(context));
+
+  Widget _plain(BuildContext context) {
     final c = context.c;
     return LayoutBuilder(
       builder: (context, box) => ClipRRect(

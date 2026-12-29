@@ -21,7 +21,7 @@ class PackBar extends StatelessWidget {
           final c = context.c, v = app.packs.progress(pack);
           if (v == null) return const SizedBox();
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Bar(0, listen: v.part),
+            Bar(0, listen: v.part, place: Place.packs),
             const SizedBox(height: 8),
             Text(packLine(pack, v), style: T.bodyS.copyWith(color: c.text2)),
           ]);

@@ -284,13 +284,16 @@ class _Places extends StatelessWidget {
 
 class _NavBar extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Container(
+    color: context.c.surface2,
+    padding: EdgeInsets.fromLTRB(12, 0, 12, MediaQuery.paddingOf(context).bottom),
+    height: 76 + MediaQuery.paddingOf(context).bottom,
+    child: Placed(Place.tabs, ChoiceData([for (final (name, icon) in _places) Option(name, icon: icon)], shellTab.value, _go), plain: (context, _) => _plain(context)),
+  );
+
+  Widget _plain(BuildContext context) {
     final c = context.c;
-    return Container(
-      color: c.surface2,
-      padding: EdgeInsets.fromLTRB(12, 0, 12, MediaQuery.paddingOf(context).bottom),
-      height: 76 + MediaQuery.paddingOf(context).bottom,
-      child: Row(
+    return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           for (final (i, (name, icon)) in _places.indexed)
@@ -327,8 +330,7 @@ class _NavBar extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
+      );
   }
 }
 

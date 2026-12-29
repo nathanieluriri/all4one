@@ -398,7 +398,7 @@ class TabStrip extends StatelessWidget {
           Expanded(
             child: tabs.isEmpty
                 ? const SizedBox()
-                : TabBar(
+                : ListenableBuilder(listenable: controller, builder: (context, _) => Placed(Place.tabs, ChoiceData([for (final (name, count) in tabs) Option(name, count: count)], controller.index, controller.animateTo, along: controller.animation), plain: (context, _) => TabBar(
                     controller: controller,
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
@@ -431,7 +431,7 @@ class TabStrip extends StatelessWidget {
                           },
                         ),
                     ],
-                  ),
+                  ))),
           ),
           IconBtn(A4Icons.pencilLine, 'Edit tabs', onEdit, size: 20),
         ],

@@ -116,10 +116,13 @@ class _AddSheetState extends State<_AddSheet> {
 }
 
 class CheckMark extends StatelessWidget {
-  const CheckMark(this.on, {super.key, this.dim = false});
+  const CheckMark(this.on, {super.key, this.dim = false, this.place = Place.check});
   final bool on, dim;
+  final Place place;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Placed(place, CheckData(on, dim: dim), plain: (context, _) => _plain(context));
+
+  Widget _plain(BuildContext context) {
     final c = context.c;
     return Container(
       width: 20,

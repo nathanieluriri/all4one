@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../motion/style.dart';
 import 'db.dart';
 
 enum ThemePick { dark, light, black, system }
@@ -37,7 +38,7 @@ class Settings extends ChangeNotifier {
 
   Object? raw(String key) => _v[key];
 
-  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview', 'lang', 'welcomed'};
+  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'syncFolder', 'syncedAt', 'proPreview', 'lang', 'welcomed', 'motionHalf'};
   void reset() {
     for (final k in _v.keys.where((k) => !_kept.contains(k) && !k.startsWith('voiceSpeed.')).toList()) {
       _v.remove(k);
@@ -91,6 +92,24 @@ class Settings extends ChangeNotifier {
   String get buddy => _get('buddy', 'silk');
   String get buddySize => _get('buddySize', 'medium');
   bool get buddyReduceMotion => _get('buddyReduceMotion', true);
+
+  bool get motion => _get('motion', true);
+  Strength get motionStrength => Strength.values.asNameMap()[_get('motionStrength', 'normal')] ?? Strength.normal;
+
+  /// Families that are switched off.
+  Set<Style> get motionOff => {for (final n in _get<List<dynamic>>('motionOff', const [])) ?Style.values.asNameMap()[n]};
+
+  /// The places that wear something else than usual: a control like manga.button, or plain.
+  Map<Place, String> get motionPlaces => {for (final e in _get<Map<String, dynamic>>('motionPlaces', const {}).entries) ?Place.values.asNameMap()[e.key]: '${e.value}'};
+  bool get motionReduce => _get('motionReduce', true);
+  bool get haptics => _get('haptics', true);
+
+  /// full, short or off. Null is the usual: the long one on the first start and after an update.
+  String? get splash => _get<String?>('splash', null);
+
+  /// The language of the sound words, when it isn't that of the app.
+  String? get soundWords => _get<String?>('soundWords', null);
+  String get lang => _get('lang', 'en');
 
   bool get liveProgress => _get('liveProgress', true);
 

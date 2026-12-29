@@ -49,6 +49,7 @@ flutter:
     - assets/fonts/OFL-literata.txt
     - assets/licences/
     - assets/buddies/
+    - assets/words/
   fonts:
     - family: Reddit Sans
       fonts:

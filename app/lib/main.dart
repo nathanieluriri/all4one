@@ -13,6 +13,8 @@ import 'package:window_manager/window_manager.dart';
 import 'data/settings.dart';
 import 'demo/demo.dart';
 import 'demo/frames.dart';
+import 'motion/stage.dart';
+import 'motion/style.dart';
 import 'platform/files.dart';
 import 'platform/one_window.dart';
 import 'platform/work.dart';
@@ -200,11 +202,16 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
               data: demo ? MediaQuery.of(context).copyWith(padding: EdgeInsets.only(top: demoTop()), textScaler: TextScaler.linear(demoText())) : MediaQuery.of(context),
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.6,
-                child: Stack(
-                  children: [
-                    NoteLayer(child: child!),
-                    if (_locked) LockScreen(onOpen: () => setState(() => _locked = false)),
-                  ],
+                child: MotionScope(
+                  settings: app.settings,
+                  child: FxOverlay(
+                    child: Stack(
+                      children: [
+                        NoteLayer(child: child!),
+                        if (_locked) LockScreen(onOpen: () => setState(() => _locked = false)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
