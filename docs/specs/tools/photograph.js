@@ -1,6 +1,6 @@
 // node photograph.js spec.json outDir [name,name] : drives the original controls like a hand would, with every clock stopped, and photographs them at chosen moments.
 // Needs playwright, a Chrome (the agent's clips are H.264), ffmpeg, and the five libraries served side by side at BASE (http://127.0.0.1:8123).
-// spec: { root, scale, setup, sheet: { cell, bg }, shots: [{ name, page, url, sel, pad, setup, wait, times: [[t, "label"]], acts, film: { to, fps } }] }
+// spec: { root, scale, cell, css, setup, shots: [{ name, sel, clip, pad, padx, pady, vw, vh, setup, times: [[t, "label"]], acts, film: { to, fps } }] }
 // acts, in seconds: [t, "click" | "down" | "move", at] [t, "up"] [t, "key", "Enter"] [t, "type", "text", gap] [t, "js", "code"]
 //   [t, "drag" | "glide", until, from, to] presses and moves, or only moves   [t, "arc" | "turn", until, centre, radius, from, sweep] the same round a circle, degrees clockwise from the right
 // at: ">>> .btn" inside the control, "sel >>> .btn" anywhere, [x, y] as parts of the control's box, [x, y, dx, dy] with pixels added, "=js" that gives [x, y] on the page
@@ -10,7 +10,7 @@ const shots = spec.shots.filter((s) => !only || only.split(',').includes(s.name)
 
 // One clock for the page: frames, timers, CSS animations and video clips all follow it. It runs by itself until it is stopped.
 function clock() {
-  let now = 1000, ids = 1, free = true, frames = new Map(), seed = 7; const timers = new Map(), roots = new Set([document]), born = new WeakMap(), clips = new Map();
+  let now = 1000, ids = 1, free = true, frames = new Map(), seed = 7; const timers = new Map(), roots = new Set([document]), born = new WeakMap(), clips = new Map(), paper = new Set();
   const raf = window.requestAnimationFrame.bind(window), wait = window.setTimeout.bind(window), date = Date.now();
   performance.now = () => now; Date.now = () => date + now;
   Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -18,6 +18,7 @@ function clock() {
   const timer = (every) => (f, ms = 0, ...a) => { ms = Math.max(1, +ms || 0); timers.set(ids, { at: now + ms, f, a, every: every && ms }); return ids++; };
   window.setTimeout = timer(false); window.setInterval = timer(true); window.clearTimeout = window.clearInterval = (i) => timers.delete(i);
   const attach = Element.prototype.attachShadow; Element.prototype.attachShadow = function (o) { const r = attach.call(this, o); roots.add(r); return r; };
+  const context = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { const g = context.call(this, k, ...a); if (k === '2d' && g) paper.add(g); return g; };
   const spot = (v) => { const c = clips.get(v); return !c ? 0 : c.from + (c.on ? (now - c.at) / 1000 * c.rate : 0); };
   HTMLMediaElement.prototype.play = function () { clips.set(this, { from: spot(this), at: now, rate: this.playbackRate, on: true }); return Promise.resolve(); };
   HTMLMediaElement.prototype.pause = function () { clips.set(this, { from: spot(this), at: now, rate: 1, on: false }); };
@@ -38,6 +39,7 @@ function clock() {
     async run(n) { for (let i = 0; i < n; i++) { this.skip = i < n - 1; tick(1000 / 60); for (let k = 0; k < 6; k++) await null; } this.skip = false; },
     async settle() {
       for (const v of clips.keys()) if (clips.get(v).on && v.duration) { const t = spot(v) % v.duration; if (Math.abs(v.currentTime - t) > 0.001) { const done = new Promise((r) => v.addEventListener('seeked', r, { once: true })); v.currentTime = t; await Promise.race([done, new Promise((r) => wait(r, 3000))]); } }
+      for (const g of paper) if (g.canvas.isConnected && g.canvas.width) g.putImageData(g.getImageData(0, 0, 1, 1), 0, 0);   // a canvas that was only cleared can otherwise still show its last drawing
       await real();
     },
   };
@@ -45,16 +47,17 @@ function clock() {
 
 const find = (sel) => `${JSON.stringify(sel)}.split(' >>> ').reduce((r, q, i) => (i ? r.shadowRoot : r).querySelector(q), document)`;
 async function open(b, s, scale) {
-  const p = await b.newPage({ viewport: { width: s.vw || 760, height: s.vh || 620 }, deviceScaleFactor: scale }), errs = [], sel = s.sel;
+  const p = await b.newPage({ viewport: { width: s.vw || spec.vw || 760, height: s.vh || spec.vh || 620 }, deviceScaleFactor: scale }), errs = [], sel = s.sel;
   p.on('pageerror', (e) => errs.push(String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error' || /WebGL/.test(m.text())) errs.push(m.text().slice(0, 200)); });
   await p.addInitScript(clock); await p.goto(base + (s.url || `${spec.root}/${s.page || s.name}/index.html?embed=1`), { waitUntil: 'load' });
   await p.evaluate('document.fonts.ready'); await p.waitForFunction('[...document.querySelectorAll("*")].flatMap((e) => e.shadowRoot ? [...e.shadowRoot.querySelectorAll("video")] : []).every((v) => v.readyState > 1)', null, { polling: 100, timeout: 20000 });
   await p.waitForTimeout(s.wait || 900);
   const box = (q) => p.evaluate(`(() => { const b = ${find(q)}.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; })()`);
-  await p.evaluate(`window.el = ${find(sel)}`); await p.evaluate(`el.scrollIntoView({ block: 'center' })`);
+  await p.evaluate(`window.el = ${find(sel)}`);
+  if (spec.css) await p.addStyleTag({ content: spec.css }); await p.evaluate(`el.scrollIntoView({ block: 'center' })`);
   for (const code of [spec.setup, s.setup]) if (code) await p.evaluate(code);
   await p.evaluate('CLOCK.stop()'); await p.evaluate('CLOCK.run(2)');
-  const r = await box(s.clip || sel), pad = s.pad ?? spec.pad ?? 0, px = s.padx ?? pad, py = s.pady ?? pad, W = s.vw || 760, H = s.vh || 620, x = Math.max(0, r.x - px), y = Math.max(0, r.y - py);
+  const r = await box(s.clip || sel), pad = s.pad ?? spec.pad ?? 0, px = s.padx ?? pad, py = s.pady ?? pad, W = s.vw || spec.vw || 760, H = s.vh || spec.vh || 620, x = Math.max(0, r.x - px), y = Math.max(0, r.y - py);
   const clip = { x, y, width: Math.min(W, r.x + r.width + px) - x, height: Math.min(H, r.y + r.height + py) - y };
   const js = async (q) => p.evaluate(q.slice(1)), at = async (q) => {
     if (typeof q === 'string' && q[0] === '=') return js(q);
@@ -94,7 +97,7 @@ async function sheet(b, file, rows, cell, wrap) {   // rows: [title, [[file, lab
 }
 
 (async () => {
-  const args = ['--force-color-profile=srgb', '--mute-audio', '--ignore-gpu-blocklist', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  const args = ['--force-color-profile=srgb', '--mute-audio', '--disable-accelerated-2d-canvas', '--ignore-gpu-blocklist', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   const b = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', args }), rows = {}, films = {}, work = shots.flatMap((s) => (s.film ? [{ s, film: true }, { s }] : [{ s }])); let bad = 0;
   const lane = async () => { while (work.length) {
     const { s, film } = work.shift(), t0 = Date.now(), dir = path.join(out, s.name); fs.mkdirSync(dir, { recursive: true }); let o;
@@ -103,7 +106,7 @@ async function sheet(b, file, rows, cell, wrap) {   // rows: [title, [[file, lab
       if (!film) {
         o = await open(b, s, s.scale || spec.scale || 1);
         for (const m of s.times) { const [t, label] = Array.isArray(m) ? m : [m, '']; await o.goto(t); const f = path.join(dir, `${String(files.length + 1).padStart(2, '0')}-${t.toFixed(2)}s${label ? '-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '') : ''}.png`); seen.add(createHash('md5').update(await o.snap(f)).digest('hex')); files.push([f, `${t.toFixed(2)} s  ${label}`]); }
-        rows[s.name] = files;
+        rows[s.name] = files; await sheet(b, path.join(dir, 'moments.jpg'), [[s.name, files]], 300, 6);
       } else {
         o = await open(b, s, s.film.scale || 1); const fps = s.film.fps || 20, n = Math.round(s.film.to * fps), tmp = path.join(dir, 'frames'); fs.mkdirSync(tmp, { recursive: true });
         for (let i = 0; i <= n; i++) { await o.goto(i / fps); const f = path.join(tmp, `${String(i).padStart(4, '0')}.png`); seen.add(createHash('md5').update(await o.snap(f)).digest('hex')); files.push([f, `${(i / fps).toFixed(2)} s`]); }

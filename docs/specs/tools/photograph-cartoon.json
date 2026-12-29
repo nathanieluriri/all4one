@@ -1,5 +1,6 @@
 {
 "root": "/rubber-hose-ui", "scale": 2, "cell": 230, "pad": 10,
+"css": ".pill, .said, .row { display: none !important }",
 "shots": [
 {"name": "button", "sel": "hose-button", "acts": [[0.3, "down", [0.5, 0.5]], [0.9, "up"]],
  "times": [[0, "grins"], [0.34, "fist comes"], [0.38, "bop"], [0.46, "flat"], [0.6, "flat"], [0.85, "held"], [0.95, "springs up"], [1.02, "springs up"], [1.12, "settles"], [1.6, "birds"], [2.4, "birds"], [3.5, "birds"], [4.5, "himself again"]]},

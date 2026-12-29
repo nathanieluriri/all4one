@@ -1,13 +1,13 @@
 {
 "root": "/pixel-worlds", "scale": 2, "cell": 330, "pad": 12,
 "shots": [
-{"name": "keep", "sel": "keep-field", "vw": 800, "vh": 700, "acts": [[0.3, "click", [0.4, 0.88]], [0.8, "type", "xK9", 0.18], [9.0, "type", "#mQ", 0.18], [18.0, "type", "2$", 0.18], [27.0, "type", "vL", 0.18], [36.0, "type", "8wR!z", 0.18]],
- "times": [[0, "empty"], [1.4, "three letters"], [3.2, "he comes"], [4.6, "at the gate"], [6.0, "takes it"], [9.8, "a fence"], [11.6, "he comes"], [13.2, "hops in"], [14.8, "takes it"], [18.7, "stronger"], [21.0, "a ladder"], [23.0, "a ladder"], [25.0, "away"], [27.8, "a wall"], [30.0, "jumps"], [31.5, "wet"], [33.0, "wet"], [37.2, "a castle"], [38.6, "dragon lands"], [40.4, "he comes"], [41.8, "fire"], [43.4, "runs"], [46.0, "safe"]],
- "film": {"to": 46, "fps": 8}},
+{"name": "keep", "sel": "keep-field", "vw": 800, "vh": 700, "acts": [[0.3, "click", [0.4, 0.88]], [0.8, "type", "xK9", 0.18], [9.0, "type", "#mQ", 0.18], [18.0, "type", "2"], [28.0, "type", "$v", 0.18], [36.0, "type", "L8wR!z", 0.18]],
+ "times": [[0, "empty"], [1.4, "a rope falls into place"], [3.2, "he comes"], [4.0, "over the rope"], [4.6, "takes the chest"], [6.0, "gone"], [9.8, "a wall of logs"], [11.6, "he comes"], [13.2, "a ladder"], [14.8, "takes the chest"], [18.5, "a moat"], [20.4, "he comes"], [21.2, "jumps"], [22.0, "in the water"], [23.0, "in the water"], [24.4, "goes home wet"], [28.7, "a castle"], [30.8, "an arrow"], [32.0, "goes home"], [37.4, "a dragon"], [38.8, "he comes"], [39.4, "fire"], [39.8, "fire"], [40.4, "runs"], [41.4, "runs"], [45.0, "safe"]],
+ "film": {"to": 45, "fps": 8}},
 {"name": "round", "sel": "round-bar", "vw": 760, "acts": [[0, "js", "el.demo()"]],
- "times": [[0.05, "0"], [1.0, "first drinks"], [2.0, "drinks"], [3.2, "drinks"], [4.4, "drinks"], [5.6, "stall"], [6.8, "stall"], [8.0, "drinks"], [9.2, "drinks"], [10.4, "drinks"], [11.6, "last one"], [12.6, "cups up"], [13.0, "cups up"], [13.4, "cups up"], [13.7, "slam"], [14.0, "slam"], [15.0, "done"], [16.4, "done"]],
+ "times": [[0.05, "0"], [1.0, "first drinks"], [2.0, "drinks"], [3.2, "drinks"], [4.4, "drinks"], [5.6, "drinks"], [6.8, "stall"], [8.0, "drinks"], [9.2, "drinks"], [10.4, "drinks"], [11.6, "last one"], [12.6, "cups up"], [13.0, "cups up"], [13.4, "cups up"], [13.7, "slam"], [14.0, "slam"], [15.0, "done"], [16.4, "done"]],
  "film": {"to": 16.6, "fps": 12}},
-{"name": "hoard", "sel": "hoard-button", "vw": 800, "pad": 24, "acts": [[0.8, "move", ">>> button"], [1.8, "down", ">>> button"], [2.8, "up"], [5.6, "down", ">>> button"], [7.8, "up"], [8.6, "move", [0.5, 0.5, 0, 230]]],
+{"name": "hoard", "sel": "hoard-button", "vw": 600, "pad": 16, "acts": [[0.8, "move", ">>> button"], [1.8, "down", ">>> button"], [2.8, "up"], [5.6, "down", ">>> button"], [7.8, "up"], [8.6, "move", [0.5, 0.5, 0, 230]]],
  "times": [[0, "asleep"], [1.2, "one eye"], [1.95, "breathes in"], [2.3, "fire"], [2.7, "fire"], [2.95, "let go early"], [3.3, "swallows it"], [3.8, "smoke ring"], [4.6, "watches"], [5.8, "again"], [6.4, "fire"], [6.9, "fire"], [7.25, "nearly"], [7.4, "burns"], [7.7, "burns"], [8.2, "burns"], [9.2, "embers"], [12.0, "asleep"]],
  "film": {"to": 12, "fps": 15}},
 {"name": "sage", "sel": "sage-status", "pad": 20, "acts": [[0, "js", "el.set('thinking')"], [2.8, "js", "el.set('searching', 'Searching', '12 chapters')"], [5.2, "js", "el.set('reading', 'Reading', 'Alice.epub')"], [8.4, "js", "el.set('running', 'Running', 'matching')"], [10.8, "js", "el.set('writing', 'Writing', 'page 12')"], [13.2, "js", "el.set('waiting', 'Needs you', 'which voice?')"], [15.8, "js", "el.set('done', 'Done', '41 of 41')"], [18.6, "js", "el.set('failed', 'Failed', 'no space')"]],
