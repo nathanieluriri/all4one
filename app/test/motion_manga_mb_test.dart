@@ -7,16 +7,13 @@ import 'package:all4one/motion/manga/beside.dart';
 import 'package:all4one/motion/manga/dialog.dart';
 import 'package:all4one/motion/manga/notify_stack.dart';
 import 'package:all4one/motion/manga/popover.dart';
-import 'package:all4one/motion/manga/rating.dart';
 import 'package:all4one/motion/manga/select.dart';
-import 'package:all4one/motion/manga/star_rating.dart';
 import 'package:all4one/motion/manga/toast.dart';
 import 'package:all4one/motion/routes.dart';
 import 'package:all4one/ui/app.dart';
 import 'package:all4one/ui/widgets.dart' hide MenuItem, Look;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Material, MaterialApp;
 
 /// Stars, notes, dialogs and menus of the Manga family.
 void main() {

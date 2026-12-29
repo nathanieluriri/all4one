@@ -60,6 +60,9 @@ class MangaDialog extends StatelessWidget {
       );
 }
 
+/// How many are up. A menu that opened one shuts quietly behind it.
+int slabs = 0;
+
 class _Slab extends StatefulWidget {
   const _Slab(this.data);
   final DialogData data;
@@ -69,7 +72,7 @@ class _Slab extends StatefulWidget {
 
 class _SlabState extends State<_Slab> with FxControl {
   static const _drop = .1, _zip = .09;
-  final _fall = Spring(0, 380, 18), _wide = Spring(1, 440, 15), _high = Spring(1, 440, 15), _tip = Spring(0, 320, 14), _turn = Spring(0, 340, 14), _bow = Spring(0, 300, 12);
+  final _fall = Spring(0, 380, 18), _wide = Spring(1, 440, 15), _high = Spring(1, 440, 17), _tip = Spring(0, 320, 14), _turn = Spring(0, 340, 14), _bow = Spring(0, 300, 12);
   final _scroll = ScrollController();
   double _t = 0;
   bool _begun = false, _down = true, _gone = false;
@@ -82,6 +85,7 @@ class _SlabState extends State<_Slab> with FxControl {
   @override
   void initState() {
     super.initState();
+    slabs++;
     d.leaving.addListener(_leave);
     if (!lively) return;
     _down = false;
@@ -91,6 +95,7 @@ class _SlabState extends State<_Slab> with FxControl {
 
   @override
   void dispose() {
+    slabs--;
     d.leaving.removeListener(_leave);
     _scroll.dispose();
     super.dispose();
@@ -182,7 +187,7 @@ class _SlabState extends State<_Slab> with FxControl {
     _crack(x, low + 3, s.width);
     // The word stands on the card, or under it, and stays away where it would cover something to read.
     final above = o.dy - stage.safe.top, below = stage.size.height - stage.safe.bottom - o.dy - s.height;
-    if (max(above, below) > 74) front.sfx('zudon', above > 74 ? Offset(x, -min(66.0, above * .55)) : Offset(x, s.height + 58), size: min(170, max(above, below) * 1.7), rot: -.06, life: .8);
+    if (max(above, below) > 74) front.sfx('zudon', above > 74 ? Offset(x, -min(74.0, above * .6)) : Offset(x, s.height + 58), size: min(170, max(above, below) * 1.7), rot: -.06, life: .8);
     shout(Offset(x, 0));
   }
 
@@ -292,9 +297,9 @@ class _Chrome extends CustomPainter {
     final tilted = turn.x.abs() > 5, inside = size, path = _box(Offset.zero, inside, bow.x), side = _box(tilted ? Offset(turn.x < 0 ? 12 : -12, 4) : const Offset(5, 6), inside, bow.x);
     canvas
       ..drawPath(side, flat(c.dark ? p.deep : p.shade))
-      ..drawPath(path, flat(c.dark ? c.surface3 : c.surface));
+      ..drawPath(path, flat(c.surface2));
     if (tilted) canvas.drawPath(side, pen(mangaInk(c, p), 2));
-    if (tilted) canvas.drawPath(path, flat(c.dark ? c.surface3 : c.surface));
+    if (tilted) canvas.drawPath(path, flat(c.surface2));
     // Pressed flat, its underside shows.
     if (bow.x > 4) {
       final y = size.height - 3 - bow.x * .5;

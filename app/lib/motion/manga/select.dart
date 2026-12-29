@@ -3,6 +3,7 @@ import 'dart:math';
 import '../kit.dart';
 import '../routes.dart';
 import 'beside.dart';
+import 'dialog.dart' show slabs;
 
 final Control mangaSelect = Control(
   Style.manga,
@@ -170,12 +171,11 @@ class _MangaSelectState extends State<MangaSelect> with FxControl {
   void _clap() {
     _clapped = true;
     final r = _rect;
-    if (r == null) return;
+    if (r == null || slabs > 0) return;
     final up = _above(r), side = up ? -1.0 : 1.0, near = up ? r.bottom : r.top, at = Offset(r.center.dx, near + 14 * side), chosen = _picked != null, f = chosen ? front : front.sized(.7);
     f
       ..ring(at, rx: r.width * .56, ry: 20, life: .42, w: 9)
       ..donut(at + Offset(0, 6 * side), r: 32, v: Offset(0, 14 * side), tilt: 0, life: .6);
-    // What was picked may open a dialog, so the word stays up here at the button and is soon gone.
     if (chosen) front.sfx('pachin', at + Offset(8, 36 * side), size: 104, rot: -.06, life: .6);
   }
 

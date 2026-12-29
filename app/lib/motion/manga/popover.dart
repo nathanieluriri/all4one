@@ -3,6 +3,7 @@ import 'dart:math';
 import '../kit.dart';
 import '../routes.dart';
 import 'beside.dart';
+import 'dialog.dart' show slabs;
 
 final Control mangaPopover = Control(
   Style.manga,
@@ -124,7 +125,7 @@ class _MangaPopoverState extends State<MangaPopover> with FxControl {
     (up ? Mirrored(front, r.bottom) : front).scrollRollShut(Offset(r.center.dx, near), w: r.width, h: r.height, life: _out, from: _from);
     // The smoke outlives the paper, so its word is thrown now and not when nobody is left to throw it.
     final word = front, to = Offset(r.center.dx, near + (up ? -96 : 96));
-    stage.later(.15, () => word.sfx('shu', to, size: 96, rot: -.07, life: .42), this);
+    stage.later(.15, () => slabs > 0 ? null : word.sfx('shu', to, size: 96, rot: -.07, life: .42), this);
   }
 
   void _pick(MenuItem m) {
