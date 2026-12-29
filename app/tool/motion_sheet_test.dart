@@ -76,6 +76,7 @@ void main() {
                 while (key.currentState!.film.t < m - 1e-6) {
                   key.currentState!.film.step(1 / 60);
                   await t.pump(const Duration(microseconds: 16667));
+                  await t.runAsync(ArtBook.settled);
                   frames++;
                 }
                 pictures.add((m, (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImageSync(pixelRatio: dpr)));

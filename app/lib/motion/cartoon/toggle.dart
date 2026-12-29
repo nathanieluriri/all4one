@@ -39,7 +39,7 @@ class CartoonToggle extends StatefulWidget {
 
 class _CartoonToggleState extends State<CartoonToggle> with FxControl, Painted {
   static const _over = 58.0;
-  final _press = Spring(0, 700, 24);
+  final _press = Spring(0, 700, 24), _gaze = Gaze();
 
   /// Drawings since the flip, and where he was between the ends when it began.
   double _k = _over, _from = 0, _seed = 0;
@@ -64,6 +64,13 @@ class _CartoonToggleState extends State<CartoonToggle> with FxControl, Painted {
     _row = row?..addListener(_pressed);
   }
 
+  /// Awake he looks at the mouse.
+  void _look(Offset? at) {
+    if (!lively || !_on) return;
+    at == null ? _gaze.rest() : _gaze.watch(Offset(_page.right, _page.bulb) * (box!.width / _page.size.width), at);
+    wake();
+  }
+
   void _pressed() => _hold(_row!.value);
   void _hold(bool on) {
     _press.to = on ? 1 : 0;
@@ -83,6 +90,7 @@ class _CartoonToggleState extends State<CartoonToggle> with FxControl, Painted {
     final e = easeInOut(clamp01(_k / 5));
     _from = lerp(_from, old.data.on ? 1 : 0, e);
     _seed = rnd(1000);
+    _gaze.rest();
     _said = false;
     _k = lively ? 0 : _over;
     if (lively) strike();
@@ -93,13 +101,15 @@ class _CartoonToggleState extends State<CartoonToggle> with FxControl, Painted {
   bool move(double dt) {
     if (!lively) _k = _over;
     _press.step(dt);
+    _gaze.step(dt);
     final was = _k;
     _k = min(_over, _k + dt * fps);
     if (!_said && _k >= 5) {
       _said = true;
       _land();
     }
-    return !_press.rests || (_k < _over && was != _k);
+    if (_k > 34 && was <= 34 && _on) _gaze.blink();
+    return !_press.rests || !_gaze.rests || (_k < _over && was != _k);
   }
 
   void _land() {
@@ -153,6 +163,7 @@ class _CartoonToggleState extends State<CartoonToggle> with FxControl, Painted {
       }
     }
     t.place(lit ? 'bulb-1' : 'bulb-0', x, y + page.high * .5, page.high * .767, sx: sx, sy: sy, rot: tilt);
+    if (lit) t.eyes('bulb-1', x, y + page.high * .5, page.high * .767, _gaze, sx: sx, sy: sy, rot: tilt);
   }
 
   /// The rail.
@@ -191,7 +202,11 @@ class _CartoonToggleState extends State<CartoonToggle> with FxControl, Painted {
       final size = _page.small ? const Size(70, 44) : _page.size * (min(room.maxWidth, 260) / 300);
       final drawn = CustomPaint(size: size, painter: FxPainter((c, s) => _paint(c, s, theme, p), frame));
       if (change == null) return drawn;
-      return Touch(onTap: () => change(!d.on), onDown: (_) => _hold(true), onUp: (_) => _hold(false), onCancel: () => _hold(false), label: d.label, toggled: d.on, button: false, radius: 22, child: drawn);
+      return MouseRegion(
+        onHover: (e) => _look(e.localPosition),
+        onExit: (_) => _look(null),
+        child: Touch(onTap: () => change(!d.on), onDown: (_) => _hold(true), onUp: (_) => _hold(false), onCancel: () => _hold(false), label: d.label, toggled: d.on, button: false, radius: 22, child: drawn),
+      );
     });
   }
 }
