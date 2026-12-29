@@ -28,6 +28,10 @@ class Live {
   final String dir;
   static const _channel = MethodChannel('all4one/live');
 
+  @visibleForTesting
+  static bool? phone;
+  static bool get _phone => phone ?? Platform.isAndroid;
+
   bool? _able;
   Future<bool> get able async => _able ??= Platform.isAndroid && (await _call<bool>('able') ?? false);
 
@@ -44,7 +48,7 @@ class Live {
 
   /// Asks once, when the first book starts to play.
   Future<bool> ask({bool again = false}) async {
-    if (!Platform.isAndroid || !again && settings.raw('notesAsked') == true) return true;
+    if (!_phone || !again && settings.raw('notesAsked') == true) return true;
     settings.note('notesAsked', true);
     return await _call<bool>('ask') ?? false;
   }
@@ -63,7 +67,7 @@ class Live {
     await look();
   }
 
-  bool get canTell => Platform.isAndroid;
+  bool get canTell => _phone;
 
   /// Asks for the permission to say when a book is ready. Only to be called when
   /// the reader taps "Tell me when it's ready".

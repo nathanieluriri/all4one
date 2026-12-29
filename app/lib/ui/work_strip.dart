@@ -30,7 +30,7 @@ List<Running> running() {
         how: [if (j.text.isNotEmpty) j.text, if (j.part != null && j.about is! Pack && j.about is! Importer) percent(j.part!)].join(' · '),
         part: j.part,
         // The second half of a double tap on "Download" stops nothing.
-        stop: j.about is Pack ? () => stopPack(j.about! as Pack) : j.stop,
+        stop: switch (j.about) { final Pack k => () => app.packs.young(k) ? null : j.stop(), _ => j.stop },
         about: j.about,
       ),
   ];
