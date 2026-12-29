@@ -38,7 +38,9 @@ class HomeCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([app.lib, app.settings]), builder: (context, _) => _card(context));
+
+  Widget _card(BuildContext context) {
     final c = context.c, i = waiting(), low = MediaQuery.sizeOf(context).height < 480, wide = MediaQuery.sizeOf(context).width >= Gap.wide, side = wide ? 24.0 : 16.0;
     final hello = Semantics(header: true, child: Text(greeting(clock()), maxLines: 2, style: T.titleL.copyWith(color: c.text)));
     final buddy = low ? 30.0 : 40.0, sits = HomeBuddy.here;
