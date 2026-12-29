@@ -217,8 +217,7 @@ class _CartoonToastState extends State<CartoonToast> with FxControl, Painted {
       arms.add(() => t.hand(kind, hx, hy, reach, w: 18, inward: -way));
     }
     final name = wind ? 'toaster-1' : 'toaster-0';
-    t
-      ..place(name, mid + shake, foot, _wide * _u, sx: sx, sy: sy);
+    t.place(name, mid + shake, foot, _wide * _u, sx: sx, sy: sy);
     if (!wind) t.eyes(name, mid + shake, foot, _wide * _u, _gaze, sx: sx, sy: sy);
     if (up) {
       final slotX = mid + shake + (.456 - .5) * _wide * _u * sx;
