@@ -43,6 +43,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/soap.frag
   assets:
     - assets/fonts/OFL-RedditSans.txt
     - assets/fonts/OFL-atkinsonhyperlegiblenext.txt
