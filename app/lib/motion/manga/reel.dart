@@ -243,7 +243,10 @@ class ReelStage extends State<MangaReel> with FxControl {
     }
     if (over) _finish(dt);
     _turnReel(dt);
-    if (_landed && !d.failed) act?.step(dt);
+    if (_landed && !d.failed) {
+      act?.step(dt);
+      _whims(dt);
+    }
     _runOn(dt);
     _hear(dt);
     final folding = _open < 1 && _open > 0;
@@ -274,7 +277,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     speed = 40 * u;
     jolt.v = 3;
     front
-      ..puff(nip + Offset(30 * u, -6 * u), size: 7, n: 4, v: const Offset(20, -20), life: .5)
+      ..puff(nip + Offset(26 * u, -5 * u), size: 5 * u, n: 3, v: const Offset(20, -20), life: .5)
       ..ticks(nip + Offset(34 * u, -12 * u), dir: -.8, r: 6, len: 10);
   }
 
@@ -355,9 +358,29 @@ class ReelStage extends State<MangaReel> with FxControl {
     }
   }
 
-  double _free = 0, _torn = 0;
+  double _free = 0, _torn = 0, _whim = 8;
+  bool _glances = false;
+
+  /// So that a long wait never looks the same: now and then it peeps at the reader in a jump, or trips and catches up.
+  void _whims(double dt) {
+    _whim -= dt;
+    if (_whim > 0 || over || looks > 0 || hop < 1 || speed < 10 * u) return;
+    _whim = rnd(7, 12);
+    if (flies) {
+      act?.minute();
+    } else if (rnd(1) < .55) {
+      jump(15, .56);
+      _glances = hop < 1;
+    } else {
+      _kick = 105 * u;
+      front
+        ..ticks(on(const Offset(-.2, -1)), dir: -pi / 2, r: 4 * u, len: 8 * u, fan: .5)
+        ..puff(on(const Offset(-.4, 0)), size: 5 * u, n: 3, v: const Offset(-20, -10), life: .4);
+    }
+  }
 
   void _touchDown() {
+    _glances = false;
     squash.v = 7;
     jolt.v = 4;
     front
@@ -614,6 +637,9 @@ class ReelStage extends State<MangaReel> with FxControl {
     } else if (looks > 0) {
       // Round to the reader, and back again at the end.
       final k = min((1.7 - looks) / .16, looks / .16);
+      (kind, phase, blend) = ('turn', min(3, (k * 4).floor()) / 4 + .01, false);
+    } else if (_glances) {
+      final k = min(hop / .22, (1 - hop) / .22);
       (kind, phase, blend) = ('turn', min(3, (k * 4).floor()) / 4 + .01, false);
     } else if (_turn < 1) {
       final n = sheet.count('turn'), i = (_turn * n * 2).floor().clamp(0, n * 2 - 1), late = i >= n;

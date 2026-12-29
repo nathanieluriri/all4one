@@ -80,7 +80,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   late final _legs = Beat(this, (dt) {
     _walk(dt);
     final n = app.narrator;
-    return !n.playing && n.sentence == _spoken && _guide.resting && !_pager.moving;
+    return (!n.playing || n.waiting) && n.sentence == _spoken && _guide.resting && !_pager.moving;
   });
   final _guide = Guide();
   bool _aloud = false, _away = false, _auto = false, _starting = false;
