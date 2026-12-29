@@ -53,6 +53,8 @@ flutter:
     - assets/words/
     - assets/motion/cartoon/
     - assets/motion/cockpit/
+  shaders:
+    - shaders/pixel.frag
   fonts:
     - family: Reddit Sans
       fonts:

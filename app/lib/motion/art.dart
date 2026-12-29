@@ -125,6 +125,16 @@ class ArtBook {
     }
   }
 
+  /// Makes [settled] wait for something else as well.
+  static Future<V> wait<V>(Future<V> work) async {
+    _busy++;
+    try {
+      return await work;
+    } finally {
+      _busy--;
+    }
+  }
+
   /// How many pictures are decoded now.
   int get held => _plates.values.where((p) => p.image != null).length;
 
