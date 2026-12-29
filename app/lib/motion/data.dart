@@ -201,6 +201,31 @@ class ProgressData {
   final FxRole role;
 }
 
+/// What a control at [Place.speechWait] is given. The place asks for no more than [ProgressData], so anything that shows
+/// a part can stand there; what can do more looks for this. It fills the box it gets, which is [height] high.
+class WaitData extends ProgressData {
+  const WaitData(super.value, {this.ready = 0, this.goal = 600, this.rate, this.made = 0, this.coming = const [], this.buddy, this.over = false, this.small = false, this.open, this.home, super.label, super.height = 152, super.failed}) : super(role: FxRole.listen);
+
+  /// Seconds of speech: what there is, what is waited for, and what is made in a second when that is known.
+  final double ready, goal;
+  final double? rate;
+
+  /// How many sentences were made ever, and the next ones.
+  final int made;
+  final List<String> coming;
+
+  /// The name of the reader's buddy, or null when it is off.
+  final String? buddy;
+
+  /// The wait has ended well. The control has [Control.leave] seconds for its finish, or .7 when [small]: the reader was
+  /// in a hurry, or it was only a short wait.
+  final bool over, small;
+
+  /// 1 while the panel is open. On the way to 0 it folds, and [home] is where the small reel of the bar is, in the box.
+  final Animation<double>? open;
+  final Offset? home;
+}
+
 class StepsData {
   const StepsData(this.steps, this.done, {this.failed = false, this.role = FxRole.read});
   final List<String> steps;

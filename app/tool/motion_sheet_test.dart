@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:all4one/buddy/buddy.dart';
 import 'package:all4one/motion/controls.dart';
 import 'package:all4one/motion/film.dart';
 import 'package:all4one/motion/fx.dart';
@@ -22,6 +23,7 @@ void main() {
   List<String> list(String key, String or) => (env[key] ?? or).split(',');
   final themes = list('THEME', 'dark'), roles = list('ROLE', 'read'), langs = list('WORDS', 'en'), strengths = list('STRENGTH', 'normal');
   final at = env['AT']?.split(',').map(double.parse).toList(), dpr = double.parse(env['DPR'] ?? '1.5');
+  final buddy = env['BUDDY'] == null ? null : Species.values.byName(env['BUDDY']!);
   final wanted = [
     for (final c in controls.values) if (c.ready && c.film != null && ids.any((i) => i == c.style.name || i == c.id)) c,
     for (final c in pieceControls) if (ids.any((i) => i == 'fx' || i == 'fx.${c.name}')) c,
@@ -49,10 +51,12 @@ void main() {
             for (final s in strengths) {
               final film = c.film!, key = GlobalKey<FilmPageState>(), shot = GlobalKey(), colors = switch (theme) { 'light' => A4Colors.day, 'black' => A4Colors.black, _ => A4Colors.night };
               Words.use(lang);
+              await t.runAsync(() => buddyShelf.need(buddy ?? Species.silk));
               t.view
                 ..physicalSize = film.size * dpr
                 ..devicePixelRatio = dpr;
               await t.pumpWidget(RepaintBoundary(key: shot, child: FilmPage(c, key: key, colors: colors, role: FxRole.values.byName(role), seed: int.parse(env['SEED'] ?? '7'), look: MotionLook(words: lang, strength: Strength.values.byName(s), places: {for (final p in c.places) p: c.id}))));
+              if (buddy != null) key.currentState!.toy.index = buddy.index;
               await t.pump();
               final pictures = <(double, ui.Image)>[];
               FxPainter.cost.reset();
