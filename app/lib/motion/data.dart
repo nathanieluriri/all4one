@@ -368,9 +368,10 @@ class PullData {
 }
 
 class AlarmData {
-  const AlarmData(this.title, this.body, {this.action, this.onAction, required this.close});
+  const AlarmData(this.title, this.body, {this.action, this.onAction, required this.close, this.role = FxRole.danger});
   final String title, body;
   final String? action;
   final VoidCallback? onAction;
   final VoidCallback close;
+  final FxRole role;
 }

@@ -76,6 +76,9 @@ abstract class Finger {
   void move(double x, double y);
   void up();
   void type(String text);
+
+  /// The key that sends what was typed.
+  void enter();
 }
 
 typedef Act = (double at, void Function(Finger f) run);

@@ -93,6 +93,9 @@ class FilmRun implements Finger {
     final all = toy.text.text + text;
     toy.text.value = TextEditingValue(text: all, selection: TextSelection.collapsed(offset: all.length));
   }
+
+  @override
+  void enter() => FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>()?.performAction(TextInputAction.done);
 }
 
 /// One control alone on a page that has all the app has round it, so that it can be filmed.

@@ -118,6 +118,9 @@ class ArtBook {
 
   static int _busy = 0;
 
+  /// Something that was asked for is still on its way.
+  static bool get busy => _busy > 0;
+
   /// Ends when all that was asked for is there. For tests and films, inside `runAsync`.
   static Future<void> settled() async {
     while (_busy > 0) {
@@ -234,7 +237,7 @@ class Art {
       await book.open();
       if (_left) return;
       if (!_taken) _take();
-      await Future.wait([for (final n in names) ?_plate(n)?.coming]);
+      await Future.wait([for (final n in names) if (_plate(n)?.image == null) ?_plate(n)?.coming]);
     } finally {
       ArtBook._busy--;
     }
@@ -446,6 +449,11 @@ mixin Painted<W extends StatefulWidget> on FxControl<W> {
   @override
   void didUpdateWidget(W old) {
     super.didUpdateWidget(old);
+    refetch();
+  }
+
+  /// Call it when [role] or [pictures] have changed without a new widget, like after another layout.
+  void refetch() {
     final last = _next ?? _shown!;
     if (last.role == role && _same(last.names, pictures)) return;
     _next?.leave();

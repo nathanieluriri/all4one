@@ -232,6 +232,8 @@ cutIn(c, art, 'launch-cutin', Rect.fromLTWH(0, h * .15, w, h * .5), _since - .42
 
 Painted glass has a gleam in its top left corner: on the `crt`, begin a line of text at the top at x 50 of 220, or lower than that. On a screen a capital needs about 9 units to be read, and what the reader must know stands in real `Text` or on a screen large enough. A lamp that is off is painted; draw only those that are on. `impactFrames` is the only thing that may use a layer, for two drawings. Shadows and glows reach outside; the picture never does what the finger's box does not.
 
+`cockpit/parts.dart` has what the five controls with text share: `stretch` lets a painted part grow where nothing lies in it (`Cut` says where, `grown` where its places are then), `keycap` `window` `plate` `screw` are the same paint at any width, `spell` puts words in dots on a screen in one or two lines, `beacon` is the triangle with its light, and `Climax` is the big reaction on one clock.
+
 All sheets have their name as a slot (`launch`, `dial` and so on, the same word as the control), `number`, and `stamp`, which `signs` does for you. `caution` has `caution`, `divider` and `danger`, which `caution()` does. `tag` has `number`. `crt` has the place `glass`, `tile` has `glass` and the point `lamp`.
 
 | Control | Parts, back to front (after `<name>-sheet`) | More slots and places | Instead, or later |

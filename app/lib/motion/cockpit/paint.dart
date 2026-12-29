@@ -177,6 +177,12 @@ void well(Canvas c, RRect r) => c
 /// A screen that is painted live into the dark glass of a part. [draw] works in units of [wide], in light only.
 class Screen {
   Screen._(this.c, this.size, this.color, this.flash);
+
+  /// A part of a screen that is drawn on like a smaller one. Move the canvas there first.
+  Screen.part(Screen of, this.size)
+      : c = of.c,
+        color = of.color,
+        flash = of.flash;
   final Canvas c;
   final Size size;
   final Color color;
@@ -288,9 +294,9 @@ abstract final class PixelText {
 // ---------------------------------------------------------------- reactions
 
 /// The two impact drawings, 84 thousandths each: the whole panel in two flat tones, then the other way round. Give it the
-/// seconds since the hit; it answers false when they are over and [draw] was run as usual.
+/// seconds since the hit; it answers false when they are over and [draw] was run as usual. Not when it shall be calm.
 bool impactFrames(Canvas c, Rect all, double since, FxColors p, void Function() draw) {
-  if (since < 0 || since >= .168) {
+  if (since < 0 || since >= .168 || !stage.strength.loud) {
     draw();
     return false;
   }
@@ -312,7 +318,7 @@ ui.ImageFilter _tones(Color light, Color dark) {
 /// The slanted band across the panel with a picture in it: it wipes in from the right, stays, and leaves to the left,
 /// while the picture drifts. [t] is the seconds since it began, [life] how long it takes.
 void cutIn(Canvas c, Art art, String name, Rect band, double t, {double life = 1.5, required Color rail}) {
-  if (t < 0 || t >= life) return;
+  if (t < 0 || t >= life || !stage.strength.loud) return;
   final p = (t / life * life * cockpitFps).floor() / (life * cockpitFps), inn = out(span(p, 0, .14)), gone = span(p, .8, 1) * span(p, .8, 1), w = band.width;
   // From the right edge to its place, then the right edge runs after it.
   final left = band.left + lerp(1, 0, inn) * w, right = band.left + lerp(.93, 0, gone) * w, lean = .07 * w;
