@@ -40,11 +40,11 @@ void main() {
     await t.tap(find.text('Download 29 MB'));
     store.at(PackStep.downloading, .5);
     await t.pump();
-    expect(find.text('15 MB of 29 MB'), findsOneWidget);
+    expect(find.text('14.6 MB of 29.2 MB'), findsOneWidget);
     expect(find.text('Close'), findsOneWidget);
     store.at(PackStep.downloading, .25, again: true);
     await t.pump();
-    expect(find.text('It arrived damaged, getting it again · 7.3 MB of 29 MB'), findsOneWidget);
+    expect(find.text('It arrived damaged, getting it again · 7.3 MB of 29.2 MB'), findsOneWidget);
     store.at(PackStep.checking, .1);
     await t.pump();
     expect(find.text('Making sure it arrived whole · 90%'), findsOneWidget);

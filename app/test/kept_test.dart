@@ -209,6 +209,69 @@ void main() {
       await m.shutDown();
     });
 
+    test('a transcription that the end of the app cut off goes on where it was', () async {
+      install(Pack.ears);
+      final i = Item(id: 'long', kind: Kind.audio, fmt: 'mp3', title: 'long', author: '', addedAt: DateTime(2026))..file = 'a.mp3';
+      lib.add(i, chapters: [const Chapter('0', 0, 20 * 60000)], tracks: [const Track('a.mp3', 0, 20 * 60000)]);
+      final heard = <int>[], stuck = Completer<void>();
+      Matcher make(bool dies) => Matcher(lib, packs, dir.path, listen: (_) async => _Ears(), decode: (_, _, {required startMs, required lengthMs}) {
+            heard.add(startMs ~/ 60000);
+            return dies && heard.length == 3 ? stuck.future : Future.value();
+          });
+      // Killed, so nothing of it comes to an end.
+      unawaited(make(true).ask(i, null, 0));
+      while (heard.length < 3) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      lib.settings.reset();
+      expect(heard, [0, 5, 10]);
+      heard.clear();
+      final m = make(false), done = Completer<bool>();
+      m.onEnd = (_, _, ok) => done.complete(ok);
+      await m.goOn();
+      expect(await done.future.timeout(const Duration(seconds: 5)), isTrue);
+      expect(heard, [10, 15], reason: 'what was heard before is not listened to again');
+      final words = store.words('long', 0)!.$2;
+      expect({for (var k = 1; k < words.length; k += 3) (words[k] as int) ~/ 60000}, [0, 5, 10, 15]);
+      expect(lib.settings.raw('hearNow'), isNull);
+      expect(File(p.join(dir.path, 'heard.json')).existsSync(), isFalse);
+      await m.shutDown();
+      stuck.complete();
+    });
+
+    test('one that the reader stopped does not begin again, one that Android stopped does when the reader is back', () async {
+      install(Pack.ears);
+      final book = audiobook(2), ears = _Ears(wait: Completer());
+      final m = Matcher(lib, packs, dir.path, listen: (_) async => ears, decode: (_, _, {required startMs, required lengthMs}) async {});
+      Future<void> stop({required bool late}) async {
+        final run = m.ask(book, null, 0), before = ears.jobs;
+        while (ears.jobs == before) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(Work.jobs.single.again, isTrue);
+        Work.jobs.single.stop(late: late);
+        await run;
+      }
+
+      await stop(late: true);
+      expect(lib.settings.raw('hearNow'), 'a/0/1');
+      ears.wait = Completer();
+      final before = ears.jobs;
+      m.nudge();
+      while (ears.jobs == before) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      Work.jobs.single.stop();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(lib.settings.raw('hearNow'), isNull);
+      final n = ears.jobs;
+      m.nudge();
+      await m.goOn();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(ears.jobs, n);
+      await m.shutDown();
+    });
+
     test('punctuation says how far it is', () async {
       final book = audiobook(2), seen = <double>[];
       store.setWords('a', 0, 'heard', ['hello', 0, 100]);

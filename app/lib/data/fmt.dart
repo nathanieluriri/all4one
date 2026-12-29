@@ -47,9 +47,10 @@ String many(int n, String one, [String? more]) => '$n ${n == 1 ? one : more ?? '
 
 String percent(double p) => '${(p * 100).floor().clamp(p > 0 ? 1 : 0, 100)}%';
 
-String bytes(int n) {
+/// With [fine] it also moves on a slow line.
+String bytes(int n, {bool fine = false}) {
   if (n < 1 << 20) return '${(n / 1024).ceil()} KB';
-  if (n < 1 << 30) return '${(n / (1 << 20)).toStringAsFixed(n < 10 << 20 ? 1 : 0)} MB';
+  if (n < 1 << 30) return '${(n / (1 << 20)).toStringAsFixed(fine || n < 10 << 20 ? 1 : 0)} MB';
   return '${(n / (1 << 30)).toStringAsFixed(1)} GB';
 }
 

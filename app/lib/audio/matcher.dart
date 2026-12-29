@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -101,7 +102,29 @@ class Matcher extends ChangeNotifier {
     _failed.removeWhere((k) => k.startsWith('${audio.id}/'));
   }
 
-  static const _wish = 'hearWish';
+  static const _wish = 'hearWish', _doing = 'hearNow';
+
+  /// The app is about to end, or Android ran out of patience: what is under way goes on later.
+  bool _later = false;
+
+  /// Goes on with the chapter that the last run of the app was at.
+  void _resume() {
+    final said = lib.settings.raw(_doing) as String?;
+    if (said == null || _now != null || !packs.ready(Pack.ears)) return;
+    lib.settings.note(_doing, null);
+    final [id, chapter, asked] = said.split('/');
+    final audio = lib[id], n = int.parse(chapter);
+    if (audio == null || n >= lib.store.chapters(id).length) return;
+    final text = lib[audio.pair];
+    unawaited(ask(audio, text == null ? null : Pairing(lib, text, audio), n, ahead: asked == '1'));
+  }
+
+  /// The reader is back.
+  void nudge() {
+    if (!_later) return;
+    _later = false;
+    _resume();
+  }
 
   /// Works on chapter [n] as soon as the recogniser is here, even after a restart.
   void wish(Item audio, int n) {
@@ -190,6 +213,7 @@ class Matcher extends ChangeNotifier {
       try {
         for (var job = first; ; job = _queue.removeAt(0)) {
           _now = job;
+          lib.settings.note(_doing, '${job.key}/${job.asked ? 1 : 0}');
           notifyListeners();
           var ok = false;
           try {
@@ -200,6 +224,7 @@ class Matcher extends ChangeNotifier {
             if (!job.stop) _failed.add(job.key);
           }
           _now = _on = null;
+          if (ok || !_later) lib.settings.note(_doing, null);
           job.done.complete(ok);
           notifyListeners();
           if (job.asked && !job.stop) onEnd?.call(job.audio, job.chapter, ok);
@@ -211,7 +236,8 @@ class Matcher extends ChangeNotifier {
         _working = false;
         removeListener(tell);
       }
-    }, about: first.audio, onStop: (late) {
+    }, about: first.audio, again: true, onStop: (late) {
+      _later = late;
       if (!late) _off.addAll([for (final j in [?_now, ..._queue]) j.audio.id]);
       stopAll();
     });
@@ -221,15 +247,15 @@ class Matcher extends ChangeNotifier {
   Future<bool> _do(_Job job, Ears ears) async {
     const piece = 5 * 60000;
     final ch = lib.store.chapters(job.audio.id)[job.chapter];
-    final heard = <Heard>[];
     await Directory(dir).create(recursive: true);
-    final wav = p.join(dir, 'listen.wav');
+    final wav = p.join(dir, 'listen.wav'), kept = File(p.join(dir, 'heard.json')), key = '${job.key} ${ch.a} ${ch.b}';
+    final (had, heard) = await _heardBefore(kept, key);
     try {
       for (final t in lib.store.tracks(job.audio.id)) {
         final from = max(ch.a, t.startMs), to = min(ch.b, t.startMs + t.durationMs);
         for (var at = from; at < to; at += piece) {
           final long = min(piece, to - at);
-          if (long < 300) continue;
+          if (long < 300 || at + long <= had) continue;
           if (job.stop) return false;
           await decode(lib.path(job.audio, t.file), wav, startMs: at - t.startMs, lengthMs: long);
           if (job.stop) return false;
@@ -238,13 +264,16 @@ class Matcher extends ChangeNotifier {
             notifyListeners();
           });
           heard.addAll([for (final (w, a, b) in words) (w, a + at, b + at)]);
+          if (!job.stop) await kept.writeAsString(jsonEncode({'of': key, 'to': at + long, 'words': [for (final (w, a, b) in heard) ...[w, a, b]]}));
         }
       }
     } finally {
       final f = File(wav);
       if (f.existsSync()) await f.delete();
     }
-    if (job.stop || heard.isEmpty) return false;
+    if (job.stop) return false;
+    if (kept.existsSync()) await kept.delete();
+    if (heard.isEmpty) return false;
     final pair = job.pair;
     if (pair == null) {
       lib.store.setWords(job.audio.id, job.chapter, 'heard', [
@@ -254,6 +283,19 @@ class Matcher extends ChangeNotifier {
       return true;
     }
     return _match(pair, job.chapter, heard);
+  }
+
+  /// The words of a chapter up to where it was left, so that nothing is listened to twice.
+  static Future<(int, List<Heard>)> _heardBefore(File kept, String key) async {
+    try {
+      final was = kept.existsSync() ? jsonDecode(await kept.readAsString()) as Map : const {};
+      if (was['of'] != key) return (0, <Heard>[]);
+      final w = was['words'] as List;
+      return (was['to'] as int, [for (var i = 0; i < w.length; i += 3) (w[i] as String, w[i + 1] as int, w[i + 2] as int)]);
+    } on Object catch (e) {
+      debugPrint('matching: $e');
+      return (0, <Heard>[]);
+    }
   }
 
   /// Whether the words of a chapter are still plain, without any punctuation.
@@ -304,6 +346,7 @@ class Matcher extends ChangeNotifier {
 
   /// Goes on with what the last run of the app left.
   Future<void> goOn() {
+    _resume();
     _grant();
     return polishAll();
   }
@@ -333,6 +376,7 @@ class Matcher extends ChangeNotifier {
 
   Future<void> shutDown() async {
     packs.removeListener(_packs);
+    _later = true;
     stopAll();
     await ears.free().timeout(const Duration(seconds: 2), onTimeout: () {});
   }

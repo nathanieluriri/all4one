@@ -154,6 +154,21 @@ void main() {
     await t.pump(const Duration(seconds: 4));
   });
 
+  testWidgets('promises to go on by itself only for what does', (t) async {
+    final end = Completer<void>(), jobs = <Future<void>>[];
+    jobs.add(Work.run('a', (_) => end.future, again: true));
+    expect(Work.lateLine(), endsWith('It goes on when you open the app.'));
+    jobs.add(Work.run('b', (_) => end.future));
+    expect(Work.lateLine(), endsWith('What doesn\'t go on by itself has to be started again.'));
+    end.complete();
+    await Future.wait(jobs);
+    final later = Completer<void>(), job = Work.run('b', (_) => later.future);
+    expect(Work.lateLine(), endsWith('Open the app and start it again to go on.'));
+    later.complete();
+    await job;
+    await t.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('a job that began in the background gets its service when the reader is back', (t) async {
     allowed = false;
     final end = Completer<void>(), job = Work.run('a', (_) => end.future);

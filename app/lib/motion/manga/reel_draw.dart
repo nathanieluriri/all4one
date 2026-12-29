@@ -223,13 +223,15 @@ class Tape {
   /// Takes other colours or another size of letters.
   void wear(TextStyle s, Color lit) {
     if (s == style && lit == this.lit) return;
+    final gaps = [for (var i = 1; i < riders.length; i++) riders[i].at - riders[i - 1].at - riders[i - 1].wide], by = (s.fontSize ?? 1) / (style.fontSize ?? s.fontSize ?? 1);
     for (final r in riders) {
       r.forget();
     }
     style = s;
     this.lit = lit;
-    for (final r in riders) {
+    for (final (i, r) in riders.indexed) {
       r.lay(s, lit);
+      if (i > 0) r.at = riders[i - 1].at + riders[i - 1].wide + gaps[i - 1] * by;
     }
   }
 

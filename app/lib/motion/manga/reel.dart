@@ -103,6 +103,9 @@ class ReelStage extends State<MangaReel> with FxControl {
   int get _beat => d.goal < 120 ? 0 : d.ready ~/ 60;
   bool get _rests => d.rate == 0 || d.failed;
   bool get over => _end >= 0;
+
+  /// It stands where it belongs and isn't on its way in any more.
+  bool get arrived => _boarding == 1;
   double get _open => d.open?.value ?? 1;
 
   @override

@@ -302,6 +302,50 @@ void main() {
     expect(voice.said.toSet(), hasLength(voice.said.length), reason: 'nothing is made twice');
   });
 
+  test('a tap on the page or another voice neither ends the wait nor makes it shorter', () async {
+    narrator(5);
+    final b = await book(2, 40);
+    unawaited(n.start(b));
+    await until(() => n.speech.waiting && n.speech.readyMs > 40000, 'more than a jump would wait for');
+    var played = false;
+    n.addListener(() => played |= n.playing && !n.waiting);
+    unawaited(n.jump(n.section, n.speech.doc!.lens.first ~/ 400));
+    await _pass(3000);
+    expect((played, n.speech.waiting, n.speech.why, n.speech.goalMs), (false, true, Why.start, 10 * minute), reason: 'a line that is ready');
+    unawaited(n.nextChapter());
+    await until(() => n.speech.waiting && n.chapter == 1, 'it waits there');
+    expect((n.speech.why, n.speech.goalMs), (Why.start, 10 * minute), reason: 'a line that is not');
+    unawaited(n.setVoice(quickVoices[1]));
+    await until(() => n.speech.waiting && n.speech.voice == quickVoices[1], 'the new voice');
+    expect((played, n.holds, n.speech.why, n.speech.goalMs), (false, true, Why.start, 10 * minute));
+    await until(() => n.speech.canStartNow, 'it may start');
+    n.startNow();
+    await until(() => played, 'it starts');
+    expect(n.holds, isFalse);
+    // After the wait a jump is short again.
+    await n.previousChapter();
+    unawaited(n.jump(n.section, n.speech.doc!.lens.first ~/ 2));
+    await until(() => n.speech.waiting, 'the jump');
+    expect((n.speech.why, n.speech.goalMs), (Why.jump, 30000));
+    await n.pause();
+    expect((n.holds, n.waiting), (false, false));
+  });
+
+  test('who asked to be told and begins before is not told any more', () async {
+    narrator(8, ahead: '2');
+    final b = await book(1, 40), told = <String>[];
+    n.speech.onReady = (i) => told.add(i.title);
+    unawaited(n.start(b));
+    await until(() => n.speech.canStartNow, 'twenty seconds');
+    n.tellMe();
+    await n.play();
+    await until(() => n.playing && !n.waiting, 'it reads');
+    expect(n.speech.telling, isFalse);
+    await until(() => n.speech.readyMs > 3 * minute, 'more than was asked for');
+    expect(told, isEmpty);
+    await n.pause();
+  });
+
   test('what is ready starts at once, also after a restart', () async {
     narrator(30);
     final b = await book(1, 45);
