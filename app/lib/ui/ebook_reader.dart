@@ -366,7 +366,8 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     final n = app.narrator;
     if (_starting && n.item?.id != item.id) return;
     if (n.item?.id != item.id) return _setAloud(false);
-    if (n.problem ?? n.notice case final said? when said != _told) {
+    // The bar tells what went wrong with the voice.
+    if (n.notice case final said? when said != _told) {
       _told = said;
       n.notice = null;
       showNote(said);

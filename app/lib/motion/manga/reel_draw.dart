@@ -242,6 +242,14 @@ class Tape {
       ..drawRect(band.inflate(1.6), flat(p.line))
       ..drawRect(band, flat(p.shade))
       ..drawRect(Rect.fromLTRB(a, nip.dy - 2.6 * u, b, nip.dy), flat(p.deep));
+    if (from > 50 * u && to > length) {
+      // Torn off.
+      final torn = Path()..moveTo(a - 1, nip.dy - thick - 2);
+      for (var i = 1; i <= 4; i++) {
+        torn.lineTo(a + (i.isOdd ? 6 : 0) * u, nip.dy - thick - 2 + (thick + 4) * i / 4);
+      }
+      c.drawPath(torn, pen(p.line, 2.4 * u));
+    }
     final hole = 14 * u;
     c.drawPoints(
       ui.PointMode.points,

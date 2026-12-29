@@ -56,6 +56,7 @@ class DemoWait {
   }
 
   late final _Voice voice = _Voice(this);
+  late final Speech speech;
 
   Narrator narrator(App a) {
     final packs = _Packs(), engine = words.contains('natural') ? Engine.natural : Engine.quick;
@@ -63,7 +64,7 @@ class DemoWait {
       ..set('voice', engine == Engine.natural ? 'af_heart' : 'q_tobi')
       ..note('voiceSpeed.${engine.pack!.id}', words.contains('new') ? null : rate)
       ..note('voiceSpeed.${engine.pack!.id}.threads', 2);
-    final speech = Speech(a.lib, a.settings, packs, p.join(a.dir, 'speech'), speak: (_) async => voice, battery: () async => null, now: now);
+    speech = Speech(a.lib, a.settings, packs, p.join(a.dir, 'speech'), speak: (_) async => voice, battery: () async => null, now: now);
     return Narrator(a.lib, a.settings, packs, p.join(a.dir, 'speech'), speech: speech, choice: VoiceChoice(a.settings, packs, phone: true, system: () async => const [], speaking: (_) async => null), deck: () => _Deck(this));
   }
 
@@ -74,7 +75,8 @@ class DemoWait {
       b.write('<section><title><p>$name</p></title>');
       for (var k = 0; k < 6; k++) {
         for (final (j, t) in _text.split('\n').indexed) {
-          if (i + k == 0 || (i * 5 + k * 3 + j) % 4 != 0) b.write('<p>$t</p>');
+          if (i + k == 0) b.write('<p>$t</p>');
+          if (i + k > 0 && (i + k * 3 + j) % 4 != 0) b.write('<p>${_again(t, i * 6 + k)}</p>');
         }
       }
       b.write('</section>');
@@ -82,6 +84,12 @@ class DemoWait {
     b.write('</body></FictionBook>');
     final f = File(p.join(a.dir, 'alice.fb2'))..writeAsStringSync('$b');
     return (await Importer(a.lib).add([f.path])).added.single;
+  }
+
+  /// The same told differently, since speech for a sentence that was there before is there at once.
+  static String _again(String t, int n) {
+    const how = ['Then', 'And so', 'By and by', 'After a while', 'Once more', 'Later on', 'At last', 'Before long', 'Soon', 'Meanwhile', 'Again', 'All the same'], who = ['Alice', 'Ada', 'Zuri', 'Amara'];
+    return t.replaceAll('Alice', who[n ~/ 12]).splitMapJoin(RegExp(r'(^|[.?!]”? )(“?)([A-Z])(?=[^.?!]*[.?!])'), onMatch: (m) => '${m[1]}${how[n % 12]}, ${m[2]}${m[3] == 'I' || m[3] == 'A' ? m[3] : m[3]!.toLowerCase()}');
   }
 
   /// Does what the words ask for, once the wait has begun.
@@ -119,7 +127,6 @@ class _Voice implements NaturalSpeaker {
   _Voice(this.w);
   final DemoWait w;
   bool broken = false, hurry = true;
-  double _made = 0;
 
   @override
   Future<void> make(String text, int sid, String out, {String lang = 'en', (int, int)? at}) async {
@@ -127,8 +134,7 @@ class _Voice implements NaturalSpeaker {
     final from = w.now(), ms = ((400 + text.length * 62) * w.scale).round();
     keepClip(out, Float32List(ms * 8), 8000, at: at);
     final took = ms / w.rate;
-    if (hurry && _made < w.minutes * 60000 && out.contains(RegExp(r'\w{20}\.flac$'))) {
-      _made += ms;
+    if (hurry && w.speech.readyMs < w.minutes * 60000 && out.contains(RegExp(r'\w{20}\.flac$'))) {
       w._skipped += took;
     } else {
       await w.pass(max(0, took - (w.now() - from)));

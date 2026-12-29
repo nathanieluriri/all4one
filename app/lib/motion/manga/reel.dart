@@ -78,12 +78,12 @@ class ReelStage extends State<MangaReel> with FxControl {
   // What happened already.
   late int _made = d.made, _beats = _beat;
   double _said = -9, _end = -1;
-  bool _landed = false, _burst = false;
+  bool _landed = false, _burst = false, _short = false;
   int _word = 0;
 
   double get rim => reelRim * u * (who == Species.tako ? .92 : 1);
   double get ground => high - 6 * u;
-  Offset get _home => Offset(max(rim + 58 * u, min(wide * .3, 150 * u)), ground);
+  Offset get _home => Offset(!lively ? wide / 2 : max(rim + 58 * u, min(wide * .3, 150 * u)), ground);
 
   /// Where the reel touches the ground.
   Offset get nip => _home - Offset((1 - _roll) * (_home.dx + rim * 1.4), 0);
@@ -153,15 +153,30 @@ class ReelStage extends State<MangaReel> with FxControl {
       if (!d.over) _end = -1;
     }
     if (d.rate == 0) _made = d.made;
+    if (d.failed != was.failed) d.failed ? _snap() : tape.from = 0;
     if (was.over && !d.over) _again();
     buddyOnReel = who != null && !d.over && aboard && !_leaving || buddyOnReel && !_leaving;
     wake();
   }
 
+  /// The voice broke down, and so did the tape.
+  void _snap() {
+    if (!_landed) _settle();
+    tape.from = 58 * u;
+    if (!lively) return;
+    jolt.v = 5;
+    final at = nip + Offset(40 * u, -10 * u);
+    front
+      ..puff(at, size: 8 * u, n: 4, v: const Offset(10, -26), life: .6)
+      ..ticks(at, dir: -pi / 2, r: 10 * u, len: 11 * u, fan: .6);
+    looks = 0;
+    jump(10, .36);
+  }
+
   /// A new wait begins on the same stage.
   void _again() {
     _end = -1;
-    _burst = _leaving = false;
+    _burst = _leaving = _short = false;
     _out = 0;
     hop = 1;
     tape.to = double.infinity;
@@ -219,10 +234,16 @@ class ReelStage extends State<MangaReel> with FxControl {
     if (((d.value ?? 0) - _part).abs() < .0005) _part = d.value ?? 0;
     _lap = min(1, _lap + dt / .45);
     if (!_landed) _comeIn(dt);
-    if (d.over && !over && _landed) _end = 0;
+    if (d.over && !over) {
+      // There was no time to come in, so it only says goodbye.
+      if (!_landed) _short = true;
+      if (!_landed) _settle();
+      _boarding = 1;
+      _end = 0;
+    }
     if (over) _finish(dt);
     _turnReel(dt);
-    if (_landed) act?.step(dt);
+    if (_landed && !d.failed) act?.step(dt);
     _runOn(dt);
     _hear(dt);
     final folding = _open < 1 && _open > 0;
@@ -382,14 +403,14 @@ class ReelStage extends State<MangaReel> with FxControl {
         act?.sentence();
       }
     }
-    if (_beat > _beats) {
+    if (_beat > _beats && d.ready < d.goal) {
       final half = _beat * 60 == (d.goal / 2).round();
       _beats = _beat;
       _pop.x = 1.12;
       jump(24);
       act?.minute();
       // A very fast voice would shout all the time.
-      if (t - _said < 2.6) return;
+      if (t - _said < 2.6 || (d.value ?? 0) > .97) return;
       _said = t;
       final word = half ? 'kira' : small[_word++ % small.length];
       final by = axle.dx + rim;
@@ -419,7 +440,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     final was = _end;
     _end += dt;
     bool at(double s) => was < s && _end >= s || was == 0 && s == 0 && dt > 0;
-    final hurry = d.small || (d.value ?? 1) < 1, leap = hurry ? .24 : .44;
+    final hurry = _short || d.small || (d.value ?? 1) < 1, leap = hurry ? .24 : .44;
     if (at(0)) {
       act?.end();
       looks = 0;
@@ -510,13 +531,19 @@ class ReelStage extends State<MangaReel> with FxControl {
     final p = _flash > 0 ? _negative(colors) : colors, m = 1 - _open, live = lively;
     if (m < 1) {
       c.drawLine(Offset(14 * (1 - m), ground + 2.4), Offset(wide - 14 * (1 - m), ground + 2.4), pen(context.c.lineStrong, 2));
+      // Nothing bursts below the ground, where the numbers are.
+      c
+        ..save()
+        ..clipRect(Rect.fromLTRB(-200, -400, wide + 200, ground + 1.4));
       behind(c);
-      c.save();
+      c
+        ..restore()
+        ..save();
       if (_book) c.clipRect(Rect.fromLTRB(-9, -80, wide - 34 * u, high + 9));
       tape.paint(c, nip, length, p, t, u, lift: lift, beam: act?.beam);
       c.restore();
       if (_book && live) _paintBook(c, p);
-      act?.under(c, p);
+      if (!d.failed) act?.under(c, p);
     }
     // Folding, it flies to its small place in the bar.
     final to = d.home ?? Offset(30, -24), at = Offset.lerp(axle, to, m)!, k = lerp(1, d.home == null ? 0 : 14 / rim, m) * lerp(1, _pop.x, 1 - m), give = jolt.x * .5;
@@ -528,7 +555,8 @@ class ReelStage extends State<MangaReel> with FxControl {
     paintReel(c, p, radius: rim, turn: ran / rim + m * 5, part: _part, fresh: _lap);
     if (!flies || !live) _paintBuddy(c);
     c.restore();
-    if (m < 1) act?.over(c, p);
+    if (m < 1 && (!d.failed || flies)) act?.over(c, p);
+    if (m < 1 && d.failed && who != null && live && hop == 1) _paintWorry(c, p);
   }
 
   void _paintBuddy(Canvas c) {
@@ -593,6 +621,8 @@ class ReelStage extends State<MangaReel> with FxControl {
       (kind, phase, blend) = ('turn', (late ? n * 2 - 1 - i : i) / n, false);
     } else if (_boarding < 1 || hop < 1) {
       (kind, phase, blend) = ('air', min(.99, hop < 1 ? hop : _boarding), false);
+    } else if (d.failed) {
+      (kind, phase, blend) = ('turn', .8, false);
     } else if (rimSpeed > 6 || !aboard) {
       (kind, phase) = ('walk', steps);
     }
@@ -646,6 +676,13 @@ class ReelStage extends State<MangaReel> with FxControl {
       sheet.draw(c, kind, phase);
     }
     c.restore();
+  }
+
+  /// It looks at the reader and doesn't know what to do.
+  void _paintWorry(Canvas c, FxColors p) {
+    final at = on(const Offset(.5, -.95));
+    drop(c, at, -pi / 2, 4.2 * u, p, lw: 1.2, tail: 2.2);
+    drop(c, at + Offset(11 * u, 9 * u), -pi / 2 + .5, 3 * u, p, lw: 1.2, tail: 2.2);
   }
 
   /// A book at the right end, with a slot that the tape comes out of.

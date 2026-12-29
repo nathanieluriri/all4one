@@ -74,8 +74,9 @@ class SpeechWait extends StatelessWidget {
     double lines(String text, TextStyle style, double width) => (TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler)..layout(maxWidth: width)).height;
     double along(String text, TextStyle style, [double most = 9]) => (TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler.clamp(maxScaleFactor: most))..layout()).width;
 
-    final left = over ? 'Ready' : leftLine(s), first = s.fitting != null ? 'Fitting the voice to this $device' : _line(ready, goal);
-    final oneRow = along(first, T.titleS) + along(left, T.bodyM) + 14 < column;
+    var left = over ? 'Ready' : leftLine(s);
+    final first = s.fitting != null ? 'Fitting the voice to this $device' : _line(ready, goal);
+    var oneRow = along(first, T.titleS) + along(left, T.bodyM) + 14 < column;
     final room = size.height - pad.top - 94 - pad.bottom - head - 4 * scaler.scale(set.readerSize) * max(2, set.readerLine);
     final tight = !wide && room < 250 && slow != null;
     final slowStyle = tight ? T.bodyS : T.bodyM;
@@ -90,7 +91,13 @@ class SpeechWait extends StatelessWidget {
       tip = tip && fixed() <= stage + 32;
     } else {
       if (room - fixed() < 104) tip = false;
-      if (room - fixed() < 84 && !oneRow) told = false;
+      if (room - fixed() < 84 && !oneRow) {
+        // Shorter words for the time, if they get it onto the line of the others.
+        final brief = [left.replaceFirst('about ', '').replaceFirst('a minute', '1 min'), left.replaceFirst('about ', '').replaceFirst('a minute', '1 min').replaceFirst(' left', '')];
+        final fits = brief.where((b) => along(first, T.titleS) + along(b, T.bodyM) + 12 < column).firstOrNull;
+        oneRow = told = fits != null;
+        left = fits ?? left;
+      }
       stage = min(stage, room - fixed());
       if (stage < 60) stage = 0;
     }
@@ -119,7 +126,7 @@ class SpeechWait extends StatelessWidget {
       if (stuck != null)
         Semantics(liveRegion: true, child: Text(stuck, style: T.titleM.copyWith(color: c.text)))
       else
-        _Told(ExcludeSemantics(child: _Progress(part: data.value!, ready: ready, goal: goal, first: s.fitting == null ? null : first, left: told ? left : null, oneRow: oneRow, over: over))),
+        _Told(ExcludeSemantics(child: _Progress(part: data.value!, ready: ready, goal: goal, first: s.fitting == null ? null : first, left: told ? left : null, oneRow: oneRow, over: over, rate: s.rate ?? 1))),
       if (tip) ...[const SizedBox(height: 4), _Tips(over: over, buddy: buddy)],
       if (slowText != null)
         tight
@@ -159,8 +166,9 @@ class SpeechWait extends StatelessWidget {
   Widget _buttons(BuildContext context, double width, double Function(String, TextStyle, double) along, {required bool offer, required bool stuck}) {
     final c = context.c, n = app.narrator, s = n.speech;
     final first = stuck ? 'Try again' : 'Start now', other = stuck ? 'Choose a voice' : 'Tell me when it\'s ready';
-    double wide(String t) => along(t, T.labelL.copyWith(fontWeight: FontWeight.w700), 1.3) + 48;
+    double wide(String t, [double most = 1.3]) => along(t, T.labelL.copyWith(fontWeight: FontWeight.w700), most) + 52;
     final both = wide(first) + 8 + wide(other) + (offer ? wide('Use Quick') + 8 : 0) <= width;
+    final most = both || !offer ? 1.3 : [1.3, 1.15].firstWhere((m) => wide(first, m) + wide('Use Quick', m) + 60 <= width, orElse: () => 1);
     Future<void> tell() async {
       n.tellMe();
       if (app.live.canTell && !await app.live.askToTell()) {
@@ -171,7 +179,7 @@ class SpeechWait extends StatelessWidget {
     }
 
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.3,
+      maxScaleFactor: most,
       child: Row(spacing: 8, children: [
         A4Button(first, over ? null : stuck ? n.play : s.canStartNow ? n.startNow : null, look: Look.listen),
         if (offer) Flexible(child: A4Button('Use Quick', () => useQuick(context), look: Look.listenTonal)),
@@ -188,8 +196,8 @@ class SpeechWait extends StatelessWidget {
 
 /// The bar with its ten marks and the smoke at its tip, and the numbers, which count up instead of jumping.
 class _Progress extends StatefulWidget {
-  const _Progress({required this.part, required this.ready, required this.goal, required this.first, required this.left, required this.oneRow, required this.over});
-  final double part;
+  const _Progress({required this.part, required this.ready, required this.goal, required this.first, required this.left, required this.oneRow, required this.over, required this.rate});
+  final double part, rate;
   final int ready, goal;
 
   /// Said in place of the numbers.
@@ -245,10 +253,11 @@ class _ProgressState extends State<_Progress> with FxControl {
       _count();
       return false;
     }
-    final was = _p, k = 1 - exp(-dt * (widget.over ? 20 : 4));
-    _p += (widget.part - _p) * k;
-    _ms += (widget.ready - _ms) * k;
+    // A sentence comes all at once, but it is counted at the speed at which it was made: never more than there is.
+    final was = _p, more = widget.ready - _ms;
+    _ms += widget.over ? more * (1 - exp(-dt * 20)) : more.sign * min(more.abs(), max(widget.rate * 1050, (more.abs() - 25000) * 3) * dt);
     if ((widget.ready - _ms).abs() < 60) _ms = widget.ready.toDouble();
+    _p = widget.first == null ? clamp01(_ms / widget.goal) : _p + (widget.part - _p) * (1 - exp(-dt * 4));
     _count();
     final now = (_p * 10 + 1e-6).floor();
     if (now > _marks && now < 10) {

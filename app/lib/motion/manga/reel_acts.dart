@@ -167,7 +167,7 @@ class InkoAct extends Stunt {
       s.puffed = 0;
       s.squash.v = -8;
       s.front
-        ..ring(_mouth, rx: 13 * u, ry: 9 * u, life: .35, w: 3)
+        ..ring(_mouth - Offset(9 * u, 0), rx: 8 * u, ry: 10 * u, life: .32, w: 2.6)
         ..puff(_mouth + Offset(-8 * u, -3 * u), size: 5 * u, n: 3, v: const Offset(-26, -18), life: .5);
     }
     if (at(_land)) {

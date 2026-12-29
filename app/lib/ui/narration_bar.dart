@@ -78,8 +78,8 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
     _waited = want;
     if (want && !waitFolded.value) {
       if (_shown && !_over && _open.status != AnimationStatus.reverse) return;
-      // A jump that takes no longer than this would only make the page twitch.
-      final short = !stuck && s.why != Why.start && (s.left ?? const Duration(minutes: 1)).inMilliseconds < 2500;
+      // A wait that takes no longer than this would only make the page twitch.
+      final short = !stuck && (s.left ?? const Duration(minutes: 1)).inMilliseconds < 2500;
       if (!short) return _show();
       if (began) {
         _soon?.cancel();
@@ -92,7 +92,7 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
     // The reading runs, so this is only the end of the picture.
     final look = Motion.read(context), leave = _still ? 0.0 : look.at(Place.speechWait)?.leave ?? 0;
     if (!want && n.playing && s.readyMs > 0 && leave > 0) {
-      _small = _small || _had.$1 < _had.$2 - 8000;
+      _small = _small || s.readyMs < _had.$2 - 3000 && !s.toTheEnd;
       if (!_small) _had = (_had.$2, _had.$2);
       setState(() => _over = true);
       _hold = Timer(Duration(milliseconds: ((_small ? .7 : leave) * 1000).round()), _shut);
@@ -149,7 +149,7 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
     final bare = speech.waiting && !big && all / g < 480;
     final ahead = waits ? speech.part : (speech.readyMs / 600000).clamp(0.0, 1.0);
     final header = Padding(
-      padding: EdgeInsets.only(left: 20, right: big ? 8 : 16),
+      padding: EdgeInsets.only(left: 20, right: 16 - 8 * v),
       child: Row(children: [
         SizedBox(width: slot, height: 34, child: v == 0 && reel ? ExcludeSemantics(child: Align(alignment: Alignment.centerLeft, child: StillReel(ahead))) : null),
         Expanded(
@@ -183,7 +183,7 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
           ),
         ),
         if (!bare && (!big || all / g >= 300)) ...[SizedBox(width: narrow ? 8 : 12), SpeedPill(n.speed, () => openSheet<void>(context, (_) => const NarrationSpeed()), small: true)],
-        if (big && !_over) IconBtn(A4Icons.chevronDown, 'Make this small', () => waitFolded.value = true, size: 22, box: 40, color: c.text2) else if (big) const SizedBox(width: 40),
+        if (big && v == 1 && !_over) IconBtn(A4Icons.chevronDown, 'Make this small', () => waitFolded.value = true, size: 22, box: 40, color: c.text2) else SizedBox(width: 40 * v),
       ]),
     );
     final transport = SizedBox(

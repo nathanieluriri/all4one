@@ -79,7 +79,7 @@ void main() {
       ),
     ));
     // The book is opened and laid out before the film begins.
-    for (var i = 0; i < 200 && !app.narrator.speech.waiting && !app.narrator.playing; i++) {
+    for (var i = 0; i < 400 && !(app.narrator.speech.waiting && app.narrator.speech.readyMs >= film.minutes * 60000 * .97); i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
       await t.pump(const Duration(milliseconds: 1));
     }
@@ -89,7 +89,7 @@ void main() {
     final crop = double.tryParse(env['CROP'] ?? ''), high = crop ?? size[1];
     ui.Image take() => (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImageSync(pixelRatio: dpr);
     FxPainter.cost.reset();
-    var n = 0, kept = 0, most = 0;
+    var n = 0, kept = 0, most = 0, was = true;
     for (; time < long; n++) {
       final before = FxPainter.cost.elapsedMicroseconds;
       time += 1 / 60;
@@ -97,6 +97,7 @@ void main() {
         if (x[0] <= time && x[0] > time - 1 / 60) await t.tapAt(Offset(x[1] * size[0], x[2] * size[1]));
       }
       film.tick();
+      if (was != app.narrator.speech.waiting) stdout.writeln('${(was = !was) ? 'waits' : 'waits no more'} at ${time.toStringAsFixed(2)} png');
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 4)));
       await t.pump(const Duration(microseconds: 16667));
       if (FxPainter.cost.elapsedMicroseconds - before > most) most = FxPainter.cost.elapsedMicroseconds - before;
