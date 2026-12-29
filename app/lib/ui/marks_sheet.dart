@@ -1,6 +1,7 @@
 import '../data/fmt.dart';
 import '../data/lang.dart';
 import '../data/models.dart';
+import '../motion/style.dart' show Motion;
 import '../platform/files.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
@@ -30,6 +31,65 @@ Future<void> exportMarks(BuildContext context, Item i) async {
   var text = app.lib.exportMarks(i, csv: pick == 'csv');
   if (audio != null && audio != i && app.lib.savedIn(audio).isNotEmpty) text += '\n${app.lib.exportMarks(audio, csv: pick == 'csv')}';
   if (await Files.saveText('${i.title} notes.$pick', pick == 'csv' ? 'text/csv' : 'text/markdown', text)) showNote(t('marks.exported'));
+}
+
+/// Writes or changes a note. Null when the reader thought better of it.
+Future<String?> writeNote(BuildContext context, {String text = '', String quote = '', int color = 0, bool listen = false}) {
+  if (Motion.read(context).at(Place.write) == null) return askText(context, t('marks.note'), text: text, lines: 6);
+  return openSheet<String>(context, (_) => _NoteSheet(text, quote, listen ? null : markColors[color % 4]), tall: true);
+}
+
+class _NoteSheet extends StatefulWidget {
+  const _NoteSheet(this.text, this.quote, this.color);
+  final String text, quote;
+  final Color? color;
+  @override
+  State<_NoteSheet> createState() => _NoteSheetState();
+}
+
+class _NoteSheetState extends State<_NoteSheet> {
+  late final _field = TextEditingController(text: widget.text)..addListener(() => setState(() {}));
+  bool _stuck = false;
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, clean = _field.text == widget.text;
+    return PopScope(
+      // A tap beside it doesn't throw away what was written.
+      canPop: clean,
+      onPopInvokedWithResult: (did, _) => did ? null : setState(() => _stuck = true),
+      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 6), children: [
+        Text(t(widget.text.isEmpty ? 'marks.addNote' : 'marks.editNote'), style: T.titleL.copyWith(color: c.text)),
+        const SizedBox(height: 12),
+        if (widget.quote.isNotEmpty) ...[
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(width: 4, decoration: BoxDecoration(color: widget.color ?? c.listen, borderRadius: BorderRadius.circular(2))),
+              const SizedBox(width: 12),
+              Expanded(child: Text(widget.quote, maxLines: 3, overflow: TextOverflow.ellipsis, style: T.bodyM.copyWith(color: c.text2))),
+            ]),
+          ),
+          const SizedBox(height: 16),
+        ],
+        Field(controller: _field, hint: t('marks.noteHint'), lines: 6, auto: true, place: Place.write, onSubmit: (v) => Navigator.pop(context, v.trim())),
+        if (_stuck && !clean)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(children: [
+              Expanded(child: Text(t('marks.notKept'), style: T.bodyS.copyWith(color: c.text2))),
+              A4Button(t('marks.throwAway'), () => Navigator.pop(context), look: Look.text),
+            ]),
+          ),
+        const SizedBox(height: 8),
+      ]),
+    );
+  }
 }
 
 /// Highlights, notes and bookmarks of one book.
@@ -173,7 +233,7 @@ class _MarkRow extends StatelessWidget {
             MoreBtn(
               () => [
                 MenuItem(s.note.isEmpty ? t('marks.addNote') : t('marks.editNote'), A4Icons.stickyNote, () async {
-                  final note = await askText(context, t('marks.note'), text: s.note, lines: 6);
+                  final note = await writeNote(context, text: s.note, quote: s.text, color: s.color, listen: s.place.containsKey('ms'));
                   if (note == null) return;
                   s
                     ..note = note

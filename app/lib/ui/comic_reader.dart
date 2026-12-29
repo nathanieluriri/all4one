@@ -13,6 +13,7 @@ import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../formats/comic.dart';
+import '../motion/haptics.dart';
 import '../platform/files.dart';
 import '../platform/awake.dart';
 import '../platform/window.dart';
@@ -22,10 +23,12 @@ import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'keys_card.dart';
 import 'marks_sheet.dart';
 import 'open.dart';
 import 'reader_chrome.dart';
 import 'settings_screen.dart' show comicLayouts, comicModes, comicScales;
+import 'soon.dart';
 import 'widgets.dart';
 
 Map<String, String> get _zones => {'sides': t('comic.zonesSides'), 'forward': t('comic.zonesForward'), 'off': t('common.off')};
@@ -112,6 +115,9 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
 
   int _p = 0;
   bool _chrome = false;
+
+  /// It is some days since somebody read here.
+  late bool _long = widget.page == null && WhereWereWe.after(item.movedAt, clock());
   int _turn = 0;
   Size _view = Size.zero;
 
@@ -393,6 +399,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
 
   void _go(int p, {bool end = false}) {
     setState(() {
+      _long = false;
       _p = p.clamp(0, count - 1);
       _slide = 0;
       _slideGoal = null;
@@ -521,6 +528,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
     if (all.length < 2) return false;
     final to = jump ? (dir > 0 ? 0 : all.length - 1) : _panel + dir;
     if (to < 0 || to >= all.length) return false;
+    if (!jump) Haptic.tick();
     _panel = to;
     _focus(all[to].$1, all[to].$2);
     return true;
@@ -747,6 +755,22 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
       _bookmark();
     } else if (k == LogicalKeyboardKey.keyT) {
       _grid();
+    } else if (k == LogicalKeyboardKey.keyG) {
+      _ask();
+    } else if (e.character == '?') {
+      openKeys(context, [
+        ([t('keys.space')], t('reader.nextPage')),
+        ([t('keys.shift'), t('keys.space')], t('reader.previousPage')),
+        (['←', '→'], t('keys.turn')),
+        (['G'], t('reader.goToPage')),
+        (['T'], t('comic.pagesTip')),
+        (['B'], t('reader.markPage')),
+        (['+', '-'], t('keys.zoom')),
+        (['0'], t('keys.wholePage')),
+        ([t('keys.home'), t('keys.end')], t('about.keys.endsDoes')),
+        if (canFullScreen) (['F11'], t('reader.fullScreen')),
+        ([t('about.keys.esc')], t('common.close')),
+      ]);
     } else if (k == LogicalKeyboardKey.f11) {
       toggleFullScreen();
     } else if (k == LogicalKeyboardKey.escape) {
@@ -806,6 +830,11 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
     });
   }
 
+  Future<void> _ask() async {
+    final to = await askPage(context, now: _p + 1, count: count);
+    if (to != null && mounted) _go(webtoon ? to - 1 : _spread(to - 1).first);
+  }
+
   Future<void> _grid() async {
     final to = await openSheet<int>(context, (_) => _Pages(item, _book!, _p, _parts), tall: true);
     if (to != null) _go(_spread(to).first);
@@ -829,7 +858,7 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final c = context.c;
     if (_problem != null) {
-      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.image, t('comic.wontOpenTitle'), switch (_problem) { final FormatException e => e.message, _ => t('comic.wontOpen') })]);
+      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.image, t('comic.wontOpenTitle'), switch (_problem) { final FormatException e => e.message, _ => t('comic.wontOpen') }, action: A4Button(t('reader.toLibrary'), () => Navigator.maybePop(context)))]);
     }
     final back = switch (app.settings.raw('comicBack')) { 'black' => const Color(0xFF000000), 'white' => const Color(0xFFFFFFFF), _ => Dye.ink };
     final here = _spread(_p), part = _parts.isEmpty ? '' : ' · ${chapterName(_parts[_part].title, _part)}';
@@ -882,6 +911,8 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
               );
             }),
           ),
+          if (here.any((p) => _pages[p]?.image == null && !(_pages[p]?.broken ?? false)))
+            Positioned.fill(child: IgnorePointer(child: _PagesSoon(here.length, t(_book == null ? 'reader.opening' : 'comic.pageComing')))),
           if (_mark != null && !_chrome) Positioned(right: 20, top: MediaQuery.paddingOf(context).top, child: IgnorePointer(child: IconBtn(A4Icons.bookmark, '', null, filled: true, color: c.accent))),
           ReaderChrome(
             show: _chrome,
@@ -898,6 +929,9 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
               _go(webtoon ? v : _spread(v).first);
             },
             onSlideEnd: (v) => _go(webtoon ? v : _spread(v).first),
+            before: many ? null : t('comic.firstPage'),
+            after: many ? null : t('comic.lastPage'),
+            onAsk: count > 1 ? _ask : null,
             onPrevious: many ? () => _go(_parts[_parts[_part].a == _p ? max(0, _part - 1) : _part].a) : () => _go(0),
             onNext: many ? (_part + 1 < _parts.length ? () => _go(_parts[_part + 1].a) : null) : () => _go(_spread(count - 1).first),
             tools: [
@@ -910,6 +944,13 @@ class _ComicReaderState extends State<ComicReader> with SingleTickerProviderStat
               Tool(A4Icons.settings, t('comic.settings'), () => _openLook(1)),
             ],
           ),
+          if (_long && !_chrome && _book != null && _p > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: MediaQuery.paddingOf(context).bottom + 12,
+              child: Center(child: WhereWereWe(onBack: () => _go(webtoon ? _p - 1 : _next(-1) ?? 0), onDone: () => setState(() => _long = false))),
+            ),
         ]),
       ),
     );
@@ -925,8 +966,9 @@ class _ComicPainter extends CustomPainter {
   void _page(Canvas canvas, int p, Rect to, Paint paint) {
     final page = s._pages[p], image = page?.image;
     if (image == null) {
+      if (!(page?.broken ?? false)) return;
       final words = TextPainter(
-          text: TextSpan(text: page?.broken ?? false ? t('comic.pageDamaged', {'n': p + 1}) : '${p + 1}', style: T.titleM.copyWith(color: const Color(0xFF8A8699))), textDirection: TextDirection.ltr)
+          text: TextSpan(text: t('comic.pageDamaged', {'n': p + 1}), style: T.titleM.copyWith(color: const Color(0xFF8A8699))), textDirection: TextDirection.ltr)
         ..layout(maxWidth: to.width);
       words.paint(canvas, to.center - Offset(words.width / 2, words.height / 2));
       return;
@@ -1005,11 +1047,11 @@ class _LookSheetState extends State<_LookSheet> {
   Widget build(BuildContext context) {
     final c = context.c, s = app.settings;
     Widget label(String s) => Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 8), child: Text(s, style: T.labelS.copyWith(color: c.text3)));
-    Widget slider(String name, IconPaths icon, double v, double min, double max, String key, double neutral) => Column(children: [
+    Widget slider(String name, IconPaths icon, double v, double min, double max, String key, double neutral, [Place place = Place.slide]) => Column(children: [
           A4Row(name, icon: icon, value: v == neutral ? t('comic.normal') : '${(v * 100).round()}%'),
           Padding(
             padding: const EdgeInsets.fromLTRB(52, 0, 12, 4),
-            child: A4Slider(value: v, min: min, max: max, steps: ((max - min) * 20).round(), label: name, say: (x) => '${(x * 100).round()}%', onChanged: (x) => _set(key, (x - neutral).abs() < .02 ? null : x)),
+            child: A4Slider(value: v, min: min, max: max, steps: ((max - min) * 20).round(), label: name, place: place, say: (x) => '${(x * 100).round()}%', onChanged: (x) => _set(key, (x - neutral).abs() < .02 ? null : x)),
           ),
         ]);
     final body = switch (_tab) {
@@ -1068,9 +1110,9 @@ class _LookSheetState extends State<_LookSheet> {
         ],
       _ => [
           label(t('comic.thisComic')),
-          slider(t('comic.brightness'), A4Icons.sun, l.light, .3, 1, 'light', 1),
+          slider(t('comic.brightness'), A4Icons.sun, l.light, .3, 1, 'light', 1, Place.warmth),
           slider(t('comic.contrast'), A4Icons.contrast, l.contrast, .6, 1.6, 'contrast', 1),
-          slider(t('comic.warmth'), A4Icons.moon, l.warmth, 0, 1, 'warmth', 0),
+          slider(t('comic.warmth'), A4Icons.moon, l.warmth, 0, 1, 'warmth', 0, Place.warmth),
           A4Row(t('comic.grey'), icon: A4Icons.circle, on: l.grey, onTap: () => _set('grey', l.grey ? null : true)),
           A4Row(t('comic.invert'), icon: A4Icons.arrowUpDown, sub: t('comic.invertSub'), on: l.invert, onTap: () => _set('invert', l.invert ? null : true)),
         ],
@@ -1102,6 +1144,37 @@ class _LookSheetState extends State<_LookSheet> {
     widget.reload();
     setState(() {});
   }
+}
+
+/// Frames of a comic page, where the real ones will be.
+class _PagesSoon extends StatelessWidget {
+  const _PagesSoon(this.pages, this.label);
+  final int pages;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        Positioned.fill(child: CustomPaint(painter: _Frames(pages))),
+        Positioned.fill(child: Center(child: Moment(label, size: 72))),
+      ]);
+}
+
+class _Frames extends CustomPainter {
+  const _Frames(this.pages);
+  final int pages;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final w = min(s.width / pages, s.height / 1.5), h = w * 1.5, paint = Paint()..color = const Color(0x1AFFFFFF);
+    for (var p = 0; p < pages; p++) {
+      final at = Offset((s.width - w * pages) / 2 + w * p, (s.height - h) / 2);
+      for (final (x, y, a, b) in const [(.05, .04, .95, .33), (.05, .36, .55, .64), (.58, .36, .95, .64), (.05, .67, .42, .96), (.45, .67, .95, .96)]) {
+        c.drawRRect(RRect.fromLTRBR(at.dx + x * w, at.dy + y * h, at.dx + a * w, at.dy + b * h, const Radius.circular(4)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Frames old) => old.pages != pages;
 }
 
 /// Every page as a small picture, with the bookmarks beside it.

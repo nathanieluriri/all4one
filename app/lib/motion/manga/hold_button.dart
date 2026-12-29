@@ -53,7 +53,7 @@ class _MangaHoldButtonState extends State<MangaHoldButton> with FxControl {
     _t += dt;
     final was = _charge;
     if (_held) {
-      _charge = min(1, _charge + dt / max(.2, d.seconds * (_alone ? 2 : 1)));
+      _charge = min(1, _charge + stage.passed / max(.2, d.seconds * (_alone ? 2 : 1)));
       if ((was * 8).floor() != (_charge * 8).floor()) Haptic.tick();
       if (lively) _strain(dt, was);
       if (_charge >= 1) _burst();

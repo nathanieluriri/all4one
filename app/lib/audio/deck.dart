@@ -26,7 +26,13 @@ abstract class Deck {
   Future<void> dispose();
 }
 
-class MpvDeck implements Deck {
+/// A deck that can be made quieter.
+abstract interface class Fades {
+  /// From 0 to 1.
+  void volume(double v);
+}
+
+class MpvDeck implements Deck, Fades {
   MpvDeck() {
     _it.stream.completed.where((v) => v).listen((_) async {
       final at = _at, wait = _next;
@@ -147,6 +153,8 @@ class MpvDeck implements Deck {
   Future<void> pause() => _it.pause();
   @override
   Future<void> rate(double speed) => _it.setRate(_speed = speed);
+  @override
+  void volume(double v) => _set('volume', (100 * v).toStringAsFixed(1));
   @override
   Future<void> stop() {
     _round++;

@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../data/fmt.dart';
 import '../data/lang.dart';
+import '../motion/data.dart' show FieldData, FindData;
+import '../motion/style.dart' show Motion;
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'widgets.dart';
@@ -191,8 +193,51 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
     Navigator.pop(context, f);
   }
 
+  void _pick(int i) {
+    _found!.at = i;
+    _close();
+  }
+
+  static Option _option(Hit<Object?> h) => Option('${h.before}${h.match}${h.after}', sub: h.where(), mark: (h.before.length, h.before.length + h.match.length));
+
+  /// The line that says how much was found.
+  String _count(String q, Found<P>? f, List<Hit<P>> hits, {required bool busy}) =>
+      busy ? t('found.busy', {'n': hits.length}) : hits.isEmpty ? t(f!.hollow ? 'found.nothingScanned' : 'found.nothing', {'words': q}) : hits.length >= f!.most ? t('found.first', {'n': f.most}) : t('found.places', {'n': hits.length});
+
   @override
   Widget build(BuildContext context) {
+    final q = _query.text.trim(), f = _found, hits = f?.hits ?? <Hit<P>>[], busy = f == null || f.busy || f.words != q, some = q.length > 1;
+    final find = Placed(
+      Place.find,
+      FindData(
+        FieldData(_query, hint: widget.hint, label: widget.hint, focus: _focus, auto: widget.focus, onChanged: _typed, onSubmit: (_) => _first()),
+        some ? _options(hits) : const [],
+        busy ? -1 : hits.indexWhere((h) => widget.ahead(h.place)),
+        _pick,
+        busy: some && busy,
+        note: some ? _count(q, f, hits, busy: busy) : null,
+      ),
+      plain: _plain,
+    );
+    // The card has a shadow and a frame of its own.
+    if (Motion.of(context).at(Place.find) == null) return find;
+    return Column(mainAxisSize: widget.shrink ? MainAxisSize.min : MainAxisSize.max, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Flexible(flex: some ? 1 : 0, child: Padding(padding: const EdgeInsets.fromLTRB(16, 4, 20, 12), child: find)),
+      if (!some) ...widget.idle,
+    ]);
+  }
+
+  var _all = <Option>[];
+  Object? _allOf;
+
+  /// The same list while nothing new was found, and only the new ones otherwise.
+  List<Option> _options(List<Hit<P>> hits) {
+    if (!identical(_allOf, _found)) _all = [];
+    _allOf = _found;
+    return _all.length == hits.length ? _all : _all = [..._all, ...hits.skip(_all.length).map(_option)];
+  }
+
+  Widget _plain(BuildContext context, FindData _) {
     final c = context.c, q = _query.text.trim(), f = _found, hits = f?.hits ?? <Hit<P>>[], busy = f == null || f.busy || f.words != q;
     return Column(mainAxisSize: widget.shrink ? MainAxisSize.min : MainAxisSize.max, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
@@ -232,7 +277,7 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Text(
-            busy ? t('found.busy', {'n': hits.length}) : hits.isEmpty ? t(f.hollow ? 'found.nothingScanned' : 'found.nothing', {'words': q}) : hits.length >= f.most ? t('found.first', {'n': f.most}) : t('found.places', {'n': hits.length}),
+            _count(q, f, hits, busy: busy),
             style: T.labelM.copyWith(color: c.text3),
           ),
         ),
@@ -245,10 +290,7 @@ class _FindPanelState<P> extends State<FindPanel<P>> {
             itemBuilder: (context, i) {
               final h = hits[i];
               return Tap(
-                onTap: () {
-                  _found!.at = i;
-                  _close();
-                },
+                onTap: () => _pick(i),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -9,9 +9,12 @@ import '../data/settings.dart';
 import '../reader/document.dart';
 import '../reader/piece.dart' show Run;
 import 'deck.dart';
+import 'drowse.dart';
 import 'kept.dart';
+import 'language.dart' show worldLanguages;
 import 'packs.dart';
 import 'player.dart' show Sleep;
+import 'say_like.dart';
 import 'sentences.dart';
 import 'sound.dart';
 import 'speech.dart';
@@ -148,8 +151,36 @@ class Narrator extends Sound {
     _sleepLeft = s == null || s.chapter ? null : Duration(minutes: s.minutes);
     if (_settled && playing) _runSleep();
     _queue();
+    _doze();
     notifyListeners();
   }
+
+  @override
+  void addTime(int minutes) {
+    if (_sleepAt == null) return setSleep(Sleep.minutes(minutes));
+    _sleepAt = _sleepAt!.add(Duration(minutes: minutes));
+    _doze();
+    _queue();
+    notifyListeners();
+  }
+
+  /// Where the voice began to fade. With a timer in minutes the next evening goes on from there.
+  Piece? _dimmed;
+  @override
+  late final drowse = Drowse(
+    () {
+      if (!playing || waiting || sleep == null) return null;
+      if (_sleepAt case final at?) return at.difference(clock());
+      final d = doc, now = chapter, ms = d == null ? null : speech.until((x) => d.chapterAt(x.section, x.sentence.from) != now);
+      return ms == null ? null : Duration(milliseconds: (ms - sentenceMs) ~/ speed);
+    },
+    (v) {
+      if (v < 1 && sentence != null) _dimmed ??= Piece(section, _at, sentence!, _list);
+      if (v == 1) _dimmed = null;
+      if (_deck case final Fades d) d.volume(v);
+    },
+  );
+  void _doze() => drowse.look(playing: playing, timed: sleep != null);
 
   /// What is left of the timer while nothing can be heard yet. Waiting for speech doesn't use it up.
   Duration? _sleepLeft;
@@ -168,7 +199,14 @@ class Narrator extends Sound {
   /// The voice for English books, if there is one that can speak right now.
   Future<Voice?> pickVoice() => choice.english();
 
-  Future<Choice> _choose(Item book) async => choice.forLanguage(await languageOf(book, speech.doc!));
+  Future<Choice> _choose(Item book) => choiceFor(book, speech.doc!);
+
+  /// Who reads [book]: the voice that was picked for it, as long as that is here and can.
+  Future<Choice> choiceFor(Item book, Document d) async {
+    final lang = await languageOf(book, d), own = await choice.byId(book.extra['voice'] as String?);
+    if (own != null && (own.speaks(lang ?? 'en') || own.engine == Engine.world && worldLanguages.contains(lang ?? 'en'))) return (voice: own, lang: lang ?? 'en', offerWorld: false, note: null);
+    return choice.forLanguage(lang);
+  }
 
   /// Starts at the sentence that holds [offset].
   Future<void> start(Item book, {int? s, int? o}) async {
@@ -403,13 +441,14 @@ class Narrator extends Sound {
     final x = _list[_at], m = _engine(), loud = playing;
     _stopClock(0);
     _length = clip.ms;
-    words = timeWords(x.text, clip.ms, clip.quiet, clip.weights);
+    words = timeWords(x.text, clip.ms, clip.quiet, SayLike.weigh(x.text, SayLike(settings).of(item), clip.weights));
     waiting = false;
     _way = -1;
     _settled = true;
     if (playing) _sitting?.go();
     _sitting?.tick();
     if (playing) _runSleep();
+    _doze();
     try {
       await m.open(clip.path, speed: speed, play: playing);
       if (!File(clip.path).existsSync()) throw FileSystemException('gone', clip.path);
@@ -481,13 +520,15 @@ class Narrator extends Sound {
 
   Future<void> _next() async {
     final round = _go(), l = _list, at = _at + 1;
-    final next = at < l.length ? Piece(section, at, l[at]) : await _beyond(1, round);
+    var next = at < l.length ? Piece(section, at, l[at]) : await _beyond(1, round);
     if (round != _round) return;
     if (next == null) return _finish();
     if (_ends(next, clock())) {
-      // It goes on with the next sentence, another day too.
+      // It goes on with the next sentence, another day too, or with those that were already hard to hear.
+      if (!(sleep?.chapter ?? true)) next = _dimmed ?? next;
       playing = speech.playing = false;
       _sitting?.rest();
+      drowse.sleep();
       setSleep(null);
       _take(next);
       _keep();
@@ -512,6 +553,7 @@ class Narrator extends Sound {
     if (_moving) return;
     _sitting?.go();
     _runSleep();
+    _doze();
     _clock.start();
     await _deck!.play();
     _queue();
@@ -533,6 +575,7 @@ class Narrator extends Sound {
       ..stop()
       ..reset();
     _sitting?.rest();
+    _doze();
     notifyListeners();
     await _deck?.pause();
   }
@@ -602,10 +645,16 @@ class Narrator extends Sound {
     notifyListeners();
   }
 
-  /// Takes [v] from here on, and for the books to come.
-  Future<void> setVoice(Voice v) async {
-    settings.set('voice', v.id);
-    if (v.engine == Engine.world) settings.set('worldVoice', v.id);
+  /// Takes [v] from here on. The book that is open keeps it, and other books follow only [everywhere].
+  Future<void> setVoice(Voice v, {bool everywhere = false}) async {
+    if (item case final i?) {
+      i.extra['voice'] = v.id;
+      lib.store.putItem(i);
+    }
+    if (everywhere || item == null || settings.voice == null) {
+      settings.set('voice', v.id);
+      if (v.engine == Engine.world) settings.set('worldVoice', v.id);
+    }
     if (item == null || v.engine.pack != null && !choice.ready(v.engine)) return;
     voice = v;
     speech.use(v, lang: _lang);

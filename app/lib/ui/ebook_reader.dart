@@ -20,6 +20,7 @@ import '../data/models.dart';
 import '../data/pairing.dart';
 import '../data/settings.dart';
 import '../formats/book.dart';
+import '../motion/haptics.dart';
 import '../platform/awake.dart';
 import '../platform/window.dart';
 import '../reader/document.dart';
@@ -33,7 +34,9 @@ import 'app.dart';
 import 'buddies.dart';
 import 'contents_panel.dart';
 import 'found.dart';
+import 'dusk.dart';
 import 'guide.dart';
+import 'keys_card.dart';
 import 'listening_settings.dart' show openBuddies;
 import 'marks_sheet.dart';
 import 'narration_bar.dart';
@@ -41,6 +44,8 @@ import 'open.dart';
 import 'reader_chrome.dart';
 import 'reader_look.dart';
 import 'reader_menu.dart';
+import 'say_sheet.dart';
+import 'soon.dart';
 import 'voice_sheet.dart';
 import 'widgets.dart';
 
@@ -86,6 +91,12 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   });
   final _guide = Guide();
   bool _aloud = false, _away = false, _auto = false, _starting = false;
+
+  /// Something about the picked words is open, in place of their bar.
+  bool _asking = false;
+
+  /// It is some days since somebody read here.
+  late bool _long = widget.place == null && !widget.narrate && WhereWereWe.after(item.movedAt, clock());
   Sentence? _spoken;
   String? _told;
 
@@ -284,6 +295,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   }
 
   Future<void> _turned(int dir) async {
+    _long = false;
     final spot = _spot(dir);
     if (spot == null) return;
     final (s, p) = spot;
@@ -298,6 +310,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   }
 
   void _goTo(int s, int o, {bool remember = true}) {
+    _long = false;
     if (!_auto) _away = _aloud;
     if (remember && (s, o) != (_s, _o)) {
       _back.add((_s, _o));
@@ -334,7 +347,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     }
     setState(() {
       _aloud = on;
-      _away = false;
+      _away = _long = false;
       _chrome = false;
       _unselect();
     });
@@ -405,7 +418,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     const early = 170;
     final to = n.wordIn(early), at = to == null ? Run(n.section, x.from, x.from + 1) : Run(n.section, x.from + to.from, x.from + to.to);
     final done = to == null ? 0.0 : ((n.sentenceMs + early - to.start) / max(1, to.end - to.start)).clamp(0.0, 1.0);
-    _guide.follow(dt, piece, at, done, species: speciesOf(set.buddy), scale: Guide.sizeOf(set.buddySize), still: set.buddyReduceMotion && MediaQuery.disableAnimationsOf(context), awake: n.playing);
+    _guide.follow(dt, piece, at, done, species: speciesOf(set.buddy), scale: Guide.sizeOf(set.buddySize), still: set.buddyReduceMotion && MediaQuery.disableAnimationsOf(context), awake: n.playing, sleepy: n.drowse.depth > .45);
   }
 
   bool _onPage(int s, int o) {
@@ -551,6 +564,8 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
         app.settings.set('readerSize', max(12.0, app.settings.readerSize - 1));
       } else if (k == LogicalKeyboardKey.keyC && _sel != null) {
         _copy();
+        showNote(t('reader.copied'));
+        setState(_unselect);
       } else {
         return false;
       }
@@ -572,8 +587,24 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       _contents();
     } else if (k == LogicalKeyboardKey.keyB) {
       _toggleBookmark();
+    } else if (k == LogicalKeyboardKey.keyL) {
+      _aloud ? _hush() : _listen();
     } else if (k == LogicalKeyboardKey.f11) {
       toggleFullScreen();
+    } else if (e.character == '?') {
+      openKeys(context, [
+        ([_aloud ? t('keys.arrows') : t('keys.space')], t('reader.nextPage')),
+        ([t('keys.shift'), t('keys.space')], t('reader.previousPage')),
+        if (_aloud) ([t('keys.space')], t('about.keys.playDoes')),
+        (['L'], t(_aloud ? 'reader.stopAloud' : 'reader.listen')),
+        (['T'], t('reader.contents')),
+        ([t('keys.ctrl'), 'F'], t('reader.findWords')),
+        (['B'], t('reader.markPage')),
+        ([t('keys.ctrl'), '+', '-'], t('about.keys.sizeDoes')),
+        ([t('keys.home'), t('keys.end')], t('about.keys.endsDoes')),
+        if (canFullScreen) (['F11'], t('reader.fullScreen')),
+        ([t('about.keys.esc')], t('common.close')),
+      ]);
     } else if (k == LogicalKeyboardKey.escape) {
       if (_sel != null) {
         setState(_unselect);
@@ -605,7 +636,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       final (piece, local) = hit;
       final link = piece.linkAt(local);
       if (link != null) {
-        unawaited(_follow(piece.widget.section, link));
+        unawaited(_follow(piece.widget.section, link, Rect.fromCenter(center: at, width: 20, height: 24)));
         return;
       }
       final o = piece.offsetAt(local);
@@ -648,7 +679,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     setState(() => _chrome = !_chrome);
   }
 
-  Future<void> _follow(int from, String href) async {
+  Future<void> _follow(int from, String href, Rect at) async {
     if (RegExp('^(https?|mailto):').hasMatch(href)) {
       if (await confirm(context, title: t('reader.openLink'), body: href, yes: t('common.open'))) await launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
       return;
@@ -663,25 +694,13 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     final note = anchor != null && b != null && b.text.isNotEmpty && b.text.length < 900 && b.kind == BlockKind.text && (s != from || (o - _o).abs() > 800);
     if (!mounted) return;
     if (note && RegExp(r'^\W*(\d+|[*†‡]|[ivx]+)\W').hasMatch('${b.text} ')) {
-      final go = await openSheet<bool>(
-        context,
-        (context) => ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          children: [
-            Text(t('marks.note'), style: T.titleL.copyWith(color: context.c.text)),
-            const SizedBox(height: 12),
-            Text(b.text, style: T.bodyL.copyWith(color: context.c.text2)),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: A4Button(t('reader.goThere'), () => Navigator.pop(context, true), look: Look.text),
-            ),
-          ],
-        ),
-      );
-      if (go != true) return;
+      return openFootnote(context, at, b.text, () => _leap(s, o));
     }
+    _leap(s, o);
+  }
+
+  void _leap(int s, int o) {
+    final d = _doc!;
     _goTo(s, o);
     showNote(d.chapters.isEmpty ? t('reader.wentToNote') : t('reader.wentTo', {'chapter': chapterName(d.chapters[d.chapterAt(s, o)].title, 0)}), action: t('common.back'), onAction: _return);
   }
@@ -692,10 +711,35 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     _goTo(s, o, remember: false);
   }
 
-  void _copy() {
-    Clipboard.setData(ClipboardData(text: _words(_sel!)));
-    showNote(t('reader.copied'));
+  void _copy() => Clipboard.setData(ClipboardData(text: _words(_sel!)));
+
+  /// The box round the picked words, for what opens beside them.
+  Rect? get _around {
+    final b = _sel == null ? const <Rect>[] : _pieces.boxes(_sel!);
+    return b.isEmpty ? null : b.reduce((a, b) => a.expandToInclude(b));
+  }
+
+  /// Opens something about the picked words, and puts their bar away meanwhile.
+  Future<void> _ask(Future<void> Function() open) async {
+    setState(() => _asking = true);
+    await open();
+    if (mounted) setState(() => _asking = false);
+  }
+
+  /// The voice waits while the reader says how a word sounds, and then says the sentence again.
+  Future<void> _teach() async {
+    final n = app.narrator, r = _sel!, played = n.playing;
+    unawaited(n.pause());
+    var did = false;
+    await _ask(() async => did = await sayLikeThis(context, _words(r), book: item));
+    if (!mounted) return;
     setState(_unselect);
+    if (did && r.section == n.section) {
+      final here = n.sentence;
+      unawaited(n.jump(r.section, here != null && r.from >= here.start && r.from < here.end ? here.start : here?.from ?? r.from, start: played));
+    } else if (played) {
+      unawaited(n.play());
+    }
   }
 
   Future<void> _contents({bool search = false}) async {
@@ -737,10 +781,10 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     final set = app.settings, c = context.c;
     final ink = PageInk.of(context, set.readerTheme);
     if (_problem != null) {
-      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 120), Empty(A4Icons.fileText, t('reader.wontOpenTitle'), _problem is LockedFile ? '$_problem' : t('reader.wontOpen'))]);
+      return A4Page(bar: TopBar(item.title), children: [const SizedBox(height: 80), Empty(A4Icons.fileText, t('reader.wontOpenTitle'), _problem is LockedFile ? '$_problem' : t('reader.wontOpen'), action: A4Button(t('reader.toLibrary'), () => Navigator.maybePop(context)))]);
     }
     final d = _doc;
-    if (d == null) return ColoredBox(color: ink.paper, child: const SizedBox.expand());
+    if (d == null) return ColoredBox(color: ink.paper, child: LinesSoon(ink: ink.text, label: t('reader.opening'), size: set.readerSize, margin: set.readerMargin, top: max(MediaQuery.paddingOf(context).top, 24.0) + 24));
     final size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context);
     final spread = set.readerTwoPage && size.width >= Gap.expanded && size.width > size.height ? 2 : 1;
     final margin = max(_aloud ? max(26.0, set.readerMargin) : set.readerMargin, size.width >= Gap.wide ? 40.0 : 0.0);
@@ -848,7 +892,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
             ),
           );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final whole = AnnotatedRegion<SystemUiOverlayStyle>(
       value: ink.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: ColoredBox(
         color: ink.paper,
@@ -863,12 +907,14 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                   final (piece, local) = hit;
                   if (start) {
                     if (!piece.onText(local)) return;
-                    HapticFeedback.selectionClick();
+                    Haptic.tick();
                     setState(() => _select(piece.wordAt(local)));
                     _anchorRun = _sel;
                   } else if (_anchorRun case final a? when a.section == piece.widget.section) {
                     final w = piece.wordAt(local);
-                    setState(() => _select(Run(a.section, min(a.from, w.from), max(a.to, w.to))));
+                    final r = Run(a.section, min(a.from, w.from), max(a.to, w.to));
+                    if (r != _sel) Haptic.tick();
+                    setState(() => _select(r));
                   }
                 },
                 onDrag: (at, {required bool start}) {
@@ -906,7 +952,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                 child: IgnorePointer(
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 150),
-                    opacity: _chrome || _found != null && MediaQuery.sizeOf(context).width < Gap.wide ? 0 : 1,
+                    opacity: _chrome || _long || _found != null && MediaQuery.sizeOf(context).width < Gap.wide ? 0 : 1,
                     child: ColoredBox(
                       color: paged ? const Color(0x00000000) : ink.paper,
                       child: Padding(
@@ -973,6 +1019,8 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                 count: 1001,
                 left: percent(slide / 1000),
                 right: '100%',
+                place: t('reader.placeInBook'),
+                say: (v) => percent(v / 1000),
                 onSlide: (v) => setState(() => _slide = v),
                 onSlideEnd: (v) {
                   final (s, o) = d.at(v / 1000);
@@ -1005,11 +1053,27 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                 bottom: pad.bottom + 1,
                 child: Center(child: FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose)),
               ),
-            if (_sel != null) _selection(context),
+            if (_long && !_chrome && !_aloud && _found == null && _spot(-1) != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: pad.bottom + 4,
+                child: Center(
+                  child: WhereWereWe(
+                    onBack: () {
+                      setState(() => _long = false);
+                      _turn(-1);
+                    },
+                    onDone: () => setState(() => _long = false),
+                  ),
+                ),
+              ),
+            if (_sel != null && !_asking) _selection(context),
           ],
         ),
       ),
     );
+    return ValueListenableBuilder(valueListenable: narrationHigh, builder: (context, high, child) => Dusk(app.narrator, floor: _aloud ? high + pad.bottom : 0, child: child!), child: whole);
   }
 
   void _openMarks() => openSheet<void>(
@@ -1055,7 +1119,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                         MenuItem(t('common.readingBuddy'), A4Icons.sparkles, () => openBuddies(this.context)),
                         MenuItem(t('marks.title'), A4Icons.highlighter, _openMarks),
                         MenuItem(t('reader.stopAloud'), A4Icons.x, _hush),
-                      ]),
+                      ], place: Place.readerMenu),
                       color: c.text2,
                     ),
                   ),
@@ -1125,7 +1189,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       },
       onNote: () async {
         final o = _open;
-        final note = await askText(context, t('marks.note'), text: o?.note ?? '', lines: 6);
+        final note = await writeNote(context, text: o?.note ?? '', quote: _words(r), color: o?.color ?? 0);
         if (note == null) return;
         if (o != null) {
           o
@@ -1138,7 +1202,9 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
         setState(_unselect);
       },
       onCopy: _copy,
-      onLook: () => lookUpWord(context, _words(r), item.language),
+      onCopied: () => mounted ? setState(_unselect) : null,
+      onSay: _aloud && _open == null && r.to - r.from < 60 ? _teach : null,
+      onLook: () => _ask(() => lookUpWord(context, _words(r), item.language, from: _around)),
       onTranslate: () => translate(_words(r)),
       onDelete: _open == null
           ? null

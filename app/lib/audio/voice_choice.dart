@@ -37,6 +37,9 @@ class VoiceChoice {
   /// Even the lightest voice is slower than speech here.
   bool get tooSlow => (_rate(Engine.quick) ?? 9) < 1;
 
+  /// The voice called [id], if it is here.
+  Future<Voice?> byId(String? id) async => id == null ? null : madeVoices.where((v) => v.id == id && ready(v.engine)).firstOrNull ?? (id.startsWith('sys:') ? (await _system()).where((v) => v.id == id).firstOrNull : null);
+
   /// The voice for English, or null when nothing on this device can speak.
   Future<Voice?> english() async {
     final want = settings.voice, system = await _system();

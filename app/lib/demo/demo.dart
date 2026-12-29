@@ -35,6 +35,7 @@ import '../ui/sync_screen.dart';
 import '../ui/tabs_screen.dart';
 import '../ui/voice_sheet.dart';
 import '../ui/widgets.dart' show openCard, openSheet;
+import 'read.dart';
 import 'wait.dart';
 
 /// `--dart-define=DEMO=true` fills the app with the sample library from
@@ -47,7 +48,7 @@ final _now = DateTime(2026, 10, 16, 9, 41);
 DemoWait? demoWait;
 
 Future<void> seedDemo(App app) async {
-  clock = () => _now;
+  if (Platform.environment['A4_CLOCK'] != 'runs') clock = () => _now;
   final lib = app.lib;
   if (lib.everything.isNotEmpty) return;
   final names = File('${app.dir}/chapters.txt');
@@ -412,6 +413,8 @@ Future<void> goDemo() async {
     case 'player':
       _show(lib, rest.first);
       openSound(context, app.player);
+    default:
+      await goRead(name, rest, lib.everything.reduce((a, b) => a.addedAt.isAfter(b.addedAt) || a.id.length > 11 && b.id.length < 11 ? a : b), (id) => _show(lib, id));
   }
 }
 

@@ -76,9 +76,9 @@ class _CockpitLaunchState extends State<CockpitLaunch> with FxControl, Painted {
     _idle += dt;
     final was = _p;
     if (_held) {
-      _wait += dt;
+      _wait += stage.passed;
       if (_wait >= _grace && !_quick) {
-        _p = min(1, _p + dt / max(.2, d.seconds * (_alone ? 2 : 1)));
+        _p = min(1, _p + stage.passed / max(.2, d.seconds * (_alone ? 2 : 1)));
         if ((was * 10).round() != (_p * 10).round()) Haptic.tick();
         if (_p >= 1) _fire();
       }

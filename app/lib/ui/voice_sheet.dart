@@ -4,12 +4,15 @@ import 'dart:io';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../audio/language.dart';
+import '../audio/packs.dart';
 import '../audio/speech.dart';
-import '../audio/voice_choice.dart';
 import '../audio/voices.dart';
 import '../data/fmt.dart' as f;
 import '../data/lang.dart';
 import '../data/models.dart';
+import '../motion/data.dart' show StepsData, Work, WorkData;
+import '../motion/fx.dart' show FxRole;
+import '../motion/style.dart' show Motion;
 import '../reader/document.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -99,7 +102,7 @@ Future<void> mendVoice(BuildContext context) async {
 /// Sees to it that somebody can read [book] out, and asks once where there is
 /// something to choose. False when nothing can speak.
 Future<bool> readyVoice(BuildContext context, Item book, Document doc) async {
-  final s = app.settings, n = app.narrator, pick = await n.choice.forLanguage(await languageOf(book, doc)), has = pick.voice;
+  final s = app.settings, n = app.narrator, pick = await n.choiceFor(book, doc), has = pick.voice;
   if (!context.mounted) return false;
   if (pick.offerWorld && book.extra['worldAsked'] != true) {
     final get = await _askWorld(context, pick.lang, has);
@@ -134,7 +137,7 @@ Future<bool> readyVoice(BuildContext context, Item book, Document doc) async {
   );
   if (got == null || !context.mounted) return false;
   if (got is Engine) {
-    if (!await getVoices(context, got)) return false;
+    if (!await firstVoice(context, got)) return false;
     s.set('voice', voicesOf(got).first.id);
   } else if (got is Voice) {
     s.set('voice', got.id);
@@ -172,6 +175,96 @@ Future<void> _offerQuick(BuildContext context) {
         A4Button(t('voice.quick.keep'), () => Navigator.pop(sheet), look: Look.text, expand: true),
       ])),
     );
+}
+
+/// Gets the first voice step by step, until it can read. False when the reader closed it before that.
+Future<bool> firstVoice(BuildContext context, Engine e) async {
+  if (app.packs.ready(e.pack!)) return true;
+  if (Motion.read(context).at(Place.setUp) == null) return getVoices(context, e);
+  if (e == Engine.world && app.settings.raw('worldTerms') != true && (!await _terms(context) || !context.mounted)) return false;
+  openPacks.add(e.pack!.id);
+  try {
+    return await openSheet<bool>(context, (_) => _FirstVoice(e)) ?? false;
+  } finally {
+    openPacks.remove(e.pack!.id);
+  }
+}
+
+class _FirstVoice extends StatefulWidget {
+  const _FirstVoice(this.engine);
+  final Engine engine;
+  @override
+  State<_FirstVoice> createState() => _FirstVoiceState();
+}
+
+class _FirstVoiceState extends State<_FirstVoice> {
+  late final _all = Listenable.merge([app.packs, app.narrator.speech])..addListener(_look);
+  Engine get e => widget.engine;
+  String? _no;
+  bool _over = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _all;
+    _get();
+  }
+
+  @override
+  void dispose() {
+    _all.removeListener(_look);
+    super.dispose();
+  }
+
+  void _get() {
+    _no = app.packs.refuse([e.pack!]);
+    if (_no == null && app.packs.progress(e.pack!) == null) unawaited(getPack(e.pack!));
+    if (mounted) setState(() {});
+  }
+
+  bool get _fitted => app.settings.raw('voiceSpeed.${e.pack!.id}.threads') != null;
+  int get _done => !app.packs.ready(e.pack!) ? ((app.packs.progress(e.pack!)?.step.index ?? 0) > PackStep.downloading.index ? 1 : 0) : _fitted ? 4 : 2;
+
+  void _look() {
+    if (!mounted) return;
+    setState(() {});
+    if (_done < 4 || _over) return;
+    _over = true;
+    // The last switch is still on its way.
+    Timer(Duration(milliseconds: Motion.read(context).reduced ? 0 : 2400), () => mounted ? Navigator.pop(context, true) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, k = e.pack!, now = app.packs.progress(k), error = _no ?? (now == null && _done == 0 ? app.packs.error(k) : null);
+    final line = error ?? (now != null ? packLine(app.packs.offer(k), now) : _done == 2 ? tHere('voice.fitting') : t('setUp.ready'));
+    return ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
+      Text(t('setUp.title', {'voice': voicesOf(e).first.name}), style: T.titleL.copyWith(color: c.text)),
+      const SizedBox(height: 4),
+      Text(t('voice.once'), style: T.bodyM.copyWith(color: c.text2)),
+      const SizedBox(height: 16),
+      Center(child: Placed(Place.setUp, StepsData([t('setUp.download'), t('setUp.place'), t('setUp.fit'), t('setUp.read')], _done, failed: error != null, role: FxRole.listen), plain: (_, _) => PackBar(k))),
+      const SizedBox(height: 12),
+      Said(error ?? '', child: Text(line, textAlign: TextAlign.center, style: T.bodyS.copyWith(color: error == null ? c.text2 : c.error))),
+      const SizedBox(height: 12),
+      if (error != null) ...[A4Button(t('common.tryAgain'), _get, look: Look.listen, expand: true), const SizedBox(height: 4)],
+      A4Button(t(now == null ? 'common.close' : 'library.pack.stopDownload'), () {
+        if (now != null) stopPack(k);
+        Navigator.pop(context, false);
+      }, look: Look.text, expand: true),
+    ]);
+  }
+}
+
+/// What the narrator is at, in a few words.
+WorkData _narratorNow(BuildContext context) {
+  final n = app.narrator, s = n.speech, name = n.voice?.name ?? '';
+  if (n.problem case final p?) return WorkData(Work.failed, p, onTap: () => s.broken == null ? unawaited(n.play()) : unawaited(mendVoice(context)));
+  if (s.fitting != null) return WorkData(Work.searching, tHere('voice.fitting'), part: s.fitted);
+  if (s.waiting || s.telling) return WorkData(Work.writing, t('voice.now.getting', {'voice': name}), part: s.part);
+  if (n.playing) return WorkData(Work.reading, t('voice.now.reading', {'voice': name}));
+  if (s.toTheEnd) return WorkData(Work.done, t('voice.here.all'));
+  return WorkData(Work.idle, t('voice.now.resting', {'voice': name}));
 }
 
 /// One kind of voices: what it is, how fast it is here, and a taste of it.
@@ -281,7 +374,18 @@ class _VoiceSheetState extends State<VoiceSheet> {
             final here = all.where(n.choice.ready).toList();
             return ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 12), children: [
               SheetTitle(t('voice.title')),
+              if (n.item != null && Motion.of(context).at(Place.narrator) != null)
+                ListenableBuilder(
+                  listenable: n.speech,
+                  builder: (context, _) {
+                    // The whole stage where there is room for it, and its foot elsewhere.
+                    final w = Placed(Place.narrator, _narratorNow(context), plain: (_, _) => const SizedBox());
+                    return Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 8), child: MediaQuery.sizeOf(context).height < 700 ? w : SizedBox(height: 236, child: Center(child: w)));
+                  },
+                ),
               if (n.item != null) const MoreRow(),
+              if (n.item != null && n.voice != null && snap.data != null && n.voice!.id != snap.data![1].firstOrNull?.id && n.voice!.speaks('en'))
+                A4Row(t('voice.everyBook', {'voice': n.voice!.name}), icon: A4Icons.libraryBig, listen: true, sub: t('voice.onlyHere', {'title': n.item!.title}), onTap: () => n.setVoice(n.voice!, everywhere: true)),
               for (final e in here) ...[
                 Heading(e.title),
                 Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 4), child: Text(speedLine(e), style: T.bodyS.copyWith(color: c.text2))),

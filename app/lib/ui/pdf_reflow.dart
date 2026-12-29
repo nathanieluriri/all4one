@@ -8,6 +8,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../data/lang.dart';
 import '../data/models.dart';
+import '../motion/haptics.dart';
 import '../reader/layout.dart' show codeFonts;
 import '../reader/pdf_script.dart';
 import '../reader/piece.dart' show paintNoteSign;
@@ -19,6 +20,7 @@ import 'app.dart';
 import 'marks_sheet.dart';
 import 'pdf_voice.dart';
 import 'reader_look.dart';
+import 'soon.dart';
 import 'widgets.dart';
 
 /// The words of the file set again at the reader's own size.
@@ -248,7 +250,7 @@ class ReflowState extends State<Reflow> {
     return PdfDocumentViewBuilder(
       documentRef: widget.file,
       builder: (context, doc) {
-        if (doc == null) return const SizedBox();
+        if (doc == null) return LinesSoon(ink: PageInk.of(context, app.settings.readerTheme).text, label: t('pdf.opening'), size: app.settings.readerSize, margin: app.settings.readerMargin, top: widget.below + 24);
         widget.onReady(doc.pages.length);
         final code = style.copyWith(fontFamily: 'monospace', fontFamilyFallback: codeFonts, fontSize: style.fontSize! * .80, height: 1.45), wide = min(720.0, size.width - max(s.readerMargin, 20) * 2);
         final letter = (TextPainter(text: TextSpan(text: 'mmmmmmmmmm', style: code), textDirection: TextDirection.ltr)..layout()).width / 10, columns = max(12, ((wide - 25) / letter).floor());
@@ -322,7 +324,7 @@ class ReflowState extends State<Reflow> {
               behavior: HitTestBehavior.translucent,
               onTap: _tap,
               onLongPressStart: (d) {
-                HapticFeedback.selectionClick();
+                Haptic.tick();
                 _pick(d.globalPosition, start: true);
               },
               onLongPressMoveUpdate: (d) => _pick(d.globalPosition),

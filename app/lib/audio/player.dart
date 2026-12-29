@@ -11,6 +11,7 @@ import '../data/library.dart';
 import '../data/models.dart';
 import '../data/pairing.dart';
 import '../data/settings.dart';
+import 'drowse.dart';
 import 'sound.dart';
 
 /// Minutes, or the end of the chapter.
@@ -57,6 +58,29 @@ class Player extends Sound {
   Sleep? sleep;
   DateTime? _sleepAt;
   int? _sleepChapter;
+
+  /// Where the voice began to fade. The next evening goes on from there.
+  int? _dimmed;
+  @override
+  late final drowse = Drowse(
+    () => !playing || sleep == null ? null : _sleepAt?.difference(DateTime.now()) ?? Duration(milliseconds: ((chapters[_sleepChapter ?? chapterIndex].b - ms) / speed).round()),
+    (v) {
+      _quiet = v;
+      if (v < 1) _dimmed ??= ms;
+      if (v == 1) _dimmed = null;
+      unawaited(_applyBoost());
+    },
+  );
+  double _quiet = 1;
+  void _doze() => drowse.look(playing: playing, timed: sleep != null);
+
+  /// The time is up.
+  void _slept(int from) {
+    setSleep(null);
+    unawaited(pause().then((_) => seek(from)));
+    drowse.sleep();
+  }
+
   Sitting? _sitting;
   int _savedAt = 0;
   int? _pendingSeek;
@@ -109,6 +133,7 @@ class Player extends Sound {
         if (playing == v) return;
         playing = v;
         v ? _sitting?.go() : _sitting?.rest();
+        _doze();
         if (!v) savePlace();
         notifyListeners();
       }),
@@ -207,14 +232,10 @@ class Player extends Sound {
     ms = min(now, total);
     if (sleep != null && playing) {
       if (sleep!.chapter && chapterIndex != (_sleepChapter ?? before)) {
-        final end = chapters[_sleepChapter ?? before].b;
-        setSleep(null);
-        unawaited(pause().then((_) => seek(max(0, end - 50))));
-        return;
+        return _slept(max(0, chapters[_sleepChapter ?? before].b - 50));
       }
       if (_sleepAt != null && !DateTime.now().isBefore(_sleepAt!)) {
-        setSleep(null);
-        unawaited(pause());
+        return _slept(_dimmed ?? ms);
       }
     }
     _sitting?.tick();
@@ -318,7 +339,7 @@ class Player extends Sound {
     notifyListeners();
   }
 
-  Future<void> _applyBoost() async => (_mk?.platform as mk.NativePlayer?)?.setProperty('volume', (100 * pow(10, boost / 60)).toStringAsFixed(1));
+  Future<void> _applyBoost() async => (_mk?.platform as mk.NativePlayer?)?.setProperty('volume', (100 * pow(10, boost / 60) * _quiet).toStringAsFixed(1));
 
   Future<void> setSkipSilence(bool on) async {
     skipSilence = on;
@@ -350,12 +371,15 @@ class Player extends Sound {
     sleep = s;
     _sleepAt = s == null || s.chapter ? null : DateTime.now().add(Duration(minutes: s.minutes));
     _sleepChapter = s?.chapter ?? false ? chapterIndex : null;
+    _doze();
     notifyListeners();
   }
 
+  @override
   void addTime(int minutes) {
-    if (_sleepAt == null) return;
+    if (_sleepAt == null) return setSleep(Sleep.minutes(minutes));
     _sleepAt = _sleepAt!.add(Duration(minutes: minutes));
+    _doze();
     notifyListeners();
   }
 

@@ -12,6 +12,7 @@ import 'app.dart';
 import 'buddies.dart';
 import 'pack_sheet.dart';
 import 'player_screen.dart' show SoundSheet;
+import 'say_sheet.dart' show SaidWords;
 import 'settings_screen.dart';
 import 'voice_sheet.dart';
 import 'widgets.dart';
@@ -82,6 +83,7 @@ class ListeningSettings extends StatelessWidget {
             s.set('speechRoom', v);
             await app.narrator.speech.tidy();
           }),
+          A4Row(t('say.list'), icon: A4Icons.audioLines, listen: true, sub: t('say.rowSub'), value: SaidWords.all.isEmpty ? null : '${SaidWords.all.length}', onTap: () => openSheet<void>(context, (_) => const SaidWords(), tall: true)),
           if (choice.tooSlow || s.systemVoiceOnSlow)
             A4Row(tHere('settings.listening.ownVoice'), icon: android ? A4Icons.smartphone : A4Icons.monitor, sub: t('settings.listening.ownVoiceSub'), on: s.systemVoiceOnSlow, onTap: () => s.set('systemVoiceOnSlow', !s.systemVoiceOnSlow)),
           for (final e in [choice.first, ...const [Engine.quick, Engine.natural, Engine.world].where((e) => e != choice.first)]) VoiceCard(e, key: ValueKey(e), onRemove: () => _remove(context, e.pack!)),

@@ -1,8 +1,12 @@
 import '../data/lang.dart';
 import '../data/settings.dart';
+import '../motion/data.dart' show ToggleData;
+import '../motion/fx.dart' show FxRole;
+import '../motion/style.dart' show Motion;
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'daylight.dart';
 import 'widgets.dart';
 
 /// Colours of the page being read, which can differ from the rest of the app.
@@ -59,6 +63,39 @@ class LookPreview extends StatelessWidget {
   }
 }
 
+/// The bulb over the colours of the page. Pulled, it makes the page day or night, the way that was the last time.
+class PageLight extends StatelessWidget {
+  const PageLight({super.key});
+
+  void _flip(BuildContext bulb, bool day) {
+    final s = app.settings, box = bulb.findRenderObject()! as RenderBox, last = s.raw(day ? 'dayPage' : 'nightPage') as String? ?? 'app';
+    spreadLight(bulb, box.localToGlobal(box.size.center(Offset.zero)), () {
+      s
+        ..note(day ? 'nightPage' : 'dayPage', s.readerTheme)
+        ..set('readerTheme', PageInk.of(bulb, last).dark == day ? (day ? 'light' : 'dark') : last);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: app.settings, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
+    final day = !PageInk.of(context, app.settings.readerTheme).dark;
+    if (Motion.of(context).at(Place.dayNight) == null) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+      child: Row(children: [
+        SizedBox(
+          width: 164,
+          child: Builder(builder: (bulb) => Placed(Place.dayNight, ToggleData(day, label: t('look.bulb'), role: FxRole.listen, onChanged: (v) => _flip(bulb, v)), plain: (_, _) => const SizedBox())),
+        ),
+        const SizedBox(width: 16),
+        Expanded(child: Text(t(day ? 'look.bulbDay' : 'look.bulbNight'), style: T.bodyM.copyWith(color: context.c.text2))),
+      ]),
+    );
+  }
+}
+
 class LookControls extends StatelessWidget {
   const LookControls({super.key});
 
@@ -80,11 +117,7 @@ class LookControls extends StatelessWidget {
             ),
             SizedBox(
               width: 44,
-              child: Text(
-                say(v),
-                textAlign: TextAlign.end,
-                style: T.timer.copyWith(color: c.text2),
-              ),
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(say(v), style: T.timer.copyWith(color: c.text2))),
             ),
           ],
         ),
@@ -92,6 +125,7 @@ class LookControls extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const PageLight(),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Row(

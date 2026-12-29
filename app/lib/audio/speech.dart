@@ -19,6 +19,7 @@ import '../reader/pdf_script.dart';
 import 'kept.dart';
 import 'language.dart';
 import 'packs.dart';
+import 'say_like.dart';
 import 'sentences.dart';
 import 'voices.dart';
 
@@ -347,6 +348,16 @@ class Speech extends ChangeNotifier {
   (Piece, Clip)? get following => _line.length > 1 && !_clearing ? _line[1] : null;
   bool _clearing = false;
 
+  /// How much speech there is from the playhead on until [over], or null when that isn't made yet.
+  int? until(bool Function(Piece) over) {
+    var ms = 0;
+    for (final (x, clip) in _line) {
+      if (over(x)) return ms;
+      ms += clip.ms;
+    }
+    return toTheEnd ? ms : null;
+  }
+
   // Opening and moving
 
   /// Opens [book]. Speech is made for it once a voice and a place are known.
@@ -477,7 +488,32 @@ class Speech extends ChangeNotifier {
   int get _target => max(farAhead, _tell || waiting ? _goal(_why) : 0);
 
   String _name(Voice v, String lang, String text) => sha1.convert('${v.id}${lang == 'en' ? '' : '.$lang'}|$text'.codeUnits).toString().substring(0, 20);
-  String _path(Item i, Voice v, String lang, String text) => p.join(cache, i.id, '${_name(v, lang, text)}.flac');
+  String _path(Item i, Voice v, String lang, String text) => p.join(cache, i.id, '${_name(v, lang, said(i, text))}.flac');
+
+  /// The words of a sentence the way the reader wants them said. A sentence that this changes gets a file of its own.
+  String said(Item i, String text) => SayLike.apply(text, SayLike(settings).of(i));
+
+  /// The reader changed how a word is said: what has it is made again, and the rest is found as it is.
+  void resaid() => _script == null ? null : _over();
+
+  /// Says a few words apart from any book, and gives the file.
+  Future<String> taste(Voice v, String text) async {
+    // Another voice model would throw out the one that a book needs now.
+    final now = voice ?? _extra?.voice;
+    if (now != null && now.engine != v.engine) v = now;
+    final out = p.join(cache, v.made ? 'taste.flac' : 'taste.wav');
+    await Directory(cache).create(recursive: true);
+    if (!v.made) {
+      await SystemVoices.make(text, v.id, out);
+      return out;
+    }
+    if (_engine != v.engine) {
+      await speaker.free();
+      _engine = v.engine;
+    }
+    await speaker.use((m) => m.make(text, v.sid, out, lang: v.engine == Engine.world ? lang : 'en'));
+    return out;
+  }
 
   /// The file for a sentence, if there is one. Older versions kept WAVs.
   Future<Clip?> _find(String text, {Voice? by, String? of, Item? from}) async {
@@ -779,7 +815,7 @@ class Speech extends ChangeNotifier {
 
   Future<void> _make(Script s, Piece x, Voice v, String lang, {_Extra? extra}) async {
     final round = _round, out = _path(s.item, v, lang, x.sentence.text), at = (x.section, x.sentence.from);
-    final text = x.sentence.text.replaceAll(RegExp(r'[_*]+'), ' ').trim().replaceAll(RegExp(r'(?<![.!?…:;,])\s*\n\s*'), x.sentence.heading ? '. ' : ' ').replaceAll('\n', ' ');
+    final text = said(s.item, x.sentence.text).replaceAll(RegExp(r'[_*]+'), ' ').trim().replaceAll(RegExp(r'(?<![.!?…:;,])\s*\n\s*'), x.sentence.heading ? '. ' : ' ').replaceAll('\n', ' ');
     Clip clip;
     var took = 1, file = out;
     try {

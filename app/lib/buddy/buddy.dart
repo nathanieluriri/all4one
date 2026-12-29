@@ -201,6 +201,9 @@ class Walker extends ChangeNotifier {
   bool _pop = false;
   double _held = 0;
 
+  /// It lies down where it is, whatever goes on.
+  bool sleepy = false;
+
   bool get resting => _hop >= 1 && _turn >= 1 && _squash.abs() < .01 && _still > .3;
   bool get hopping => _hop < 1;
 
@@ -276,6 +279,10 @@ class Walker extends ChangeNotifier {
   void step(double dt, Offset target, {bool awake = true, double pull = 11}) {
     if (dt <= 0) return;
     if (!shown) return place(target);
+    if (sleepy) {
+      awake = false;
+      target = at;
+    }
     _clock += dt;
     _squash *= exp(-dt / .07);
     final sheet = buddyShelf.of(species);
@@ -349,7 +356,7 @@ class Walker extends ChangeNotifier {
     if (species.flies && (_hop < 1 || _still < .3)) return ('walk', _clock * 1.6);
     if (_hop < 1) return ('air', _hop * .999);
     if (_still < .16) return ('walk', _steps);
-    if (!awake && _held > 40) return ('sleep', 0);
+    if (sleepy || !awake && _held > 40) return ('sleep', 0);
     return (listens && awake ? 'listen' : 'idle', 0);
   }
 

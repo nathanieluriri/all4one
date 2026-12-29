@@ -10,7 +10,7 @@ import '../motion/style.dart' show Motion;
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
-import 'player_screen.dart' show SleepSheet, SpeedPill;
+import 'player_screen.dart' show SleepSheet, SpeedPick, SpeedPill;
 import 'speech_wait.dart';
 import 'voice_sheet.dart';
 import 'widgets.dart';
@@ -358,14 +358,7 @@ class NarrationSpeed extends StatelessWidget {
           final n = app.narrator;
           return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
             SheetTitle(t('narration.speed'), trailing: Text(f.speed(n.speed), style: T.titleL.copyWith(color: context.c.listenText))),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: A4Slider(value: n.speed, min: .5, max: 2.5, steps: 40, listen: true, label: t('narration.speed'), say: f.speed, onChanged: n.setSpeed),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Wrap(spacing: 8, children: [for (final v in const [.8, 1.0, 1.2, 1.5, 2.0]) A4Chip(f.speed(v), on: (n.speed - v).abs() < .01, listen: true, onTap: () => n.setSpeed(v))]),
-            ),
+            SpeedPick(n.speed, n.setSpeed, most: 2.5, usual: const [.8, 1.0, 1.2, 1.5, 2.0]),
           ]);
         },
       );

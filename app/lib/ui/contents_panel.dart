@@ -3,6 +3,7 @@ import 'dart:math';
 import '../data/fmt.dart';
 import '../data/lang.dart';
 import '../data/models.dart';
+import '../motion/data.dart' show FoldData;
 import '../reader/document.dart';
 import '../reader/piece.dart';
 import '../theme/tokens.dart';
@@ -56,8 +57,24 @@ class _ContentsPanelState extends State<ContentsPanel> {
     for (final (i, c) in d.all.indexed) {
       if (c.a < widget.s || (c.a == widget.s && c.b <= widget.o)) at = i;
     }
-    _list = ScrollController(initialScrollOffset: max(0, at * 48.0 - 140));
+    // A long book with parts shows one part at a time.
+    final heads = [for (final (i, c) in d.all.indexed) if (_level(c) == 0 && i + 1 < d.all.length && _level(d.all[i + 1]) > 0) i];
+    if (heads.length > 1 && d.all.length > 16) {
+      for (var i = 0; i < d.all.length; i++) {
+        final to = heads.contains(i) ? d.all.indexWhere((c) => _level(c) == 0, i + 1) : i + 1;
+        _parts.add((i, to < 0 ? d.all.length : to));
+        i = _parts.last.$2 - 1;
+      }
+      _open.addAll([for (final (i, (a, z)) in _parts.indexed) if (z - a > 1 && at >= a && at < z) i]);
+    }
+    final part = _parts.indexWhere((p) => at >= p.$1 && at < p.$2);
+    _list = ScrollController(initialScrollOffset: max(0, (part < 0 ? at * 48.0 : part * 62 + (at - _parts[part].$1) * 48.0) - 140));
   }
+
+  /// The rows from one to another that belong together under the first of them, or one row alone. Empty for a flat list.
+  final _parts = <(int, int)>[];
+  final _open = <int>{};
+  static int _level(Chapter c) => c.depth < 0 ? -1 - c.depth : c.depth;
 
   @override
   void dispose() {
@@ -83,7 +100,7 @@ class _ContentsPanelState extends State<ContentsPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c, s = widget.s, o = widget.o;
+    final s = widget.s, o = widget.o;
     return FindPanel<Run>(
       hint: t('reader.searchBook'),
       focus: widget.search,
@@ -105,29 +122,46 @@ class _ContentsPanelState extends State<ContentsPanel> {
                     shrinkWrap: true,
                     controller: _list,
                     padding: const EdgeInsets.only(bottom: 16),
-                    itemCount: d.all.length,
-                    itemBuilder: (context, i) {
-                      final ch = d.all[i], group = ch.depth < 0, depth = group ? -1 - ch.depth : ch.depth;
-                      final on = !group && d.chapters.isNotEmpty && identical(ch, d.chapters[d.chapterAt(widget.s, widget.o)]);
-                      return Tap(
-                        onTap: () => Navigator.pop(context, Run(ch.a, ch.b, ch.b)),
-                        selected: on,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(20.0 + depth * 16, 8, 20, 8),
-                            child: Row(children: [
-                              Expanded(child: Text(chapterName(ch.title, i), style: (group ? T.titleS : T.bodyL).copyWith(color: on ? c.accent : group ? c.text2 : c.text))),
-                              const SizedBox(width: 12),
-                              Text(percent(d.progress(ch.a, ch.b)), style: T.bodyS.copyWith(color: c.text3)),
-                            ]),
-                          ),
-                        ),
-                      );
-                    },
+                    itemCount: _parts.isEmpty ? d.all.length : _parts.length,
+                    itemBuilder: (context, i) => _parts.isEmpty ? _row(context, i) : _part(context, i),
                   ),
         ),
       ],
+    );
+  }
+
+  Widget _row(BuildContext context, int i) {
+    final c = context.c, ch = d.all[i], group = ch.depth < 0, depth = _level(ch);
+    final on = !group && d.chapters.isNotEmpty && identical(ch, d.chapters[d.chapterAt(widget.s, widget.o)]);
+    return Tap(
+      onTap: () => Navigator.pop(context, Run(ch.a, ch.b, ch.b)),
+      selected: on,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20.0 + depth * 16, 8, 20, 8),
+          child: Row(children: [
+            Expanded(child: Text(chapterName(ch.title, i), style: (group ? T.titleS : T.bodyL).copyWith(color: on ? c.accent : group ? c.text2 : c.text))),
+            const SizedBox(width: 12),
+            Text(percent(d.progress(ch.a, ch.b)), style: T.bodyS.copyWith(color: c.text3)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _part(BuildContext context, int n) {
+    final (a, z) = _parts[n];
+    if (z - a == 1) return _row(context, a);
+    Widget rows(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = a; i < z; i++) _row(context, i)]);
+    return Padding(
+      key: ValueKey(n),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Placed(
+        Place.fold,
+        FoldData(chapterName(d.all[a].title, a), sub: t('common.chapters', {'n': z - a - 1}), open: _open.contains(n), onTap: () => setState(() => _open.contains(n) ? _open.remove(n) : _open.add(n)), child: rows(context)),
+        plain: (context, _) => rows(context),
+      ),
     );
   }
 }
