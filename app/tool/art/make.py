@@ -27,7 +27,7 @@ CARTOON = {
     'toaster-0': (.5, 1), 'toaster-1': (.5, 1), 'toast': (.5, .5), 'balloon': (.5, .5),
     'palm': (.42, .9), 'glove': (.42, .9), 'fist': (.47, .9), 'knuckle': (.42, .9), 'shoe': (.269, .122)}
 DYED = 'bop-0 bop-1 bop-2 track-0 track-1 thermo-0 thermo-1 toaster-0 toaster-1 tab-1 box-0 box-1 radio-0 star-0 spark'.split()   # these take the colour of the role
-OWN = {'box-0', 'box-1', 'radio-0'}   # amber so near to their cream that a tint is not good enough
+OWN = {'box-0', 'box-1', 'radio-0', 'bop-2', 'toaster-0', 'toaster-1'}   # amber so near to their cream that a tint is not good enough
 CARTOON_SLOTS = {   # places to write that were empty in the original: box in parts of the picture, turn, letter height in parts of its height
     'tab-0': [dict(key='label', box=[.06, .42, .88, .52], size=.29)], 'tab-1': [dict(key='label', box=[.08, .30, .84, .56], size=.34)],
     'toast': [dict(key='message', box=[.14, .20, .72, .60], size=.28, turn=-.05, lines=2)], 'balloon': [dict(key='hint', box=[.13, .16, .74, .52], size=.25, turn=-.04, lines=3)]}
@@ -116,8 +116,13 @@ def matrix(a, b, alpha):
     off = np.abs(to_lab(np.clip(np.c_[x, np.ones(len(x))] @ m.T, 0, 1)) - to_lab(b.reshape(-1, 3))).sum(-1); return [round(float(v), 4) for v in m.ravel()], float(np.average(off, weights=alpha.ravel()))
 
 
+def lone(a):
+    """Faint dust round a piece would show in its sticker edge: what hangs on nothing solid goes."""
+    solid = cv2.dilate((a > .5).astype(np.uint8), np.ones((5, 5), np.uint8)); return np.where(solid > 0, np.clip((a - .06) / .94, 0, 1), 0)
+
+
 def cartoon(name):
-    clear = load(HOSE / f'{name}.webp')[1]; rgb, a = load(FULL / 'hose' / f'{name}.png'); h, w = a.shape; pic = dict(size=[w, h], anchor=list(CARTOON[name]))
+    rgb, a = load(FULL / 'hose' / f'{name}.png'); a = lone(a); h, w = a.shape; pic = dict(size=[w, h], anchor=list(CARTOON[name]))
     rgb = spread(rgb, a); total = save_webp(OUT / 'cartoon' / f'{name}.webp', to_image(rgb, a), 88, 88)
     if name in DYED:
         for role in ('listen', 'danger') if not name.startswith(('star', 'spark')) else ('read', 'danger'):
