@@ -65,7 +65,7 @@ class LookControls extends StatelessWidget {
     listenable: app.settings,
     builder: (context, _) {
       final s = app.settings, c = context.c;
-      Widget line(String name, String value, double v, double min, double max, int steps, void Function(double) set) => Padding(
+      Widget line(String name, String Function(double) say, double v, double min, double max, int steps, void Function(double) set) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(
           children: [
@@ -74,12 +74,12 @@ class LookControls extends StatelessWidget {
               child: Text(name, style: T.bodyM.copyWith(color: c.text2)),
             ),
             Expanded(
-              child: A4Slider(value: v.clamp(min, max), min: min, max: max, steps: steps, label: name, onChanged: set),
+              child: A4Slider(value: v.clamp(min, max), min: min, max: max, steps: steps, label: name, say: say, onChanged: set),
             ),
             SizedBox(
               width: 44,
               child: Text(
-                value,
+                say(v),
                 textAlign: TextAlign.end,
                 style: T.timer.copyWith(color: c.text2),
               ),
@@ -131,10 +131,10 @@ class LookControls extends StatelessWidget {
               if (v != null) s.set('readerFont', v);
             },
           ),
-          line('Size', '${s.readerSize.round()}', s.readerSize, 12, 36, 24, (v) => s.set('readerSize', v.roundToDouble())),
-          line('Line height', s.readerLine.toStringAsFixed(2), s.readerLine, 1.2, 2.2, 20, (v) => s.set('readerLine', double.parse(v.toStringAsFixed(2)))),
-          line('Paragraphs', '${(s.readerGap * 100).round()}%', s.readerGap, 0, 2, 8, (v) => s.set('readerGap', v)),
-          line('Margins', '${s.readerMargin.round()}', s.readerMargin, 8, 72, 16, (v) => s.set('readerMargin', v)),
+          line('Size', (v) => '${v.round()}', s.readerSize, 12, 36, 24, (v) => s.set('readerSize', v.roundToDouble())),
+          line('Line height', (v) => v.toStringAsFixed(2), s.readerLine, 1.2, 2.2, 20, (v) => s.set('readerLine', double.parse(v.toStringAsFixed(2)))),
+          line('Paragraphs', (v) => '${(v * 100).round()}%', s.readerGap, 0, 2, 8, (v) => s.set('readerGap', v)),
+          line('Margins', (v) => '${v.round()}', s.readerMargin, 8, 72, 16, (v) => s.set('readerMargin', v)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Seg(const {PageStyle.paged: 'Pages', PageStyle.scroll: 'Scroll'}, s.readerStyle, (v) => s.set('readerStyle', v.name)),
