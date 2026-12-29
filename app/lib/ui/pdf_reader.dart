@@ -100,6 +100,8 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
         _setAloud(true);
       } else if (widget.narrate) {
         _narrate();
+      } else {
+        unawaited(app.narrator.headStart(item));
       }
     });
   }
@@ -108,7 +110,9 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   void dispose() {
     _legs.dispose();
     _found?.dispose();
-    app.narrator.removeListener(_heard);
+    app.narrator
+      ..removeListener(_heard)
+      ..leave(item);
     _voice.dispose();
     _beat?.cancel();
     _idle?.cancel();
@@ -311,10 +315,11 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
         return;
       }
       at = await _topOf(script) ?? at;
+      if (!mounted || !await readyVoice(context, item, script)) return;
     } finally {
       unawaited(script.close());
     }
-    if (!mounted || !await readyVoice(context) || !mounted) return;
+    if (!mounted) return;
     app.use(app.narrator);
     _save();
     _starting = true;

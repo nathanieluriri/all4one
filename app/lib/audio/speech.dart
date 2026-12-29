@@ -683,7 +683,7 @@ class Speech extends ChangeNotifier {
     var took = 1;
     try {
       await File(out).parent.create(recursive: true);
-      if (_count++ % 40 == 0) await _tidy();
+      if (_count++ % 40 == 0) await tidy();
       if (v.made) {
         if (_engine != v.engine) {
           await speaker.free();
@@ -762,6 +762,9 @@ class Speech extends ChangeNotifier {
   // Fitting
 
   final _fits = <Engine>{};
+
+  /// Whose speed is being tried out now.
+  Engine? get fitting => stage == Stage.fitting ? _fits.firstOrNull : null;
 
   /// From 0 to 1 while the voice is tried out.
   double fitted = 0;
@@ -868,7 +871,7 @@ class Speech extends ChangeNotifier {
     _halted = false;
     try {
       await Work.run('Getting more ready to listen', (progress) async {
-        void tell() => progress(e.done / e.total, e.waits ? 'Waits until the phone is charging' : '${_spoken(e.done)} of about ${_spoken(e.total)}');
+        void tell() => progress(e.done / e.total, e.waits ? 'Waits for the charger' : '${_spoken(e.done)} of about ${_spoken(e.total)}');
         addListener(tell);
         _wake();
         try {
@@ -911,7 +914,7 @@ class Speech extends ChangeNotifier {
   // The space it takes
 
   /// Keeps to the space the reader gave it. What lies ahead of the reader stays.
-  Future<void> _tidy() async {
+  Future<void> tidy() async {
     final places = <String, List<int>>{};
     for (final i in lib.everything) {
       if (i.place case {'s': final int s, 'o': final int o}) places[i.id] = [s, o];

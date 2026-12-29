@@ -23,6 +23,7 @@ import '../ui/settings_screen.dart';
 import '../ui/shell.dart';
 import '../ui/sync_screen.dart';
 import '../ui/tabs_screen.dart';
+import '../ui/voice_sheet.dart';
 import '../ui/widgets.dart' show openCard, openSheet;
 
 /// `--dart-define=DEMO=true` fills the app with the sample library from
@@ -285,6 +286,8 @@ Future<void> goDemo() async {
       goTo(const SettingsScreen());
     case 'listening':
       goTo(const ListeningSettings());
+    case 'voice':
+      await openSheet<void>(context, (_) => const VoiceSheet(), tall: true);
     case 'pack':
       final k = Pack.all.firstWhere((k) => k.id == rest.first);
       unawaited(needPack(context, k, title: 'Add punctuation', body: 'Puts capital letters, commas and full stops into the text, so each line reads as one thought. It is downloaded once and works offline.'));

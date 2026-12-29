@@ -268,7 +268,7 @@ class _StorageSettingsState extends State<StorageSettings> {
         builder: (context, f) => A4Row(
           'Cached narration',
           icon: A4Icons.audioLines,
-          sub: 'Speech made on this device, kept so it can play again',
+          sub: 'Speech made on this device, kept so it can play again. Up to ${s.speechRoom < 1000 ? '${s.speechRoom} MB' : '${s.speechRoom ~/ 1000} GB'}',
           value: f.data == null ? '' : bytes(f.data!),
           onTap: (f.data ?? 0) == 0
               ? null

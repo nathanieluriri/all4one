@@ -1,0 +1,30 @@
+q_tobi	en	It was the best of times, it was the worst of times.
+q_ada	en	It was the best of times, it was the worst of times.
+q_femi	en	It was the best of times, it was the worst of times.
+q_zuri	en	It was the best of times, it was the worst of times.
+q_musa	en	It was the best of times, it was the worst of times.
+q_amara	en	It was the best of times, it was the worst of times.
+q_leo	en	It was the best of times, it was the worst of times.
+q_nia	en	It was the best of times, it was the worst of times.
+af_heart	en	It was the best of times, it was the worst of times.
+af_bella	en	It was the best of times, it was the worst of times.
+af_nicole	en	It was the best of times, it was the worst of times.
+af_sarah	en	It was the best of times, it was the worst of times.
+af_nova	en	It was the best of times, it was the worst of times.
+am_michael	en	It was the best of times, it was the worst of times.
+am_fenrir	en	It was the best of times, it was the worst of times.
+am_puck	en	It was the best of times, it was the worst of times.
+bf_emma	en	It was the best of times, it was the worst of times.
+bf_isabella	en	It was the best of times, it was the worst of times.
+bm_george	en	It was the best of times, it was the worst of times.
+bm_fable	en	It was the best of times, it was the worst of times.
+w_lina	fr	Longtemps, je me suis couché de bonne heure.
+w_sofia	es	En un lugar de la Mancha, de cuyo nombre no quiero acordarme.
+w_hana	ja	吾輩は猫である。名前はまだ無い。
+w_ines	pt	Algum tempo hesitei se devia abrir estas memórias.
+w_marta	it	Nel mezzo del cammin di nostra vita.
+w_omar	en	It was the best of times, it was the worst of times.
+w_luca	de	Wer reitet so spät durch Nacht und Wind? Es ist der Vater mit seinem Kind.
+w_kofi	en	Call me Ishmael. Some years ago, never mind how long.
+w_anton	ru	Все счастливые семьи похожи друг на друга.
+w_mateo	es	Volverán las oscuras golondrinas en tu balcón sus nidos a colgar.

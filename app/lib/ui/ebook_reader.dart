@@ -127,6 +127,8 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       _setAloud(true);
     } else if (widget.narrate) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _narrate());
+    } else {
+      unawaited(app.narrator.headStart(item));
     }
   }
 
@@ -134,7 +136,9 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   void dispose() {
     _legs.dispose();
     _found?.dispose();
-    app.narrator.removeListener(_heard);
+    app.narrator
+      ..removeListener(_heard)
+      ..leave(item);
     _beat?.cancel();
     _idle?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -340,7 +344,8 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
 
   Future<void> _narrate() async {
     if (_aloud) return _hush();
-    if (!await readyVoice(context) || !mounted) return;
+    final d = _doc;
+    if (d == null || !await readyVoice(context, item, d) || !mounted) return;
     app.use(app.narrator);
     _starting = true;
     _setAloud(true);

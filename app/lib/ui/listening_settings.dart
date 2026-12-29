@@ -16,22 +16,22 @@ import 'voice_sheet.dart';
 import 'widgets.dart';
 
 const _sleeps = {'off': 'Off', 'chapter': 'End of chapter', '15': '15 minutes', '30': '30 minutes', '45': '45 minutes', '60': '60 minutes'};
+const _aheads = {'safe': 'As soon as it\'s safe', '2': '2 minutes', '5': '5 minutes', '10': '10 minutes', '20': '20 minutes', '30': '30 minutes'};
 const _sizes = {'small': 'Small', 'medium': 'Medium', 'large': 'Large'};
 
 class ListeningSettings extends StatelessWidget {
   const ListeningSettings({super.key});
 
   Future<void> _remove(BuildContext context, Pack p, String what) async {
-    if (await confirm(context, title: 'Remove $what?', body: 'This frees ${bytes(p.bytes)}. You can download it again.', yes: 'Remove')) {
-      if (p == Pack.voices) {
-        await app.narrator.close();
-        await app.narrator.speaker.free();
-      } else if (p == Pack.ears) {
-        app.matcher.stopAll();
-        await app.matcher.ears.free();
-      }
-      await app.packs.remove(p);
+    if (!await confirm(context, title: 'Remove $what?', body: 'This frees ${bytes(p.bytes)}. You can download it again.', yes: 'Remove')) return;
+    if (p == Pack.ears) {
+      app.matcher.stopAll();
+      await app.matcher.ears.free();
+    } else {
+      if (app.narrator.voice?.engine.pack == p) await app.narrator.close();
+      if (!app.narrator.playing) await app.narrator.speaker.free();
     }
+    await app.packs.remove(p);
   }
 
   @override
@@ -67,20 +67,30 @@ class ListeningSettings extends StatelessWidget {
                 ),
               ),
             );
-        final voice = naturalVoices.where((v) => v.id == s.voice).firstOrNull;
+        final choice = app.narrator.choice;
         return [
           const Heading('Narration · on this device'),
-          pack(Pack.voices, A4Icons.audioLines, 'Kokoro model',
-              'Speech is made on your ${android ? 'phone' : 'computer'}, so narration costs nothing per book and works offline. ${android ? 'Slower phones use the built-in voices.' : 'Slower computers can use the built-in voices.'}'),
-          FutureBuilder(
-            future: SystemVoices.all(),
-            builder: (context, all) {
-              final system = all.data?.where((v) => v.id == s.voice).firstOrNull;
-              return A4Row('Voice', icon: A4Icons.audioLines, listen: true, sub: (system ?? voice)?.accent ?? 'US English', value: (system ?? voice)?.name ?? 'Heart', onTap: () => openSheet<void>(context, (_) => const VoiceSheet(), tall: true));
-            },
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Text('Speech is made on your $device, so listening to a book costs nothing and works offline.', style: T.bodyM.copyWith(color: c.text2)),
           ),
-          A4Row(android ? 'Use phone voices on slower devices' : 'Use built-in voices when it\'s slow', icon: android ? A4Icons.smartphone : A4Icons.monitor,
-              sub: android ? 'Keeps narration smooth on older phones' : 'Keeps narration smooth on older computers', on: s.systemVoiceOnSlow, onTap: () => s.set('systemVoiceOnSlow', !s.systemVoiceOnSlow)),
+          FutureBuilder(
+            future: choice.english(),
+            builder: (context, now) => A4Row('Voice', icon: A4Icons.audioLines, listen: true, sub: now.data?.accent, value: now.data?.name ?? 'None yet', onTap: () => openSheet<void>(context, (_) => const VoiceSheet(), tall: true)),
+          ),
+          A4Row('Get ready before reading', icon: A4Icons.arrowDownToLine, listen: true, sub: 'So the reading never has to stop', value: _aheads[s.speechAhead], onTap: () async {
+            final v = await pickOne(context, 'Get ready before reading', _aheads, s.speechAhead, sub: 'How much speech is made before the reading begins. You can always start sooner.', subs: const {'safe': 'Starts soonest. A fast voice needs only a moment'});
+            if (v != null) s.set('speechAhead', v);
+          }),
+          A4Row('Space for made speech', icon: A4Icons.archiveRestore, listen: true, sub: 'Kept so it can play again. The oldest goes first', value: roomName(s.speechRoom), onTap: () async {
+            final v = await pickOne(context, 'Space for made speech', {for (final m in const [250, 500, 1000, 2000]) m: roomName(m)}, s.speechRoom, sub: '100 MB hold about an hour. What lies ahead of you is never deleted.');
+            if (v == null) return;
+            s.set('speechRoom', v);
+            await app.narrator.speech.tidy();
+          }),
+          if (choice.tooSlow || s.systemVoiceOnSlow)
+            A4Row('Use the $device\'s own voice', icon: android ? A4Icons.smartphone : A4Icons.monitor, sub: 'Even Quick is slower than it reads here', on: s.systemVoiceOnSlow, onTap: () => s.set('systemVoiceOnSlow', !s.systemVoiceOnSlow)),
+          for (final e in [choice.first, ...const [Engine.quick, Engine.natural, Engine.world].where((e) => e != choice.first)]) VoiceCard(e, key: ValueKey(e), onRemove: () => _remove(context, e.pack!, 'the ${e.title} voices')),
           A4Row('Default speed', icon: A4Icons.gauge, value: speed(s.speed), onTap: () async {
             final v = await pickOne(context, 'Default speed', {for (final x in const [.8, .9, 1.0, 1.1, 1.2, 1.3, 1.5, 1.75, 2.0, 2.5, 3.0]) x: speed(x)}, s.speed, sub: 'For books you haven\'t changed yourself');
             if (v != null) s.set('speed', v);
