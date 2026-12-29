@@ -11,7 +11,7 @@ COCKPIT, HOSE = ART / 'cockpit-ui' / 'art', ART / 'rubber-hose-ui' / 'art'
 OUT = Path(os.environ.get('ART_OUT', HERE.parent))
 CLEAN, FULL, PHONE = OUT / 'work' / 'clean', OUT / 'work' / 'full', OUT / 'out'
 CONTROLS = 'launch dial checklist lock mode alert tabs agent loading stepper input'.split()
-PALETTE = json.loads((HERE.parent.parent / 'colours.json').read_text())['tokens']
+PALETTE = json.loads((HERE.parent.parent / 'data' / 'colours.json').read_text())['tokens']
 
 # ---- OKLab: equal steps look equal, so light and shadow survive a change of hue
 _M1 = np.array([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]])

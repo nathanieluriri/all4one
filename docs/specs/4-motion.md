@@ -30,6 +30,10 @@ app/lib/motion/
 - **Colours:** role `read` (violet), `listen` (amber), `danger` (from `error`), `done` (from `success`), each night and day: fill, shade, deep, line, accent, ink, word pair. Black theme uses night.
 - **Clock:** everything is drawn from a time you can set, and a seed, so tests and pictures repeat exactly.
 
+**The more specific place wins.** Shared widgets take an optional `place:`; without it they use their own row.
+
+**On is always the filled accent, off the empty outline,** in every theme, whatever the sheets show for the toggle.
+
 ### Rules that make it look drawn, not computed
 
 1. Two flat tones and a line. No gradients, no blur, no glow (soap is the one exception).
@@ -66,7 +70,7 @@ One ticker, off at rest. At most 400 living pieces. Under 4 ms a frame for the h
 - **One row per family:** switch, one line, opens its controls and the places that use it.
 - **Where each style shows up:** every place below with a live preview and the styles that fit, "Plain" included.
 - **Shuffle:** mixes the styles for fun. **Put animations back.**
-- **Sound words:** same as the app, or one of the twelve. **Splash:** Full, Short, Off. **Haptics.** **Follow Reduce motion.**
+- **Sound words:** same as the app, or one of the twelve. **Splash:** Full, Short, Off. **Haptics.** **Follow Reduce motion** (rules effects and the splash; the buddy keeps its own switch).
 - **Try them all:** the gallery.
 
 A family switched off: its places wear Manga, and Plain if Manga is off too. Keys: `motion`, `motionStrength`, `motionOff`, `motionPlaces`, `motionReduce`, `haptics`, `splash`, `soundWords`. All on by default.
@@ -79,7 +83,7 @@ A family switched off: its places wear Manga, and Plain if Manga is off too. Key
 | `toggle` | `A4Switch`, `A4Row` with `on` | Manga toggle | Cartoon toggle, Cockpit mode |
 | `check` | `CheckMark`, choosing many books | Manga checkbox | Cartoon checkbox |
 | `pick` | `pickOne` rows | Manga radio | Cartoon radio |
-| `slide` | `A4Slider`, text size, margins | Manga slider | Soap slider |
+| `slide` | `A4Slider`: text size, margins, spacing | Manga slider | Soap slider |
 | `field` | `Field`, `askText` | Manga input | Cartoon input, Cockpit input |
 | `segments` | `Seg` | Manga segmented | Cockpit tabs |
 | `tabs` | `_NavBar`, `TabStrip` | Manga tabs | Cartoon tabs, Cockpit tabs |
@@ -94,16 +98,16 @@ A family switched off: its places wear Manga, and Plain if Manga is off too. Key
 | `progress` | `Bar` when something is running | Manga progress | Cartoon progress |
 | `fold` | Chapters in `item_screen`, long groups | Manga accordion | |
 | `sort` | Order of shelves in `TabsScreen` | Manga sortable | |
-| `step` | Text size, minutes, small numbers | Manga stepper | Cockpit stepper |
+| `step` | Go to page, reminder time, your own sleep minutes | Manga stepper | Cockpit stepper |
 | `copy` | Copy a quote (`SelectionBar`) | Manga copy | |
 | `write` | Writing a note on a mark | Manga composer | |
 | `find` | Library search, `FindPanel` | Manga command | Cockpit tabs |
-| `pin` | Typing the app lock PIN | Manga otp | |
-| `pinNew` | Choosing a PIN | Pixel keep | Manga otp |
+| `pin` | Typing the app lock PIN. Four boxes, one more for each further digit. The finisher plays when the PIN is accepted; a wrong one shakes and clears | Manga otp | |
+| `pinNew` | Choosing a PIN. 1 to 3 digits nothing, 4 a fence, 5 wood, 6 stone, 8 a castle; repeated or counting digits stay one step lower | Pixel keep | Manga otp |
 | `unlock` | `LockScreen` opens | Cockpit lock | |
 | `drop` | Files dragged over the window | Manga dropzone | |
 | `add` | The add button in the library | Soap fab | Manga button |
-| `shelves` | Shelf names on a book, filters | Soap tags | Manga checkbox |
+| `shelves` | Tab names on a book, filter chips. It wins over `check` | Soap tags | Manga checkbox |
 | `import` | More than ten books at once | Pixel round | Manga progress |
 | `packs` | Voice and speech downloads, unpacking | Cockpit loading | Manga progress, Pixel round |
 | `setUp` | First sync, first voice, step by step | Cockpit checklist | |
@@ -111,16 +115,16 @@ A family switched off: its places wear Manga, and Plain if Manga is off too. Key
 | `narrator` | Narrator's state in the voice sheet | Cockpit agent | Manga agent-status |
 | `matching` | Matching, transcribing | Pixel sage | Manga agent-status |
 | `speed` | Reading speed | Manga dial | Cockpit dial |
-| `sleep` | Sleep timer | Soap dial | Cockpit stepper |
-| `volume` | Volume and boost (`SoundSheet`) | Cartoon slider | Cockpit dial, Soap slider |
-| `warmth` | Brightness and warmth of the page | Soap slider | Manga slider |
-| `dayNight` | Theme | Cartoon toggle | Manga toggle |
-| `focus` | Hide everything but the page; incognito | Cockpit mode | Manga toggle |
+| `sleep` | Sleep timer, 5 to 90 minutes. "Off" and "End of chapter" stay as buttons under the ring | Soap dial | Cockpit stepper |
+| `volume` | "Louder" in `SoundSheet` | Cartoon slider | Cockpit dial, Soap slider |
+| `warmth` | Brightness and warmth of comic pages | Soap slider | Manga slider |
+| `dayNight` | A bulb above the theme list. Night goes back to the reader's last dark theme; a flip leaves "Same as the device". The list of four stays | Cartoon toggle | Manga toggle |
+| `focus` | Incognito | Cockpit mode | Manga toggle |
 | `pull` | Pull down on the library | Soap pull-refresh | Manga pull-refresh |
-| `rate` | Rating a finished book | Cartoon rating | Manga star-rating, Manga rating |
+| `rate` | Five optional stars on the finish card (H4) and the book's page, kept in `Item.extra['stars']` | Cartoon rating | Manga star-rating, Manga rating |
 | `finished` | Marking as finished | Cartoon checkbox | Manga checkbox |
-| `surprise` | "Surprise me" in the library | Cartoon button | Manga button |
-| `next` | "What next?": a deck of unread books | Manga swipe-deck | |
+| `surprise` | "Surprise me" in the library's menu | Cartoon button | Manga button |
+| `next` | "What next?": a deck of unread books, in the library's menu and on the finish card | Manga swipe-deck | |
 | `delete` | Deleting many books | Pixel hoard | Manga hold-button |
 | `holdReset` | Clear history, forget a place | Soap hold-button | Manga hold-button |
 | `sendOff` | Sync now, export notes, share | Pixel raven | Cockpit launch |
@@ -147,7 +151,7 @@ Words are keys in `data/words.tsv`.
 | input | Outline slams around the field, corner wedges, dust at the caret with every key | |
 | tabs | Raised tab slides, puffs from under it | |
 | progress | Storm cloud at the tip throws pebbles, % tag leans, burst at the end | gogo, don |
-| rating | Stars pop in turn, burst at five | kira |
+| rating | Stars pop in turn, burst at five | pon |
 | toast | Smears in, skids to a stop in dust | zuza |
 | tooltip | Bubble springs out with a ring | kachi |
 | dropzone | Files land and leave a crater | dogon |
@@ -205,7 +209,7 @@ Words are keys in `data/words.tsv`.
 | dial | Clicks, trembles, red zone | kachi, gogo, don |
 | checklist | Switches flip one by one, all green | kachi, don |
 | lock | Bolts slam shut, or open | gachan, kaijo |
-| mode | A lever changes the whole panel | kachi, shuchu |
+| mode | Two keys, off and focus; a press changes the whole panel | kachi, shuchu |
 | alert | Sirens and missiles | bii, keiho |
 | tabs | Static, then the picture locks on | zaza, hakken |
 | agent | A small hologram shows what is going on | pipi |

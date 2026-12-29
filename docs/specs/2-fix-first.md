@@ -40,7 +40,7 @@ Same mistake in `Ears.stop()` (`app/lib/audio/ears.dart`): 293, 389, 520, 608 MB
 
 ## F5. Settings that must survive "Put every setting back"
 
-`Settings._kept` must also hold: app language, "onboarding done", measured voice speeds.
+`Settings._kept` must also hold: app language, "onboarding done", measured voice speeds, "What's new" seen, last version seen.
 
 ## Background work that finishes
 
@@ -48,6 +48,6 @@ Today only sound keeps the app awake. Downloads, unpacking, matching, transcribi
 
 - Android: one foreground service, `Work`, in Kotlin, no package. Started while the app is in front. Type `mediaProcessing` on API 35+, `dataSync` on 29 to 34. Low importance notification: what is happening, progress, "Stop". Handle `onTimeout` by stopping cleanly and saying so.
 - One queue in Dart, `lib/platform/work.dart`: `Work.run(label, (progress) async { ... })`. Used by packs, matcher, speech and big imports.
-- "Tell me when it's ready" posts one notification that opens the book at its place. Ask for the notification permission only at that tap.
+- "Tell me when it's ready" posts one notification that opens the book at its place. Ask for the notification permission at the first download, transcription or that tap, once (`app.live.ask`). If it is refused the work goes on, and the same progress and Stop show in the app.
 - Stop making speech ahead when the battery is under 15 % and not charging, unless the reader is waiting for it.
 - Windows and Linux: nothing needed beyond the queue.

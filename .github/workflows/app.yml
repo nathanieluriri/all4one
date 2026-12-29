@@ -14,7 +14,7 @@ permissions:
 
 env:
   FLUTTER: 3.50.4
-  VERSION: 0.2.0
+  VERSION: 0.3.0
 
 defaults:
   run:

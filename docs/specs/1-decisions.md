@@ -8,6 +8,7 @@ The owner asked for every question to be answered in advance. These answers stan
 - **Platforms:** Android 7+ (minSdk 24), Windows, Linux. Phones matter most.
 - **Free or paid:** everything in these specs is free. Pip and Tako stay Pro. Nothing new goes behind Pro.
 - **Existing users keep everything:** library, places, settings, downloaded voices. No setting they changed is changed back.
+- **Version:** this is 0.3.0 everywhere: `pubspec.yaml`, `appVersion`, `VERSION` in `app.yml`.
 - **Costs:** zero running cost. Only free, open-source parts, GitHub Actions and GitHub Releases.
 - **New packages:** none expected. Add one only if writing it would take more than 300 lines, it is maintained, permissively licensed and works on all three platforms.
 - **Analytics, crash reporting:** none.
@@ -27,6 +28,7 @@ The owner asked for every question to be answered in advance. These answers stan
 - **Default strength:** Normal. Choices: Calm, Normal, Wild.
 - **Reduced motion** on the device is followed by default: states change at once, no effects. A switch can overrule it.
 - **Never over text being read.** While a page is open and its bars are hidden nothing plays, except what the reader's own touch starts.
+- **How much a tap does:** filled and listening buttons get the full effect. Tonal, outline and text buttons squash and puff, no word. Danger wears the red role. Icon buttons, chips, plain rows and covers squash with two or three ticks. So every tap answers, and only the big ones shout.
 - **Never slower:** the action happens on the touch, effects only decorate.
 - **Port, do not embed:** no web view, no JavaScript, no video. Flutter `CustomPainter`, one fragment shader for soap, recoloured layered pictures for cartoon and cockpit.
 - **Every one of the 66 controls is ported.** Each exists as a ready widget in the library and in the gallery, even if a place uses another by default.
@@ -40,6 +42,7 @@ The owner asked for every question to be answered in advance. These answers stan
 - **Sound words** follow the app language, and can be set apart from it (many will want Japanese).
 - **You write the translations.** Missing text falls back to English. Say honestly on the language page that they are new and that corrections are welcome.
 - **Books, file names, authors** are never translated.
+- **Tabs stay tabs.** The app calls a shelf a tab; the word does not change.
 
 ## Narration
 
@@ -47,7 +50,7 @@ The owner asked for every question to be answered in advance. These answers stan
 - **"Start now"** is there from the first 20 seconds of speech.
 - **The full wait is for the first start at a place** where nothing is ready. Jumps to a place that is not ready wait for 30 seconds of speech (2 minutes on a voice slower than speech).
 - **First voice offered:** Quick on phones and tablets, Natural on computers.
-- **Readers who already have Natural** keep it. If it is slow on their phone they get one friendly offer of Quick, once.
+- **Readers who already have Natural** keep it: on the first start of this version, if the `kokoro` pack is ready and no `voice` is stored, store `af_heart`. If it is slow on their phone they get one friendly offer of Quick, once.
 - **Speech kept on the device:** 500 MB by default (250 MB, 500 MB, 1 GB, 2 GB).
 - **Downloads on mobile data:** allowed, since the size is always on the button. No auto-downloads except the 30 MB punctuation pack that belongs to a transcription the reader started.
 - **Cloud voices:** no.

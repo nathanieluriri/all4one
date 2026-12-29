@@ -15,6 +15,8 @@
 | 8 | Places, home moments, more improvements (4, 5) | Duolingo for warmth, Pocket Casts for calm |
 | 9 | The whole app, end to end | All of the above together, one voice, one feeling |
 
+Part 2 puts `fx.dart`, `words.dart` and `style.dart` in place, since the Reel needs them, and part 3 finishes them. Part 8 translates every text it adds, and part 9 checks all languages again.
+
 Parts 4 and 5 can run beside each other in separate worktrees once part 3 has passed.
 
 ## The loop
@@ -32,7 +34,7 @@ Parts 4 and 5 can run beside each other in separate worktrees once part 3 has pa
 - Flutter 3.50.4. In `app/`: `flutter analyze --no-fatal-infos`, `dart run tool/pack_fixtures.dart`, `flutter test`.
 - Demo build for pictures: `flutter build linux --debug --dart-define=DEMO=true`, run under `xvfb-run` with `A4_SIZE=390x844`, `A4_GO=stats` (names in `lib/demo/demo.dart`; add one for every new screen, `gallery:<style>:<control>:<moment>` too).
 - Android: `.github/workflows/app.yml` builds the APKs and drives an emulator with pictures on every push to `app/**`. Extend `app/integration_test/` for new flows. The repo is public, so this is free.
-- Originals: clone the five libraries at the commits in 4 into a folder outside the repo, serve it, and use `tools/photograph.js` with the moments in `tools/photograph-manga.json`.
+- Originals: a workflow started by hand clones the five libraries at the commits in 4, runs `tools/photograph.js` in the runner's browser with the moments in `tools/photograph-<family>.json` (at least 6 per control, with real drags and holds) and uploads the frames to the draft of this version.
 - Effects are drawn from a clock you can set, so a picture of moment .42 s is always the same picture.
 
 ## Acceptance list
@@ -48,7 +50,7 @@ Parts 4 and 5 can run beside each other in separate worktrees once part 3 has pa
 | B3 | 30 minutes of narration on a throttled device without one silent gap, over chapter borders | Log |
 | B4 | A slow voice waits long enough or offers Quick; it never stutters | Test with a slowed voice |
 | B5 | Each buddy has its own act; buddy off, reduced motion, landscape, wide, text 1.6 all look right | Pictures |
-| B6 | Quick voice: word errors under 3 % with `tools/wer.py`; Natural users keep their pack | Numbers, upgrade test |
+| B6 | Quick voice: word errors under 3 % with `tools/wer.py` on the first 20 sentences of the shipped Alice, both files kept beside the tool; Natural users keep their pack | Numbers, upgrade test |
 | B7 | FLAC files decode bit for bit and play on Android, Windows, Linux | Tests, CI |
 | C1 | All 66 controls exist as widgets and in the gallery, in dark, light and black, violet and amber | Sheets |
 | C2 | Side by side with the original, a stranger cannot call ours the weaker one | Critic, sheets |
@@ -57,7 +59,7 @@ Parts 4 and 5 can run beside each other in separate worktrees once part 3 has pa
 | C5 | Effects cost under 4 ms a frame on desktop for the heaviest one, nothing is drawn at rest, no jank on the emulator beyond today's | Timeline |
 | C6 | Nothing plays over text being read; no tap is ever delayed or swallowed by an effect | Tests |
 | D1 | New logo everywhere, sharp from 16 px to 512 px, round and square masks, themed icon | Sheet |
-| D2 | Splash without a jump or flash between native and Flutter, matches the films, tap skips | Frames from the emulator |
+| D2 | Splash without a jump or flash between native and Flutter, matches the films, tap skips | Frames cut from `adb shell screenrecord` over a cold start |
 | D3 | First start in all 12 languages; kill, turn, back, skip, open by file | Integration test |
 | D4 | No English left over in the other 11 languages, no cut text | Tests, pictures |
 | E1 | H1 to H12 and M1 to M11 done | One picture or test each |
