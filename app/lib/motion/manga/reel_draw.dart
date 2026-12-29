@@ -11,7 +11,7 @@ const _well = 39.5, _hub = 12.0;
 const reelDepth = Offset(3, -9);
 
 /// How far out the tape reaches when a part of it is wound up. Every minute takes the same area.
-double reelWound(double part) => sqrt(lerp(_hub * _hub, (_well - 1) * (_well - 1), clamp01(part)));
+double reelWound(double part) => sqrt(lerp(_hub * _hub, (_well - 2.2) * (_well - 2.2), clamp01(part)));
 
 /// The front disc: a rim, a hub, and three bars between them.
 final Path _disc = () {

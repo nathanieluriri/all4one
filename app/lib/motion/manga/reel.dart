@@ -62,7 +62,7 @@ class ReelStage extends State<MangaReel> with FxControl {
   Stunt? _actOf(Species? s) => switch (s) { Species.silk => SilkAct(this), Species.pip => PipAct(this), Species.inko => InkoAct(this), Species.tako => TakoAct(this), Species.lumen => LumenAct(this), null => null };
 
   // The reel. [ran] is how far its rim went, in pixels; it is also how far the tape went.
-  double ran = 0, speed = 0, _part = 0, _lap = 1, _since = 0, _roll = 0, _kick = 0, _flash = 0;
+  double ran = 0, speed = 0, _part = 0, _lap = 1, _since = 0, _went = 0, _roll = 0, _kick = 0, _flash = 0;
   final jolt = Spring(0, 420, 13), _pop = Spring(1, 300, 14);
 
   /// How high it hangs over the ground.
@@ -305,7 +305,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     final r = d.rate;
     // Nothing came for a long time, so nothing turns.
     if (_since > max(4, 14 / max(.05, r ?? 1))) return 0;
-    return r == null ? .8 : lerp(.9, 4.2, sqrt(clamp01(log(1 + r) / log(13))) * clamp01(.35 + log(1 + r) / log(13)));
+    return r == null ? .8 : lerp(.75, 4.6, sqrt(clamp01(log(1 + r) / log(13))) * clamp01(.35 + log(1 + r) / log(13)));
   }
 
   bool get sprints => speed / stride > 2.9;
@@ -318,6 +318,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     if (_kick < 2) _kick = 0;
     final by = (speed + (over ? 0 : _kick)) * dt;
     ran += by;
+    _went = by;
     if (_landed && !over) tape.pull(by, length, u);
   }
 
@@ -345,7 +346,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     _leanV += (-34 * (_free - want) - 8.5 * _leanV) * dt;
     _free += _leanV * dt;
     lean = _free - lap;
-    if (hop >= 1) steps += (rimSpeed * dt - (lean - before) * rim) / stride;
+    if (hop >= 1) steps += (_went - (lean - before) * rim) / stride;
     if (hop < 1 || rimSpeed < 20) return;
     for (_torn += dt * rimSpeed / (sprints ? 22 : 40) / u; _torn > 1; _torn--) {
       if (lap != 0 && lap < tau) continue;

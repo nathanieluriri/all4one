@@ -4,7 +4,6 @@ import 'dart:math';
 import '../audio/speech.dart' show Why;
 import '../data/fmt.dart' as f;
 import '../motion/manga/reel_draw.dart' show StillReel;
-import '../motion/stage.dart' show stage;
 import '../motion/style.dart' show Motion;
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -66,7 +65,10 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
     if (s == AnimationStatus.dismissed && _shown) setState(() => _shown = _over = false);
   }
 
-  bool get _still => !_first && (stage.still || !Motion.read(context).on) || _first && !Motion.read(context).on;
+  bool get _still {
+    final m = Motion.read(context);
+    return !m.on || m.reduced;
+  }
 
   void _look() {
     final n = app.narrator, s = n.speech, stuck = n.problem != null, want = s.waiting || stuck, began = want && !_waited;
