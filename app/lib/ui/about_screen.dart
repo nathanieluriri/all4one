@@ -7,7 +7,7 @@ import 'settings_screen.dart';
 import 'shell.dart';
 import 'widgets.dart';
 
-const appVersion = '0.1.0';
+const appVersion = '0.2.0';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
