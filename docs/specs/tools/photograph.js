@@ -8,9 +8,9 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 const [specFile, outDir, only] = process.argv.slice(2), spec = JSON.parse(fs.readFileSync(specFile, 'utf8')), base = process.env.BASE || 'http://127.0.0.1:8123';
 const shots = spec.shots.filter((s) => !only || only.split(',').includes(s.name)), out = path.resolve(outDir); fs.mkdirSync(out, { recursive: true });
 
-// One clock for the page: frames, timers, CSS animations and video clips all follow it. It runs by itself until it is stopped.
+// One clock for the page: frames, timers, CSS animations and video clips all follow it. It stands still until it is told to run, so every run gives the same pictures.
 function clock() {
-  let now = 1000, ids = 1, free = true, frames = new Map(), seed = 7; const timers = new Map(), roots = new Set([document]), born = new WeakMap(), clips = new Map(), paper = new Set();
+  let now = 1000, ids = 1, frames = new Map(), seed = 7; const timers = new Map(), roots = new Set([document]), born = new WeakMap(), clips = new Map(), paper = new Set();
   const raf = window.requestAnimationFrame.bind(window), wait = window.setTimeout.bind(window), date = Date.now();
   performance.now = () => now; Date.now = () => date + now;
   Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -30,12 +30,11 @@ function clock() {
   const tick = (ms) => {
     const to = now + ms;
     for (;;) { let id = 0, t = null; for (const [i, x] of timers) if (x.at <= to && (!t || x.at < t.at)) { id = i; t = x; } if (!t) break; now = Math.max(now, t.at); if (t.every) t.at += t.every; else timers.delete(id); t.f(...t.a); }
-    now = to; const due = frames; frames = new Map(); for (const f of due.values()) f(now); if (!free) css();
+    now = to; const due = frames; frames = new Map(); for (const f of due.values()) f(now); css();
   };
-  let last = 0; const loop = (t) => { if (!free) return; if (last) tick(Math.min(50, t - last)); last = t; raf(loop); }; raf(loop);
   const real = () => new Promise((r) => raf(() => raf(r)));
   window.CLOCK = {
-    skip: false, css, stop() { free = false; css(); },
+    skip: false, css,
     async run(n) { for (let i = 0; i < n; i++) { this.skip = i < n - 1; tick(1000 / 60); for (let k = 0; k < 6; k++) await null; } this.skip = false; },
     async settle() {
       for (const v of clips.keys()) if (clips.get(v).on && v.duration) { const t = spot(v) % v.duration; if (Math.abs(v.currentTime - t) > 0.001) { const done = new Promise((r) => v.addEventListener('seeked', r, { once: true })); v.currentTime = t; await Promise.race([done, new Promise((r) => wait(r, 3000))]); } }
@@ -50,13 +49,13 @@ async function open(b, s, scale) {
   const p = await b.newPage({ viewport: { width: s.vw || spec.vw || 760, height: s.vh || spec.vh || 620 }, deviceScaleFactor: scale }), errs = [], sel = s.sel;
   p.on('pageerror', (e) => errs.push(String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error' || /WebGL/.test(m.text())) errs.push(m.text().slice(0, 200)); });
   await p.addInitScript(clock); await p.goto(base + (s.url || `${spec.root}/${s.page || s.name}/index.html?embed=1`), { waitUntil: 'load' });
-  await p.evaluate('document.fonts.ready'); await p.waitForFunction('[...document.querySelectorAll("*")].flatMap((e) => e.shadowRoot ? [...e.shadowRoot.querySelectorAll("video")] : []).every((v) => v.readyState > 1)', null, { polling: 100, timeout: 20000 });
-  await p.waitForTimeout(s.wait || 900);
+  await p.evaluate('document.fonts.ready'); await p.waitForTimeout(900);
+  for (let i = 0; i < 100 && !await p.evaluate('[...document.querySelectorAll("*")].flatMap((e) => e.shadowRoot ? [...e.shadowRoot.querySelectorAll("video")] : []).every((v) => v.readyState > 1)'); i++) await p.waitForTimeout(100);
   const box = (q) => p.evaluate(`(() => { const b = ${find(q)}.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; })()`);
   await p.evaluate(`window.el = ${find(sel)}`);
   if (spec.css) await p.addStyleTag({ content: spec.css }); await p.evaluate(`el.scrollIntoView({ block: 'center' })`);
   for (const code of [spec.setup, s.setup]) if (code) await p.evaluate(code);
-  await p.evaluate('CLOCK.stop()'); await p.evaluate('CLOCK.run(2)');
+  await p.evaluate('CLOCK.run(90)');
   const r = await box(s.clip || sel), pad = s.pad ?? spec.pad ?? 0, px = s.padx ?? pad, py = s.pady ?? pad, W = s.vw || spec.vw || 760, H = s.vh || spec.vh || 620, x = Math.max(0, r.x - px), y = Math.max(0, r.y - py);
   const clip = { x, y, width: Math.min(W, r.x + r.width + px) - x, height: Math.min(H, r.y + r.height + py) - y };
   const js = async (q) => p.evaluate(q.slice(1)), at = async (q) => {
@@ -84,7 +83,8 @@ async function open(b, s, scale) {
     }
     await step(t); await p.evaluate('CLOCK.settle()');
   };
-  return { p, errs, goto, snap: (file, o = {}) => p.screenshot({ path: file, clip, ...o }) };
+  const snap = async (file, tries = 3) => { try { return await p.screenshot({ path: file, clip }); } catch (e) { if (!tries) throw e; await p.waitForTimeout(500); return snap(file, tries - 1); } };
+  return { p, errs, goto, snap };
 }
 
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
