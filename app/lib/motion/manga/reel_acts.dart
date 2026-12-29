@@ -13,6 +13,7 @@ abstract class Stunt {
   double around = 0;
   Offset? get at => null;
   double get tilt => 0;
+  bool get rests => true;
   (double, double)? get beam => null;
   void step(double dt) {}
 
@@ -362,6 +363,7 @@ class LumenAct extends Stunt {
     final far = s.length;
     // It looks out for the next beginning and brings it in.
     final begin = s.tape.riders.where((r) => r.first && r.at > 118 * u && r.at < far - 34 * u).firstOrNull;
+    if (s.d.failed) return _wait(dt);
     final x = s.nip.dx + (begin == null ? 150 * u + sin(s.t * .9) * 26 * u : min(far - 46 * u, begin.at + 30 * u));
     final to = _over ? s.axle - Offset(0, s.rim + 14 * u) : Offset(min(x, s.wide - 46 * u), s.nip.dy - 62 * u);
     final p = _where, k = _over ? 90.0 : 26.0;
@@ -374,6 +376,19 @@ class LumenAct extends Stunt {
       if (_v.dx < 18 * u) s.turnTo(-1);
     }
   }
+
+  /// Nothing comes any more, so it hangs low beside the reel, off the title, and looks at the reader.
+  void _wait(double dt) {
+    final to = Offset(s.axle.dx + s.rim + 42 * u, s.nip.dy - 24 * u), p = _where;
+    _v = (to - p) * 5;
+    _at = p + (to - p) * (1 - exp(-dt * 5));
+    if (rests) _at = to;
+    _loop = 1;
+    _glow *= exp(-dt * 6);
+  }
+
+  @override
+  bool get rests => _v.distance < 3;
 
   @override
   void minute() => _loop = 0;

@@ -70,7 +70,7 @@ class _MangaButtonState extends State<MangaButton> with FxControl {
       ..to = 1;
     wake();
     if (power == 0) return;
-    if (!d.look.loud) return _nudge(s);
+    if (!d.look.loud || front.calm) return _nudge(s);
     _pop.x = 1 + .24 * min(1, power);
     _tilt.x = -rnd(4, 6) * way * power;
     if (stage.strength.loud) {

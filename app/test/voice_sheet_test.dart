@@ -160,10 +160,10 @@ void main() {
       speech.at(ready: 400000, goal: 600000, rate: 8);
       await t.pump();
       expect(find.text('6:40 of 10 min ready'), findsOneWidget);
-      expect(find.text('about 30 s left'), findsOneWidget);
+      expect(find.text('about 25 s left'), findsOneWidget);
       await t.tap(find.text('Start now'));
       expect(speech.started, 1);
-      expect(find.textContaining('slower than it reads'), findsNothing);
+      expect(find.textContaining('slower than'), findsNothing);
     });
 
     testWidgets('says before the wait what a slow voice means, and offers Quick', (t) async {
@@ -171,7 +171,7 @@ void main() {
         ..voice = naturalVoices.first
         ..at(ready: 60000, goal: 600000, rate: .55);
       await bar(t);
-      expect(find.text('Heart is slower than it reads here. 10 minutes ready play for about 22 min without a stop. Quick never stops.'), findsOneWidget);
+      expect(find.text('Heart gets ready slower than it reads. After this wait you can listen for about 22 min, then it has to wait again. Quick never stops.'), findsOneWidget);
       expect(find.text('Use Quick'), findsOneWidget);
       speech.speeds[Engine.quick] = .8;
       speech.at(ready: 60000, goal: 600000, rate: .55);

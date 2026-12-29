@@ -13,6 +13,7 @@ import 'open.dart';
 import 'pack_sheet.dart';
 import 'player_screen.dart';
 import 'shell.dart';
+import 'voice_sheet.dart' show goesOn;
 import 'widgets.dart';
 
 /// Something that goes on right now, as it is shown to the reader.
@@ -187,7 +188,7 @@ class _All extends StatelessWidget {
         builder: (context, _) {
           final all = running();
           return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-            SheetTitle(all.isEmpty ? 'All of it is done' : 'Getting ready', sub: all.isEmpty ? null : 'It goes on when you leave the app.'),
+            SheetTitle(all.isEmpty ? 'All of it is done' : 'Getting ready', sub: all.isEmpty ? null : 'It $goesOn.'),
             for (final r in all) ...[
               RunningLine(r, pad: const EdgeInsets.fromLTRB(20, 8, 4, 8), onTap: () {
                 Navigator.pop(context);

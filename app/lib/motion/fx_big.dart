@@ -79,7 +79,7 @@ extension FxBig on Fx {
 
   /// Blocks thrown at the reader: every fourth one is big and comes close. With [deep] they all fly away from the reader.
   void yutaponCubes(Offset at, {int n = 12, double speed = 260, double size = 16, double life = .88, double grav = 380, double spread = 32, double dir = -pi / 2, double arc = tau, double focal = 200, bool deep = false}) {
-    if (!stage.strength.loud) return;
+    if (!stage.strength.loud || calm) return;
     const kinds = [(cubeMesh, (1.0, 1.0, 1.0)), (cubeMesh, (1.38, .76, .86)), (cubeMesh, (.76, 1.35, .88)), (stumpMesh, (1.05, .96, 1.02)), (pyramidMesh, (.95, 1.15, .92))];
     size *= scale;
     speed *= .4 + scale * .6;

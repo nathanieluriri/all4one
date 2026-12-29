@@ -22,12 +22,18 @@ String voiceName(String? id) => madeVoices.where((v) => v.id == id).firstOrNull?
 /// What people call the thing they hold.
 final device = Platform.isAndroid ? 'phone' : 'computer';
 
-/// "about 40 s", "about a minute", "about 12 min"
+/// What becomes of a job when the reader does something else. A computer ends it with the app.
+final goesOn = Platform.isAndroid ? 'goes on when you leave the app' : 'goes on while the app is open';
+
+/// "about 40 s", "about a minute", "about 1½ min", "about 12 min". Never more than a fifth off.
 String about(Duration d) {
-  final s = d.inSeconds;
-  if (s < 8) return 'a few seconds';
-  if (s < 50) return 'about ${(s / 10).ceil() * 10} s';
-  if (s < 90) return 'about a minute';
+  final s = d.inMilliseconds / 1000;
+  if (s < 4) return 'a few seconds';
+  if (s < 6.5) return 'about 5 s';
+  if (s < 9) return 'about 8 s';
+  if (s < 52.5) return 'about ${(s / 5).round() * 5} s';
+  if (s < 75) return 'about a minute';
+  if (s < 165) return 'about ${const ['1½', '2', '2½'][(s / 30).round() - 3]} min';
   if (s < 3600 * 1.5) return 'about ${(s / 60).round()} min';
   return 'about ${(s / 3600).toStringAsFixed(s < 36000 ? 1 : 0).replaceAll('.0', '')} h';
 }
@@ -294,6 +300,14 @@ class _VoiceSheetState extends State<VoiceSheet> {
 /// "Get more ready", or how far that is.
 class MoreRow extends StatelessWidget {
   const MoreRow({super.key});
+
+  static String _here(Speech s) {
+    if (s.toTheEnd) return 'The rest of the book is ready from here';
+    final n = s.readyMs ~/ 1000;
+    if (n < 60) return n == 0 ? 'Nothing is ready from here yet' : '${f.many(n, 'second')} ${n == 1 ? 'is' : 'are'} ready from here';
+    return '${s.minutes} min ${s.minutes == 1 ? 'is' : 'are'} ready from here';
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app.narrator.speech,
@@ -303,7 +317,7 @@ class MoreRow extends StatelessWidget {
             m == null ? 'Get more ready' : 'Getting more ready',
             icon: A4Icons.arrowDownToLine,
             listen: true,
-            sub: m == null ? '${s.toTheEnd ? 'The rest of the book is' : '${s.minutes} min ${s.minutes == 1 ? 'is' : 'are'}'} ready from here' : m.waits ? 'Waits until the $device is charging' : '${(m.part * 100).floor()} % · goes on when you leave the app',
+            sub: m == null ? _here(s) : m.waits ? 'Waits until the $device is charging' : '${(m.part * 100).floor()} % · $goesOn',
             onTap: m == null ? () => openSheet<void>(context, (_) => const MoreSheet()) : null,
             trailing: m == null ? null : A4Button('Stop', s.stopMore, look: Look.outline),
           );

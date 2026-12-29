@@ -844,7 +844,6 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                     ),
                   )),
           ),
-          if (_aloud) const Positioned(left: 0, top: 0, child: NoteLift(148)),
           if (_aloud) ...[
             if (!_reflow && _ready) Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: VoiceMarks(_voice, _onScreen, dark: paper == 'dark', moves: _Moving(_c)))))),
             Positioned.fill(
@@ -915,7 +914,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                 },
               builder: (boxes) => SelectionBar(
                 handles: false,
-                floor: _aloud ? NarrationBar.height(context) + MediaQuery.paddingOf(context).bottom : 0,
+                floor: _aloud ? narrationHigh.value + MediaQuery.paddingOf(context).bottom : 0,
                 open: _open,
                 boxes: () => boxes,
                 onHandle: (_) {},
@@ -998,19 +997,24 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
           ]),
         ),
       ),
-      if (_away || _found != null)
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: pad.bottom + NarrationBar.height(context),
-          child: FloatingBars(over: _reflow ? PageInk.of(context, app.settings.readerTheme).paper : null, children: [
-            if (_found case final f?)
-              FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose, onListen: _away ? _fromHere : null)
-            else
-              VoiceAway(onBack: () => setState(() => _away = false), onHere: _fromHere),
-          ]),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        child: NarrationBar(
+          marked: _bookmark != null,
+          onMark: _toggleBookmark,
+          onStop: _hush,
+          above: !_away && _found == null
+              ? null
+              : FloatingBars(over: _reflow ? PageInk.of(context, app.settings.readerTheme).paper : null, children: [
+                  if (_found case final f?)
+                    FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose, onListen: _away ? _fromHere : null)
+                  else
+                    VoiceAway(onBack: () => setState(() => _away = false), onHere: _fromHere),
+                ]),
         ),
-      Positioned(left: 0, right: 0, bottom: 0, child: NarrationBar(marked: _bookmark != null, onMark: _toggleBookmark, onStop: _hush)),
+      ),
     ];
   }
 

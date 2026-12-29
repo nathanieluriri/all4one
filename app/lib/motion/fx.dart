@@ -243,22 +243,25 @@ P3 spun(P3 from, P3 spin, double t) => (from.$1 + spin.$1 * t, from.$2 + spin.$2
 /// Throws drawings onto a sheet in one set of colours. This class has the small pieces that every control uses,
 /// fx_big.dart the big ones.
 class Fx {
-  const Fx(this.layer, this.p, [this.power = 1]);
+  const Fx(this.layer, this.p, [this.power = 1, this.calm = false]);
   final Sheet layer;
   final FxColors p;
 
   /// How big this reaction is, see [FxControl.strike].
   final double power;
 
+  /// Whether it is inside a [Calm].
+  final bool calm;
+
   /// What sizes and speeds are multiplied with.
   double get scale => power * stage.strength.size;
-  bool get _loud => stage.strength.loud;
+  bool get _loud => stage.strength.loud && !calm;
 
   /// How many of [n] are thrown now.
   int some(int n) => max(1, (n * stage.strength.count * (stage.half ? .5 : 1) * min(1, .4 + power * .6)).round());
 
-  Fx sized(double by) => Fx(layer, p, power * by);
-  Fx dyed(FxColors colors) => Fx(layer, colors, power);
+  Fx sized(double by) => Fx(layer, p, power * by, calm);
+  Fx dyed(FxColors colors) => Fx(layer, colors, power, calm);
 
   /// Your own piece. Big ones say [loud], so that Calm leaves them out.
   void add(double life, Draw draw, {bool loud = false}) {

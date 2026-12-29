@@ -95,7 +95,7 @@ class DemoWait {
   /// Does what the words ask for, once the wait has begun.
   Future<void> act(App a) async {
     final n = a.narrator;
-    if (words.contains('stuck')) {
+    if (words.contains('stuck') || words.contains('full')) {
       while (!n.speech.waiting) {
         await pass(50);
       }
