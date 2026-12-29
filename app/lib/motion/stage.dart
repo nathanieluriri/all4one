@@ -527,8 +527,13 @@ mixin FxControl<W extends StatefulWidget> on State<W> {
   }
 
   /// Paints what was thrown behind the control, for one that paints itself with [frame].
-  void behind(Canvas c) => _behind.paint(c);
+  void behind(Canvas c, [Size? _]) {
+    c.save();
+    if (stage.quiet) c.clipRect((Offset.zero & (box ?? Size.zero)).inflate(10));
+    _behind.paint(c);
+    c.restore();
+  }
 
   /// [child] with the sheet behind it.
-  Widget staged(Widget child) => CustomPaint(painter: FxPainter(_behind.paint, _behind), child: child);
+  Widget staged(Widget child) => CustomPaint(painter: FxPainter(behind, _behind), child: child);
 }
