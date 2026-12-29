@@ -184,9 +184,15 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   void _toFound(int i) {
     final f = _found!;
     f.at = i % f.places.length;
-    final (p, box) = f.places[f.at];
-    _go(p, show: box);
+    final (p, box, from, to) = f.places[f.at];
     setState(() => _chrome = false);
+    if (_reflow) {
+      if (_aloud) _away = true;
+      _p = p;
+      unawaited(_reflowed.currentState?.reveal(p, from, to, below: _covered, low: _aloud ? NarrationBar.height(context) + 70 : 90));
+    } else {
+      _go(p, show: box);
+    }
     if (_ready && !_reflow) _c.invalidate();
   }
 
@@ -207,9 +213,12 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     if (!_ready) return;
     if (show != null) {
       if (app.settings.pdfLayout == 'scroll') {
-        // As close as it was, a little above the middle.
-        final z = _c.currentZoom, view = _c.viewSize, at = _c.calcRectForRectInsidePage(pageNumber: p + 1, rect: _onPage(show, _c.pages[p])), page = _c.layout.pageLayouts[p];
-        final half = view.width / 2 / z, x = page.width <= half * 2.02 ? page.center.dx : at.center.dx.clamp(page.left + half, page.right - half).toDouble();
+        // As close as it was, a little above the middle. The voice sets how close
+        // the page is by itself, so there it starts from the whole width.
+        final view = _c.viewSize, z = _aloud ? view.width / _c.layout.pageLayouts[p].width : _c.currentZoom, at = _c.calcRectForRectInsidePage(pageNumber: p + 1, rect: _onPage(show, _c.pages[p])), page = _c.layout.pageLayouts[p];
+        final half = view.width / 2 / z, seen = _c.visibleRect;
+        final kept = at.left > seen.left + 6 / z && at.right < seen.right - 6 / z;
+        final x = page.width <= half * 2.02 ? page.center.dx : kept ? seen.center.dx : at.center.dx.clamp(page.left + half, page.right - half).toDouble();
         unawaited(_c.goTo(_c.calcMatrixFor(Offset(x, at.center.dy + view.height * .16 / z), zoom: z)));
       } else {
         unawaited(_c.goToPage(pageNumber: p + 1, anchor: PdfPageAnchor.top));
@@ -475,13 +484,18 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
       if (s.note.isNotEmpty && markBoxes(s).isNotEmpty) paintNoteSign(canvas, on(markBoxes(s).last).topRight, at.width * .026);
     }
     if (_found case final f?) {
-      for (final (i, (p, r)) in f.places.indexed) {
+      for (final (i, (p, r, _, _)) in f.places.indexed) {
         if (p != n || r == null) continue;
-        canvas.drawRRect(
-            RRect.fromRectAndRadius(on(r).inflate(at.width * .002), Radius.circular(at.width * .004)),
-            Paint()
-              ..color = (i == f.at ? const Color(0xFFFFA726) : const Color(0xFFE8C547)).withValues(alpha: i == f.at ? .8 : .4)
-              ..blendMode = dark ? BlendMode.srcOver : BlendMode.multiply);
+        // The others get a frame, so they don't look like the reader's own marks.
+        final here = i == f.at, paint = Paint()..color = const Color(0xFFFFA726).withValues(alpha: here ? .8 : .9);
+        if (here) {
+          paint.blendMode = dark ? BlendMode.srcOver : BlendMode.multiply;
+        } else {
+          paint
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = at.width * .002;
+        }
+        canvas.drawRRect(RRect.fromRectAndRadius(on(r).inflate(at.width * .002), Radius.circular(at.width * .004)), paint);
       }
     }
     if (_flash case (final p, final r)? when p == n) {
@@ -606,9 +620,9 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
       Clipboard.setData(ClipboardData(text: _words));
       showNote('Copied');
     } else if (!_reflow && _ready && (k == LogicalKeyboardKey.equal || k == LogicalKeyboardKey.numpadAdd)) {
-      _c.zoomUp();
+      unawaited(_c.setZoom(_c.centerPosition, _c.currentZoom * 1.25));
     } else if (!_reflow && _ready && (k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract)) {
-      _c.zoomDown();
+      unawaited(_c.setZoom(_c.centerPosition, _c.currentZoom / 1.25));
     } else if (ctrl) {
       return false;
     } else if (_found != null && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
@@ -666,6 +680,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     final go = await openSheet<Object>(context, (_) => _PdfContents(this, search), tall: true);
     if (!mounted) return;
     if (go is _Found) {
+      _unselect();
       _found = go;
       _toFound(go.at);
     } else if (go case (final int p, final Rect? box)) {
@@ -727,6 +742,10 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                     low: _aloud ? NarrationBar.height(context) : 0,
                     onDrag: _dragged,
                     marks: [for (final s in lib.savedIn(item)) if (s.kind != MarkKind.bookmark) s],
+                    found: [
+                      if (_found case final f?)
+                        for (final (i, (p, _, a, z)) in f.places.indexed) (p, a, z, i == f.at),
+                    ],
                     ribbons: {for (final s in lib.savedIn(item)) if (s.kind == MarkKind.bookmark) s.place['page'] as int},
                     onPick: (p) => setState(() {
                       _pick = p;
@@ -958,12 +977,15 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
           ]),
         ),
       ),
-      if (_away)
+      if (_away || _found != null)
         Positioned(
           left: 0,
           right: 0,
           bottom: pad.bottom + NarrationBar.height(context) + 12,
-          child: VoiceAway(onBack: () => setState(() => _away = false), onHere: _fromHere),
+          child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+            if (_away) VoiceAway(onBack: () => setState(() => _away = false), onHere: _fromHere),
+            if (_found case final f?) FoundBar(f.words, f.at, f.places.length, onStep: (by) => _toFound(f.at + by), onDone: _lose),
+          ]),
         ),
       Positioned(left: 0, right: 0, bottom: 0, child: NarrationBar(marked: _bookmark != null, onMark: _toggleBookmark, onStop: _hush)),
     ];
@@ -975,7 +997,9 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
 class _Found {
   _Found(this.words, this.places, this.at);
   final String words;
-  final List<(int, Rect?)> places;
+
+  /// The page, the box, and the first and last letter in the text of the page.
+  final List<(int, Rect?, int, int)> places;
   int at;
 }
 
@@ -1122,7 +1146,7 @@ class _PdfContentsState extends State<_PdfContents> {
   String _tab = 'contents';
   int _job = 0;
   bool _busy = false;
-  final _hits = <(int, Rect?, String, String, String)>[];
+  final _hits = <(int, Rect?, String, String, String, int, int)>[];
   Timer? _wait;
   _PdfReaderState get r => widget.reader;
 
@@ -1134,7 +1158,7 @@ class _PdfContentsState extends State<_PdfContents> {
     super.dispose();
   }
 
-  void _open(int i) => Navigator.pop(context, _Found(_query.text.trim(), [for (final (p, box, _, _, _) in _hits) (p, box)], i));
+  void _open(int i) => Navigator.pop(context, _Found(_query.text.trim(), [for (final (p, box, _, _, _, a, z) in _hits) (p, box, a, z)], i));
 
   Future<void> _search(String q) async {
     final job = ++_job;
@@ -1154,7 +1178,7 @@ class _PdfContentsState extends State<_PdfContents> {
           String clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
           final box = r._part(text.getRangeFromAB(m.start, m.end - 1).bounds, page);
           final (before, after) = around(text.fullText, m.start, m.end);
-          _hits.add((page.pageNumber - 1, box, clean(before), clean(m[0]!), clean(after)));
+          _hits.add((page.pageNumber - 1, box, clean(before), clean(m[0]!), clean(after), m.start, m.end));
         }
         if (page.pageNumber % 5 == 0) setState(() {});
       }
@@ -1214,7 +1238,7 @@ class _PdfContentsState extends State<_PdfContents> {
                 padding: EdgeInsets.zero,
                 itemCount: _hits.length,
                 itemBuilder: (context, i) {
-                  final (p, _, before, match, after) = _hits[i];
+                  final (p, _, before, match, after, _, _) = _hits[i];
                   return Tap(
                     onTap: () => _open(i),
                     child: Padding(

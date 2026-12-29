@@ -49,7 +49,8 @@ void main() {
       });
     }
     debugPrint('NOTES');
-    await wait(80);
+    // No frames come while the app is in the background.
+    await Future<void>.delayed(const Duration(seconds: 80));
     expect(app.player.playing, isTrue);
     await app.player.close();
   });

@@ -864,6 +864,7 @@ Future<String?> askText(BuildContext context, String title, {String text = '', S
                     child: TextField(
                       controller: field,
                       autofocus: true,
+                      onTapOutside: (_) {},
                       obscureText: secret,
                       keyboardType: secret ? TextInputType.number : null,
                       minLines: 1,

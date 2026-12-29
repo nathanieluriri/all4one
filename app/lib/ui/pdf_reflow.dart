@@ -22,7 +22,7 @@ import 'widgets.dart';
 
 /// The words of the file set again at the reader's own size.
 class Reflow extends StatefulWidget {
-  const Reflow({super.key, required this.file, required this.start, required this.onReady, required this.onPage, required this.onTap, this.onDrag, this.voice, this.low = 0, this.below = 0, this.onPick, this.marks = const [], this.ribbons = const {}});
+  const Reflow({super.key, required this.file, required this.start, required this.onReady, required this.onPage, required this.onTap, this.onDrag, this.voice, this.low = 0, this.below = 0, this.onPick, this.marks = const [], this.ribbons = const {}, this.found = const []});
   final PdfDocumentRef file;
   final int start;
   final ValueChanged<int> onReady, onPage;
@@ -37,6 +37,10 @@ class Reflow extends StatefulWidget {
   /// Highlights, and the pages with a bookmark.
   final List<Saved> marks;
   final Set<int> ribbons;
+
+  /// Words that were found: page, first letter, the one after the last, and
+  /// whether it is the one to look at.
+  final List<(int, int, int, bool)> found;
 
   /// Set while the file is read out.
   final PageVoice? voice;
@@ -144,6 +148,22 @@ class ReflowState extends State<Reflow> {
       _keys.clear();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
+  /// Brings some letters into view, a third of the way down.
+  Future<void> reveal(int p, int from, int to, {double below = 0, double low = 0}) async {
+    for (var i = 0; i < 40; i++) {
+      if (!mounted) return;
+      final b = boxesOf(p, from, to).firstOrNull;
+      if (b != null && scroll.hasClients) {
+        final at = scroll.position, room = at.viewportDimension;
+        if (b.top > below + 12 && b.bottom < room - low) return;
+        final y = (at.pixels + b.center.dy - below - (room - below - low) * .33).clamp(at.minScrollExtent, at.maxScrollExtent);
+        return at.animateTo(y, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+      }
+      if (i == 0) jump(p, below: below);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    }
   }
 
   void page(int dir) {
@@ -269,6 +289,7 @@ class ReflowState extends State<Reflow> {
                               },
                               dark: ink.dark,
                               voice: widget.voice,
+                              found: [for (final (p, a, z, here) in widget.found) if (p == i) (a, z, here)],
                               marks: [
                                 for (final s in widget.marks)
                                   if (s.place['page'] == i && _read[i] != null)
@@ -329,7 +350,7 @@ class ReflowState extends State<Reflow> {
 
 /// A paragraph that lights up the words the voice says.
 class _Para extends StatefulWidget {
-  const _Para(this.of, this.block, this.page, {required this.align, required this.style, required this.dark, required this.marks, this.voice});
+  const _Para(this.of, this.block, this.page, {required this.align, required this.style, required this.dark, required this.marks, required this.found, this.voice});
   final ReflowState of;
   final ReflowBlock block;
   final int page;
@@ -340,6 +361,7 @@ class _Para extends StatefulWidget {
 
   /// The first letter, the one after the last, the colour, and whether it has a note.
   final List<(int, int, Color, bool)> marks;
+  final List<(int, int, bool)> found;
   @override
   State<_Para> createState() => _ParaState();
 }
@@ -473,15 +495,19 @@ class _ParaState extends State<_Para> {
 
   Widget _words() {
     final t = widget.block.text, s = _sentence, looks = <(int, int, TextStyle)>[], signs = <int>[];
+    final (band, box, ink) = voiceInk(widget.dark);
+    if (s != null) looks.add((s.$1, s.$2, TextStyle(backgroundColor: band)));
     for (final (from, to, color, note) in widget.marks) {
       final m = PageVoice.within([(widget.page, from, to)], widget.page, widget.block);
       if (m == null) continue;
       looks.add((m.$1, m.$2, TextStyle(backgroundColor: color.withValues(alpha: widget.dark ? .40 : .55))));
       if (note) signs.add(m.$2);
     }
+    for (final (from, to, here) in widget.found) {
+      final m = PageVoice.within([(widget.page, from, to)], widget.page, widget.block);
+      if (m != null) looks.add((m.$1, m.$2, here ? const TextStyle(backgroundColor: Color(0xFFFFA726), color: Color(0xFF2A1700)) : const TextStyle(decoration: TextDecoration.underline, decorationColor: Color(0xFFFFA726), decorationThickness: 2)));
+    }
     if (s != null) {
-      final (band, box, ink) = voiceInk(widget.dark);
-      looks.add((s.$1, s.$2, TextStyle(backgroundColor: band)));
       if (_word case final w?) looks.add((w.$1, w.$2, TextStyle(backgroundColor: box, color: ink)));
     }
     if (_own case final w?) looks.add((w.$1, w.$2, TextStyle(backgroundColor: context.c.accent.withValues(alpha: .34))));

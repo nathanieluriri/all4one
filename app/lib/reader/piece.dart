@@ -246,6 +246,7 @@ class _PiecePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final m = p.widget.marks, k = p.widget.look;
     final tall = m.textSize * 1.44;
+    _runs(canvas, m.sentence, m.band, pad: 4, tall: tall, round: 4);
     for (final (r, color) in m.highlights) {
       _runs(canvas, r, color, tall: min(tall * 1.05, m.textSize * k.line));
     }
@@ -256,7 +257,6 @@ class _PiecePainter extends CustomPainter {
     }
     _runs(canvas, m.flash, m.flashColor, pad: 2, tall: tall);
     _runs(canvas, m.selection, m.selectionColor);
-    _runs(canvas, m.sentence, m.band, pad: 4, tall: tall, round: 4);
     _runs(canvas, m.word, m.wordBox, pad: 2.5, tall: tall, round: 4);
 
     for (final x in slices) {

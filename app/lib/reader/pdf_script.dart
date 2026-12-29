@@ -182,10 +182,15 @@ class PdfScript extends Document {
       right.add(z);
     }
     if (left.isEmpty) return (box.left, box.right);
-    left.sort();
-    right.sort();
     // Titles that run over two columns don't count.
-    return (min(box.left, left[left.length ~/ 12]), max(box.right, right[right.length - 1 - right.length ~/ 12]));
+    final wide = [for (var i = 0; i < left.length; i++) right[i] - left[i]]..sort(), most = wide[wide.length * 3 ~/ 4] * 1.5;
+    var a = box.left, z = box.right;
+    for (var i = 0; i < left.length; i++) {
+      if (right[i] - left[i] > most) continue;
+      a = min(a, left[i]);
+      z = max(z, right[i]);
+    }
+    return (a, z);
   }
 
   /// The place in the text of the letter nearest to [at] on page [p].
