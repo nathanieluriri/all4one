@@ -59,7 +59,8 @@ Future<void> _open(String id) async {
   if (i == null) return;
   await WidgetsBinding.instance.endOfFrame;
   app.navigator.currentState?.popUntil((r) => r.isFirst);
-  await openBook(app.rootContext, i);
+  final context = app.navigator.currentContext;
+  if (context != null && context.mounted) await openBook(context, i);
 }
 
 Future<void> _fromOutside(List<String> files) async {

@@ -4,11 +4,13 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import '../audio/packs.dart';
 import '../audio/player.dart';
 import '../buddy/buddy.dart' show Species;
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/sync.dart';
+import '../formats/unpack.dart' show freeSpace;
 import '../ui/app.dart';
 import '../ui/book_stats_screen.dart';
 import '../ui/buddies.dart';
@@ -16,6 +18,7 @@ import '../ui/item_actions.dart';
 import '../data/open_library.dart';
 import '../ui/more_screen.dart';
 import '../ui/open.dart';
+import '../ui/pack_sheet.dart';
 import '../ui/settings_screen.dart';
 import '../ui/shell.dart';
 import '../ui/sync_screen.dart';
@@ -282,6 +285,10 @@ Future<void> goDemo() async {
       goTo(const SettingsScreen());
     case 'listening':
       goTo(const ListeningSettings());
+    case 'pack':
+      final k = Pack.all.firstWhere((k) => k.id == rest.first);
+      unawaited(needPack(context, k, title: 'Add punctuation', body: 'Puts capital letters, commas and full stops into the text, so each line reads as one thought. It is downloaded once and works offline.'));
+      if (rest.contains('go')) await app.packs.download(k);
     case 'tabs':
       goTo(const TabsScreen());
     case 'edit':
@@ -313,6 +320,7 @@ Future<void> goDemo() async {
       }
       app.use(app.player);
       await app.player.open(a, at: int.tryParse(rest.elementAtOrNull(0) ?? ''));
+      if (rest.contains('points')) Timer(const Duration(seconds: 25), () => app.packs.download(Pack.points));
       if (context.mounted) await openSound(context, app.player, along: true);
     case 'sync':
       goTo(const SyncScreen());
@@ -338,6 +346,15 @@ Future<void> goDemo() async {
       openSound(context, app.player);
   }
 }
+
+/// A4_FROM is a folder on some server to take the downloads from, and A4_FREE
+/// the bytes this device pretends to have left.
+Uri demoFrom(Pack k) {
+  final from = Platform.environment['A4_FROM'];
+  return from == null ? Uri.parse(k.url) : Uri.parse('$from/${Uri.parse(k.url).pathSegments.last}');
+}
+
+int? demoFree(String dir) => int.tryParse(Platform.environment['A4_FREE'] ?? '') ?? freeSpace(dir);
 
 double demoTop() => max(0, double.tryParse(Platform.environment['A4_TOP'] ?? '') ?? 0);
 

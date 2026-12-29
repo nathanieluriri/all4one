@@ -67,6 +67,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     p.addListener(_follow);
     app.lib.addListener(_follow);
     app.matcher.addListener(_pointed);
+    app.packs.addListener(_packed);
     HardwareKeyboard.instance.addHandler(_key);
     WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
   }
@@ -77,9 +78,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     p.removeListener(_follow);
     app.lib.removeListener(_follow);
     app.matcher.removeListener(_pointed);
+    app.packs.removeListener(_packed);
     HardwareKeyboard.instance.removeHandler(_key);
     unawaited(_doc?.close());
     super.dispose();
+  }
+
+  /// Goes on with the words once the download that they wait for is in.
+  late bool _ears = app.packs.ready(Pack.ears);
+  void _packed() {
+    final had = _ears;
+    _ears = app.packs.ready(Pack.ears);
+    if (_ears && !had && _along && p.item != null) _load();
   }
 
   void _pointed() {
@@ -395,6 +405,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final l = _lyrics;
     if (l != null) return LyricsView(lyrics: l, ms: _now, running: () => p.playing, onSeek: p.seek, back: _back);
     if (_loading) return const SizedBox();
+    if (p.pairing == null && app.matcher.wants(i) && !app.packs.ready(Pack.ears)) {
+      return ListenableBuilder(
+        listenable: app.packs,
+        builder: (context, _) {
+          final s = app.packs.progress(Pack.ears), error = app.packs.error(Pack.ears);
+          if (s != null) return Empty(A4Icons.audioLines, 'Getting the speech model', packLine(Pack.ears, s));
+          return Empty(A4Icons.audioLines, 'The speech model isn\'t here yet', error ?? 'It writes down what is said in this audiobook.',
+              action: A4Button(error == null ? 'Download ${f.bytes(Pack.ears.bytes)}' : 'Try again', () => app.packs.download(Pack.ears)));
+        },
+      );
+    }
     final busy = app.matcher.busy(i, p.chapterIndex);
     return Empty(A4Icons.audioLines, busy != null ? 'Listening to this chapter' : 'No text for this chapter', busy ?? 'The linked ebook has no matching part here. The audio keeps playing.');
   }

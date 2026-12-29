@@ -62,7 +62,13 @@ On Android the player shows the cover with the buddy, and Android 16 also gets a
 
 ## Speech
 
-The natural voices (Kokoro, 126 MB) and the English listener that matches a recording to its book (107 MB) are downloaded once from the sherpa-onnx releases when someone asks for them, then work offline. Nothing is sent anywhere.
+The natural voices (Kokoro, 126 MB) and the English listener that matches a recording to its book (107 MB) are downloaded once from the sherpa-onnx releases when someone asks for them, then work offline. A smaller one (29 MB) adds capitals and full stops to a transcript. Every download is checked against its SHA-256 before it is used. Nothing is sent anywhere.
+
+`A4_PACKS=/some/folder flutter test test/real_packs_test.dart` downloads the real models into that folder once and checks that they work and that their memory comes back. Without `A4_PACKS` those tests are skipped.
+
+## Work in the background
+
+Downloads, matching and big imports run through `Work.run` in `lib/platform/work.dart`. On Android that holds one foreground service (`Work.kt`) with one quiet notification and a Stop button, so they go on when the reader leaves the app.
 
 ## Not real yet
 

@@ -17,24 +17,26 @@ import '../data/library.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
 import '../data/sync.dart';
+import '../demo/demo.dart' show demo, demoFree, demoFrom;
+import '../formats/unpack.dart' show freeSpace;
 import '../platform/files.dart';
 import '../platform/work.dart';
 import 'widgets.dart' show showNote;
 
 /// Everything that lives as long as the app does.
 class App {
-  App._(this.dir, this.store, this.settings, this.lib) : importer = Importer(lib), player = Player(lib, settings), packs = PackStore(p.join(dir, 'models')) {
+  App._(this.dir, this.store, this.settings, this.lib, PackStore? packs) : importer = Importer(lib), player = Player(lib, settings), packs = packs ?? PackStore(p.join(dir, 'models'), from: demo ? demoFrom : null, free: demo ? demoFree : freeSpace) {
     Importer.measure = Player.measure;
     Work.onTimeout = showNote;
     player.addListener(_follow);
     narrator.addListener(_follow);
   }
 
-  factory App.open(String dir) {
+  factory App.open(String dir, {PackStore? packs}) {
     Directory(p.join(dir, 'books')).createSync(recursive: true);
     final store = Store(p.join(dir, 'library.db'));
     final settings = Settings(store);
-    return App._(dir, store, settings, Library(store, p.join(dir, 'books'), settings));
+    return App._(dir, store, settings, Library(store, p.join(dir, 'books'), settings), packs);
   }
 
   final String dir;
