@@ -629,7 +629,15 @@ class Field extends StatelessWidget {
 double grow(BuildContext context) => max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
 
 /// A sheet on phones and a dialog on wide windows.
+/// How many sheets are open. Short notes go to the top then, off their buttons.
+final _sheets = ValueNotifier<int>(0);
+
 Future<V?> openSheet<V>(BuildContext context, WidgetBuilder builder, {double width = 480, bool center = false, bool tall = false, double? share}) {
+  _sheets.value++;
+  return _openSheet<V>(context, builder, width, center, tall, share).whenComplete(() => _sheets.value--);
+}
+
+Future<V?> _openSheet<V>(BuildContext context, WidgetBuilder builder, double width, bool center, bool tall, double? share) {
   final c = context.c;
   Widget themed(BuildContext context, Widget child) => A4Theme(
     colors: c,
@@ -1045,13 +1053,15 @@ class NoteLayer extends StatelessWidget {
     children: [
       child,
       ListenableBuilder(
-        listenable: Listenable.merge([_note, noteLift]),
+        listenable: Listenable.merge([_note, noteLift, _sheets]),
         builder: (context, _) {
           final n = _note.value, c = context.c;
+          final up = _sheets.value > 0, pad = MediaQuery.paddingOf(context);
           return Positioned(
             left: 8,
             right: 8,
-            bottom: noteLift.value + MediaQuery.paddingOf(context).bottom,
+            top: up ? pad.top + 8 : null,
+            bottom: up ? null : noteLift.value + pad.bottom,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
               child: n == null

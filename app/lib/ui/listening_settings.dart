@@ -111,7 +111,7 @@ List<Widget> buddyRows(BuildContext context, Settings s) => [
             final v = await pickOne(context, 'Size', _sizes, s.buddySize);
             if (v != null) s.set('buddySize', v);
           }),
-          A4Row('Follow Reduce motion', sub: 'Buddy rests at the line start', on: s.buddyReduceMotion, onTap: () => s.set('buddyReduceMotion', !s.buddyReduceMotion)),
+          A4Row('Follow Reduce motion', sub: 'When your device asks for less motion, the buddy stays at the start of the line', on: s.buddyReduceMotion, onTap: () => s.set('buddyReduceMotion', !s.buddyReduceMotion)),
         ];
 
 class BuddySettings extends StatelessWidget {

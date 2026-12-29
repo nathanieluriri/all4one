@@ -350,7 +350,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ? ''
             : l.fromEbook
                 ? 'Text from your linked ${p.text?.badge ?? 'ebook'}${l.exact ? '' : ' · timing estimated'}'
-                : 'Written from the audio';
+                : 'Written from the audio, may have mistakes';
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       A4Icon2(l?.fromEbook ?? true ? A4Icons.link : A4Icons.audioLines, l?.fromEbook ?? true ? c.accent : c.listenText, size: 16),
       const SizedBox(width: 8),

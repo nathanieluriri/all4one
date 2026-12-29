@@ -30,6 +30,7 @@ import '../theme/tokens.dart';
 import 'app.dart';
 import 'buddies.dart';
 import 'contents_panel.dart';
+import 'found.dart';
 import 'guide.dart';
 import 'marks_sheet.dart';
 import 'narration_bar.dart';
@@ -131,6 +132,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   @override
   void dispose() {
     _legs.dispose();
+    _found?.dispose();
     app.narrator.removeListener(_heard);
     _beat?.cancel();
     _idle?.cancel();
@@ -416,10 +418,10 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     }
   }
 
-  FoundRuns? _found;
+  Found<Run>? _found;
 
   void _toFound(int i) {
-    final f = _found!, r = f.runs[f.at = i % f.runs.length];
+    final f = _found!, r = f.hits[f.at = i % f.hits.length].place;
     _goTo(r.section, r.from, remember: false);
     setState(() => _chrome = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -429,7 +431,16 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     });
   }
 
+  void _foundMore() {
+    final f = _found!, s = _s, o = _o;
+    if (f.settle((r) => r.section > s || r.section == s && r.from >= o)) return _toFound(f.at);
+    if (f.busy || f.hits.isNotEmpty) return;
+    showNote('Nothing found for “${f.words}”');
+    _lose();
+  }
+
   void _lose() {
+    _found?.dispose();
     _marks
       ..flash = null
       ..changed();
@@ -534,7 +545,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
       }
       return true;
     }
-    if (_found != null && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
+    if (_found != null && _found!.at >= 0 && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
       _toFound(_found!.at + (HardwareKeyboard.instance.isShiftPressed ? -1 : 1));
     } else if (_aloud && k == LogicalKeyboardKey.space) {
       app.narrator.toggle();
@@ -679,12 +690,12 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   Future<void> _contents({bool search = false}) async {
     final go = await openContents(context, _doc!, item, s: _s, o: _o, search: search);
     if (go == null || !mounted) return;
-    if (go is FoundRuns) {
-      _back.add((_s, _o));
-      _found = go;
-      return _toFound(go.at);
-    }
     if (_found != null) _lose();
+    if (go is Found<Run>) {
+      _back.add((_s, _o));
+      setState(() => _found = go..addListener(_foundMore));
+      return go.at < 0 ? _foundMore() : _toFound(go.at);
+    }
     if (go is! Run) return;
     if (_aloud) {
       // The page is there at once, the voice a moment later.
@@ -725,7 +736,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     final gutter = margin * 2;
     final column = min(720.0, (size.width - margin * 2 - (spread - 1) * gutter) / spread);
     final paged = set.readerStyle == PageStyle.paged;
-    final top = _aloud ? pad.top + 76 : max(pad.top, 24.0) + 20, bottom = pad.bottom + (_aloud ? NarrationBar.height(context) + 16 : 44);
+    final top = _aloud ? pad.top + 84 : max(pad.top, 24.0) + 20, bottom = pad.bottom + (_aloud ? NarrationBar.height(context) + 16 : 44);
     final look = PageLook(
       family: set.readerFont == 'book' ? 'Literata' : set.readerFont,
       own: set.readerFont == 'book',
@@ -981,7 +992,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                 left: 0,
                 right: 0,
                 bottom: pad.bottom + 12,
-                child: Center(child: FoundBar(f.words, f.at, f.runs.length, onStep: (by) => _toFound(f.at + by), onDone: _lose)),
+                child: Center(child: FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose)),
               ),
             if (_sel != null) _selection(context),
           ],
@@ -1053,10 +1064,9 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
         Positioned(
           left: 0,
           right: 0,
-          bottom: pad.bottom + NarrationBar.height(context) + 12,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
+          bottom: pad.bottom + NarrationBar.height(context),
+          child: FloatingBars(
+            over: ink.paper,
             children: [
               if (_away)
                 VoiceAway(
@@ -1066,7 +1076,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
                     unawaited(app.narrator.jump(_s, _o));
                   },
                 ),
-              if (_found case final f?) FoundBar(f.words, f.at, f.runs.length, onStep: (by) => _toFound(f.at + by), onDone: _lose),
+              if (_found case final f?) FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose),
             ],
           ),
         ),

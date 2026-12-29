@@ -11,7 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../audio/sentences.dart';
 import '../audio/sound.dart';
 import '../buddy/buddy.dart' show Beat;
-import '../data/fmt.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../platform/awake.dart';
@@ -22,6 +21,7 @@ import '../reader/piece.dart' show paintNoteSign;
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'found.dart';
 import 'marks_sheet.dart';
 import 'narration_bar.dart';
 import 'pdf_reflow.dart';
@@ -106,6 +106,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   @override
   void dispose() {
     _legs.dispose();
+    _found?.dispose();
     app.narrator.removeListener(_heard);
     _voice.dispose();
     _beat?.cancel();
@@ -179,12 +180,11 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   double get _covered => MediaQuery.paddingOf(context).top + (_chrome || _aloud ? 64 : 0);
 
   /// Places where some words were found, and which of them is on the screen.
-  _Found? _found;
+  Found<_Spot>? _found;
 
   void _toFound(int i) {
     final f = _found!;
-    f.at = i % f.places.length;
-    final (p, box, from, to) = f.places[f.at];
+    final (p, box, from, to) = f.hits[f.at = i % f.hits.length].place;
     setState(() => _chrome = false);
     if (_reflow) {
       if (_aloud) _away = true;
@@ -196,7 +196,22 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
     if (_ready && !_reflow) _c.invalidate();
   }
 
+  void _foundMore() {
+    final f = _found!, at = _p;
+    if (f.settle((s) => s.$1 >= at)) return _toFound(f.at);
+    if (!f.busy && f.hits.isEmpty) {
+      showNote('Nothing found for “${f.words}”. Scanned pages hold no text');
+      return _lose();
+    }
+    if (_reflow) {
+      setState(() {});
+    } else if (_ready) {
+      _c.invalidate();
+    }
+  }
+
   void _lose() {
+    _found?.dispose();
     setState(() => _found = null);
     if (_ready && !_reflow) _c.invalidate();
   }
@@ -484,7 +499,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
       if (s.note.isNotEmpty && markBoxes(s).isNotEmpty) paintNoteSign(canvas, on(markBoxes(s).last).topRight, at.width * .026);
     }
     if (_found case final f?) {
-      for (final (i, (p, r, _, _)) in f.places.indexed) {
+      for (final (i, Hit(place: (p, r, _, _))) in f.hits.indexed) {
         if (p != n || r == null) continue;
         // The others get a frame, so they don't look like the reader's own marks.
         final here = i == f.at, paint = Paint()..color = const Color(0xFFFFA726).withValues(alpha: here ? .8 : .9);
@@ -625,7 +640,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
       unawaited(_c.setZoom(_c.centerPosition, _c.currentZoom / 1.25));
     } else if (ctrl) {
       return false;
-    } else if (_found != null && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
+    } else if (_found != null && _found!.at >= 0 && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.f3)) {
       _toFound(_found!.at + (HardwareKeyboard.instance.isShiftPressed ? -1 : 1));
     } else if (_aloud && k == LogicalKeyboardKey.space) {
       app.narrator.toggle();
@@ -679,12 +694,12 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   Future<void> _contents({bool search = false}) async {
     final go = await openSheet<Object>(context, (_) => _PdfContents(this, search), tall: true);
     if (!mounted) return;
-    if (go is _Found) {
+    if (go != null && _found != null) _lose();
+    if (go is Found<_Spot>) {
       _unselect();
-      _found = go;
-      _toFound(go.at);
+      setState(() => _found = go..addListener(_foundMore));
+      go.at < 0 ? _foundMore() : _toFound(go.at);
     } else if (go case (final int p, final Rect? box)) {
-      _found = null;
       _go(p, show: box);
     }
   }
@@ -744,7 +759,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
                     marks: [for (final s in lib.savedIn(item)) if (s.kind != MarkKind.bookmark) s],
                     found: [
                       if (_found case final f?)
-                        for (final (i, (p, _, a, z)) in f.places.indexed) (p, a, z, i == f.at),
+                        for (final (i, Hit(place: (p, _, a, z))) in f.hits.indexed) (p, a, z, i == f.at),
                     ],
                     ribbons: {for (final s in lib.savedIn(item)) if (s.kind == MarkKind.bookmark) s.place['page'] as int},
                     onPick: (p) => setState(() {
@@ -848,7 +863,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
               bottom: MediaQuery.paddingOf(context).bottom + 12,
               left: 0,
               right: 0,
-              child: Center(child: _found != null ? FoundBar(_found!.words, _found!.at, _found!.places.length, onStep: (by) => _toFound(_found!.at + by), onDone: _lose) : _Pill(page: _p, pages: _pages, onOpen: () => setState(() => _chrome = true), onListen: _listen)),
+              child: Center(child: _found != null ? FoundBar(_found!, onStep: (by) => _toFound(_found!.at + by), onDone: _lose) : _Pill(page: _p, pages: _pages, onOpen: () => setState(() => _chrome = true), onListen: _listen)),
             ),
           if (!_aloud) ReaderChrome(
             show: _chrome,
@@ -981,10 +996,10 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
         Positioned(
           left: 0,
           right: 0,
-          bottom: pad.bottom + NarrationBar.height(context) + 12,
-          child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+          bottom: pad.bottom + NarrationBar.height(context),
+          child: FloatingBars(over: _reflow ? PageInk.of(context, app.settings.readerTheme).paper : null, children: [
             if (_away) VoiceAway(onBack: () => setState(() => _away = false), onHere: _fromHere),
-            if (_found case final f?) FoundBar(f.words, f.at, f.places.length, onStep: (by) => _toFound(f.at + by), onDone: _lose),
+            if (_found case final f?) FoundBar(f, onStep: (by) => _toFound(f.at + by), onDone: _lose),
           ]),
         ),
       Positioned(left: 0, right: 0, bottom: 0, child: NarrationBar(marked: _bookmark != null, onMark: _toggleBookmark, onStop: _hush)),
@@ -994,14 +1009,8 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
   void _toMark(Saved s) => _go(s.place['page'] as int, show: markBoxes(s).firstOrNull);
 }
 
-class _Found {
-  _Found(this.words, this.places, this.at);
-  final String words;
-
-  /// The page, the box, and the first and last letter in the text of the page.
-  final List<(int, Rect?, int, int)> places;
-  int at;
-}
+/// The page, the box, and the first and last letter in the text of the page.
+typedef _Spot = (int, Rect?, int, int);
 
 /// What stays on the page while the bars are away: a way to listen, and the page
 /// number, which brings the bars back.
@@ -1142,124 +1151,36 @@ class _PdfContents extends StatefulWidget {
 }
 
 class _PdfContentsState extends State<_PdfContents> {
-  final _query = TextEditingController();
   String _tab = 'contents';
-  int _job = 0;
-  bool _busy = false;
-  final _hits = <(int, Rect?, String, String, String, int, int)>[];
-  Timer? _wait;
   _PdfReaderState get r => widget.reader;
 
-  @override
-  void dispose() {
-    _job++;
-    _wait?.cancel();
-    _query.dispose();
-    super.dispose();
-  }
-
-  void _open(int i) => Navigator.pop(context, _Found(_query.text.trim(), [for (final (p, box, _, _, _, a, z) in _hits) (p, box, a, z)], i));
-
-  Future<void> _search(String q) async {
-    final job = ++_job;
-    setState(() {
-      _hits.clear();
-      _busy = q.length > 1;
-    });
-    if (q.length < 2) return;
-    final want = RegExp(RegExp.escape(q).replaceAll(RegExp(r'\s+'), r'\s+'), caseSensitive: false, unicode: true);
-    final doc = await PdfDocument.openFile(r.lib.path(r.item));
+  Future<void> _find(Found<_Spot> f) async {
+    final r = this.r, doc = await PdfDocument.openFile(r.lib.path(r.item));
     try {
       for (final page in doc.pages) {
-        if (_hits.length >= 300) break;
+        if (f.stop) break;
         final text = await page.loadStructuredText();
-        if (job != _job || !mounted) return;
-        for (final m in want.allMatches(text.fullText)) {
-          String clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
-          final box = r._part(text.getRangeFromAB(m.start, m.end - 1).bounds, page);
-          final (before, after) = around(text.fullText, m.start, m.end);
-          _hits.add((page.pageNumber - 1, box, clean(before), clean(m[0]!), clean(after), m.start, m.end));
-        }
-        if (page.pageNumber % 5 == 0) setState(() {});
+        f.look(text.fullText, (m) => (page.pageNumber - 1, r._part(text.getRangeFromAB(m.start, m.end - 1).bounds, page), m.start, m.end), (_) => 'Page ${page.pageNumber}');
+        if (page.pageNumber % 5 == 0) f.more();
       }
     } finally {
       await doc.dispose();
     }
-    if (job == _job && mounted) setState(() => _busy = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c, q = _query.text.trim();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        padding: const EdgeInsets.only(left: 14, right: 4),
-        height: 48,
-        decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(24)),
-        child: Row(children: [
-          A4Icon2(A4Icons.search, c.text2, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: _query,
-              autofocus: widget.search,
-              cursorColor: c.accent,
-              style: T.bodyL.copyWith(color: c.text),
-              onChanged: (v) {
-                _wait?.cancel();
-                _wait = Timer(const Duration(milliseconds: 300), () => _search(v.trim()));
-                setState(() {});
-              },
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) {
-                if (_hits.isNotEmpty) _open(max(0, _hits.indexWhere((h) => h.$1 >= r._p)));
-              },
-              decoration: InputDecoration.collapsed(hintText: 'Search in this file', hintStyle: T.bodyL.copyWith(color: c.text3)),
-            ),
-          ),
-          if (q.isNotEmpty)
-            IconBtn(A4Icons.x, 'Clear', () {
-              _query.clear();
-              _search('');
-            }, size: 18, box: 40),
-        ]),
-      ),
-      if (q.length > 1)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-          child: Text(_busy ? 'Searching. ${_hits.length} so far' : _hits.isEmpty ? 'Nothing found for “$q”. Scanned pages hold no text' : (_hits.length >= 300 ? 'First 300 places' : many(_hits.length, 'place')), style: T.labelM.copyWith(color: c.text3)),
-        )
-      else
+    final c = context.c, at = r._p;
+    return FindPanel<_Spot>(
+      hint: 'Search in this file',
+      none: '. Scanned pages hold no text',
+      focus: widget.search,
+      search: _find,
+      ahead: (s) => s.$1 >= at,
+      idle: [
         Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Seg(const {'contents': 'Contents', 'pages': 'Pages', 'marks': 'Saved'}, _tab, (v) => setState(() => _tab = v))),
-      Expanded(
-        child: q.length > 1
-            ? ListView.builder(
-                padding: EdgeInsets.zero,
-                itemCount: _hits.length,
-                itemBuilder: (context, i) {
-                  final (p, _, before, match, after, _, _) = _hits[i];
-                  return Tap(
-                    onTap: () => _open(i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text.rich(
-                            TextSpan(style: T.bodyM.copyWith(color: c.text2), children: [
-                              TextSpan(text: before),
-                              TextSpan(text: match, style: TextStyle(color: c.accent, fontWeight: FontWeight.w700)),
-                              TextSpan(text: after),
-                            ]),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 2),
-                        Text('Page ${p + 1}', style: T.bodyS.copyWith(color: c.text3)),
-                      ]),
-                    ),
-                  );
-                },
-              )
-            : switch (_tab) {
+        Expanded(
+          child: switch (_tab) {
                 'marks' => MarksSheet(r.item, bare: true, onGo: (s) => Navigator.pop(context, (s.place['page'] as int, markBoxes(s).firstOrNull))),
                 'pages' => _PdfPages(r),
                 _ => r._parts.isEmpty
@@ -1286,9 +1207,10 @@ class _PdfContentsState extends State<_PdfContents> {
                           );
                         },
                       ),
-              },
-      ),
-    ]);
+          },
+        ),
+      ],
+    );
   }
 }
 

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import '../data/fmt.dart';
 import '../data/models.dart';
@@ -26,6 +27,13 @@ class ItemScreen extends StatefulWidget {
 
 class _ItemScreenState extends State<ItemScreen> {
   bool _newest = false, _looking = false, _wholeStory = false;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   Future<void> _lookUp(Item i) async {
     setState(() => _looking = true);
@@ -80,29 +88,25 @@ class _ItemScreenState extends State<ItemScreen> {
         color: c.canvas,
         child: Stack(
           children: [
-            Positioned(left: 0, right: 0, top: 0, height: 380, child: _Backdrop(i)),
-            SafeArea(
-              bottom: false,
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 380,
+              child: ListenableBuilder(
+                listenable: _scroll,
+                builder: (context, child) => Transform.translate(offset: Offset(0, -max(0.0, _scroll.hasClients ? _scroll.offset : 0.0)), child: child),
+                child: _Backdrop(i),
+              ),
+            ),
+            Positioned.fill(
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 860),
                   child: CustomScrollView(
+                    controller: _scroll,
                     slivers: [
-                      SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: 64,
-                          child: Row(
-                            children: [
-                              const SizedBox(width: 4),
-                              IconBtn(A4Icons.arrowLeft, 'Back', () => Navigator.maybePop(context)),
-                              const Spacer(),
-                              IconBtn(A4Icons.pencil, 'Edit details', () => openSheet<void>(context, (_) => EditDetails(i), tall: true, share: .7)),
-                              MoreBtn(() => _menu(i)),
-                              const SizedBox(width: 4),
-                            ],
-                          ),
-                        ),
-                      ),
+                      SliverToBoxAdapter(child: SizedBox(height: 64 + MediaQuery.paddingOf(context).top)),
                       SliverToBoxAdapter(child: head),
                       if (chapters.isNotEmpty)
                         SliverToBoxAdapter(
@@ -140,11 +144,63 @@ class _ItemScreenState extends State<ItemScreen> {
                 ),
               ),
             ),
+            Positioned(left: 0, right: 0, top: 0, child: _bar(i)),
           ],
         ),
       );
     },
   );
+
+  /// Clear over the cover, solid once the page is scrolled, with the title when
+  /// the big one is gone.
+  Widget _bar(Item i) {
+    final c = context.c, top = MediaQuery.paddingOf(context).top;
+    return ListenableBuilder(
+      listenable: _scroll,
+      builder: (context, child) {
+        final y = _scroll.hasClients ? _scroll.offset : 0.0, on = (y / 56).clamp(0, 1).toDouble(), named = y > 96;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.canvas.withValues(alpha: on),
+            border: Border(bottom: BorderSide(color: c.line.withValues(alpha: c.line.a * on))),
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(top: top),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: SizedBox(
+                  height: 64,
+                  child: Row(children: [
+                    const SizedBox(width: 4),
+                    IconBtn(A4Icons.arrowLeft, 'Back', () => Navigator.maybePop(context)),
+                    Expanded(
+                      child: ExcludeSemantics(
+                        child: AnimatedOpacity(
+                          opacity: named ? 1 : 0,
+                          duration: const Duration(milliseconds: 160),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleM.copyWith(color: c.text)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    child!,
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: Row(children: [
+        IconBtn(A4Icons.pencil, 'Edit details', () => openSheet<void>(context, (_) => EditDetails(i), tall: true, share: .7)),
+        MoreBtn(() => _menu(i)),
+        const SizedBox(width: 4),
+      ]),
+    );
+  }
 
   /// "Letter 2 · 2 of 28"
   String _spot(Item i) {

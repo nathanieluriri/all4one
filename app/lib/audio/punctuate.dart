@@ -47,6 +47,19 @@ Future<List<Object?>> punctuate(String dir, List<dynamic> data) => Isolate.run((
           }
           a = b;
         }
+        // One word is hardly ever a whole sentence when the next follows at once.
+        const alone = {'yes', 'no', 'oh', 'ah', 'well', 'hush', 'look', 'stop', 'listen', 'hello', 'goodbye', 'amen', 'nothing', 'never', 'indeed'};
+        const plain = {'is', 'was', 'are', 'were', 'the', 'a', 'an', 'and', 'of', 'to', 'in', 'on', 'at', 'it', 'he', 'she', 'they', 'we', 'you', 'that', 'this', 'has', 'had', 'have', 'will', 'would', 'for', 'with', 'from', 'by', 'as', 'or', 'but', 'not', 'his', 'her', 'their', 'my', 'our', 'be', 'been'};
+        final stop = RegExp(r'[.!?]$');
+        for (var i = 0; i < n - 1; i++) {
+          final w = out[i * 3]! as String;
+          if (!w.endsWith('.') || i > 0 && !stop.hasMatch(out[i * 3 - 3]! as String)) continue;
+          final bare = w.substring(0, w.length - 1);
+          if (from(i + 1) - to(i) > 350 || alone.contains(bare.toLowerCase())) continue;
+          out[i * 3] = bare;
+          final next = out[i * 3 + 3]! as String;
+          if (plain.contains(next.toLowerCase())) out[i * 3 + 3] = next.toLowerCase();
+        }
         return out;
       } finally {
         model.free();
