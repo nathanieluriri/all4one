@@ -1,25 +1,28 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-
-import 'package:crypto/crypto.dart';
 
 import '../data/fmt.dart';
 import '../data/lang.dart';
-import '../data/library.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
+import '../motion/data.dart';
+import '../motion/haptics.dart';
+import '../motion/style.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'day_night.dart';
+import 'hold_card.dart';
 import 'language_page.dart';
+import 'pin.dart';
 import 'reader_look.dart';
 import 'shell.dart';
 import 'tabs_screen.dart';
-import 'voice_sheet.dart' show roomName;
 import 'widgets.dart';
 
 export 'listening_settings.dart';
+export 'pin.dart' show checkPin, hashPin;
+export 'storage_settings.dart' show StorageSettings;
 
 /// Marks pages shown beside the settings list, which need no back button.
 class InPane extends InheritedWidget {
@@ -63,11 +66,12 @@ class GeneralSettings extends StatelessWidget {
         return app.live.nudge();
       }
     }
-    final at = await showTimePicker(context: context, initialTime: TimeOfDay(hour: (now ?? 1200) ~/ 60, minute: (now ?? 1200) % 60), helpText: t('settings.general.reminderWhen'));
+    final first = TimeOfDay(hour: (now ?? 1200) ~/ 60, minute: (now ?? 1200) % 60);
+    final at = await pickTime(context, first);
     if (at == null) return;
     if (!await app.live.ask(again: true)) {
-      showNote(t('settings.general.notesOff'));
-      return;
+      Haptic.beat();
+      return showNote(t('settings.general.notesOff'));
     }
     s.set('nudgeAt', at.hour * 60 + at.minute);
     await app.live.nudge();
@@ -99,9 +103,52 @@ class GeneralSettings extends StatelessWidget {
         on: s.finishedNotice,
         onTap: () => s.set('finishedNotice', !s.finishedNotice),
       ),
-      A4Row(t('settings.incognito'), icon: A4Icons.glasses, sub: t('settings.incognitoSub'), on: s.incognito, onTap: () => s.set('incognito', !s.incognito)),
+      A4Row(t('settings.incognito'), icon: A4Icons.glasses, sub: t('settings.incognitoSub'), on: s.incognito, place: Place.focus, onTap: () => s.set('incognito', !s.incognito)),
     ],
   );
+}
+
+Future<TimeOfDay?> pickTime(BuildContext context, TimeOfDay first) => Motion.read(context).at(Place.step) == null
+    ? showTimePicker(context: context, initialTime: first, helpText: t('settings.general.reminderWhen'))
+    : openSheet<TimeOfDay>(context, (_) => _When(first), tall: true);
+
+/// The time of the reminder, set by steps of an hour and of five minutes.
+class _When extends StatefulWidget {
+  const _When(this.first);
+  final TimeOfDay first;
+  @override
+  State<_When> createState() => _WhenState();
+}
+
+class _WhenState extends State<_When> {
+  late int _hour = widget.first.hour, _minute = widget.first.minute ~/ 5 * 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, at = TimeOfDay(hour: _hour, minute: _minute), day = _hour >= 5 && _hour < 18;
+    final hours24 = hourFormat(of: MaterialLocalizations.of(context).timeOfDayFormat(alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))) != HourFormat.h;
+    Widget step(String label, double value, double most, int steps, String Function(double) say, ValueChanged<double> to) => Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Column(children: [
+            Text(label, style: T.labelL.copyWith(color: c.text2)),
+            const SizedBox(height: 10),
+            Center(child: Placed(Place.step, AmountData(value, min: 0, max: most, steps: steps, loop: true, label: label, say: say, onChanged: to), plain: (_, _) => const SizedBox())),
+          ]),
+        );
+    return ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
+      Semantics(header: true, child: Text(t('settings.general.reminderWhen'), textAlign: TextAlign.center, style: T.titleL.copyWith(color: c.text))),
+      const SizedBox(height: 14),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        A4Icon2(day ? A4Icons.sun : A4Icons.moon, day ? c.listenText : c.accent, size: 28),
+        const SizedBox(width: 12),
+        Semantics(liveRegion: true, child: Text(at.format(context), style: T.display.copyWith(color: c.text, fontFeatures: const [FontFeature.tabularFigures()]))),
+      ]),
+      const SizedBox(height: 22),
+      step(t('settings.general.hour'), _hour.toDouble(), 23, 23, (v) => '${hours24 ? v.round() : (v.round() + 11) % 12 + 1}', (v) => setState(() => _hour = v.round())),
+      step(t('settings.general.minute'), _minute.toDouble(), 55, 11, (v) => '${v.round()}'.padLeft(2, '0'), (v) => setState(() => _minute = v.round())),
+      A4Button(t('settings.general.reminderSet'), () => Navigator.pop(context, at), expand: true),
+    ]);
+  }
 }
 
 Map<ThemePick, String> get themeNames => {for (final p in const [ThemePick.dark, ThemePick.light, ThemePick.black, ThemePick.system]) p: t('settings.theme.${p.name}')};
@@ -114,13 +161,14 @@ class AppearanceSettings extends StatelessWidget {
   Widget build(BuildContext context) => SettingsPage(
     t('settings.appearance.title'),
     (context, s) => [
+      const DayNight(),
       A4Row(
         t('settings.appearance.theme'),
         icon: A4Icons.moon,
         value: themeNames[s.theme],
         onTap: () async {
           final v = await pickOne(context, t('settings.appearance.theme'), themeNames, s.theme);
-          if (v != null) s.set('theme', v.name);
+          if (v != null && context.mounted) wearTheme(context, v);
         },
       ),
       A4Row(
@@ -241,110 +289,30 @@ Map<String, String> get comicModes => _names('comicMode', const ['ltr', 'rtl', '
 Map<String, String> get comicLayouts => _names('comicLayout', const ['single', 'double', 'auto']);
 Map<String, String> get comicScales => _names('comicScale', const ['width', 'height', 'page', 'original']);
 
-class StorageSettings extends StatefulWidget {
-  const StorageSettings({super.key});
-  @override
-  State<StorageSettings> createState() => _StorageSettingsState();
-}
-
-class _StorageSettingsState extends State<StorageSettings> {
-  late Future<int> _speech = _size('speech');
-
-  Future<int> _size(String name) async {
-    final d = Directory('${app.dir}${Platform.pathSeparator}$name');
-    if (!d.existsSync()) return 0;
-    var n = 0;
-    await for (final f in d.list(recursive: true)) {
-      if (f is File) n += await f.length();
-    }
-    return n;
-  }
-
-  Future<void> _clear(BuildContext context, int size) async {
-    if (!await confirm(context, title: t('settings.storage.clearAsk'), body: t('settings.storage.clearBody', {'size': bytes(size)}), yes: t('common.clear'))) return;
-    await app.narrator.clearCache();
-    if (!mounted) return;
-    setState(() {
-      _speech = _size('speech');
-    });
-    showNote(t('settings.storage.cleared'));
-  }
-
-  @override
-  Widget build(BuildContext context) => SettingsPage(t('settings.storage.title'), (context, s) {
-    final all = app.lib.everything.toList()..sort((a, b) => b.size - a.size);
-    return [
-      A4Row(t('settings.storage.books'), icon: A4Icons.download, sub: t('common.files', {'n': all.length}), value: bytes(app.lib.bytes)),
-      FutureBuilder(
-        future: _speech,
-        builder: (context, f) => A4Row(
-          t('settings.storage.speechTitle'),
-          icon: A4Icons.audioLines,
-          sub: t('settings.storage.speech${f.data == null ? '' : f.data == 0 ? 'None' : 'Size'}', {'size': bytes(f.data ?? 0), 'most': roomName(s.speechRoom)}),
-          trailing: (f.data ?? 0) == 0 ? null : A4Button(t('common.clear'), () => _clear(context, f.data!), look: Look.outline, say: t('settings.storage.clearSay')),
-        ),
-      ),
-      foot(context, t('settings.storage.foot')),
-      if (all.isNotEmpty) Heading(t('settings.storage.biggestHeading')),
-      for (final i in all.take(12))
-        A4Row(i.title, sub: '${i.badge}${i.author.isEmpty ? '' : ' · ${i.author}'}', value: bytes(i.size), onTap: () => goToItem(i)),
-    ];
-  });
-}
-
-String hashPin(String pin, String salt) {
-  List<int> h = utf8.encode('$salt:$pin');
-  for (var i = 0; i < 20000; i++) {
-    h = sha256.convert(h).bytes;
-  }
-  return '$salt:${base64Url.encode(h)}';
-}
-
-bool checkPin(String pin, String stored) => hashPin(pin, stored.split(':').first) == stored;
-
 class PrivacySettings extends StatelessWidget {
   const PrivacySettings({super.key});
-
-  Future<void> _lock(BuildContext context, Settings s) async {
-    if (s.pinHash != null) {
-      final old = await askText(context, t('settings.privacy.pin'), yes: t('common.turnOff'), secret: true);
-      if (old == null) return;
-      checkPin(old, s.pinHash!) ? s.set('pinHash', null) : showNote(t('settings.privacy.pinWrong'));
-      return;
-    }
-    final one = await askText(context, t('settings.privacy.pinChoose'), hint: t('settings.privacy.pinHint'), yes: t('common.next'), secret: true);
-    if (one == null || !context.mounted) return;
-    if (one.length < 4) return showNote(t('settings.privacy.pinShort'));
-    final two = await askText(context, t('settings.privacy.pinAgain'), yes: t('common.turnOn'), secret: true);
-    if (two == null) return;
-    if (one != two) return showNote(t('settings.privacy.pinDiffers'));
-    s.set('pinHash', hashPin(one, newId()));
-    showNote(t('settings.privacy.pinSet'));
-  }
 
   @override
   Widget build(BuildContext context) => SettingsPage(
     t('settings.privacy.title'),
     (context, s) => [
-      A4Row(t('settings.privacy.lock'), icon: A4Icons.lock, sub: t('settings.privacy.lockSub'), on: s.pinHash != null, onTap: () => _lock(context, s)),
+      A4Row(t('settings.privacy.lock'), icon: A4Icons.lock, sub: t('settings.privacy.lockSub'), on: s.pinHash != null, onTap: () => s.pinHash == null ? choosePin(context) : dropPin(context)),
       foot(context, t('settings.privacy.lockFoot')),
-      A4Row(t('settings.incognito'), icon: A4Icons.glasses, sub: t('settings.incognitoSub'), on: s.incognito, onTap: () => s.set('incognito', !s.incognito)),
+      A4Row(t('settings.incognito'), icon: A4Icons.glasses, sub: t('settings.incognitoSub'), on: s.incognito, place: Place.focus, onTap: () => s.set('incognito', !s.incognito)),
       A4Row(
         t('settings.privacy.clear'),
         icon: A4Icons.history,
         sub: t('settings.privacy.clearSub'),
-        onTap: () async {
-          if (await confirm(
-            context,
-            title: t('settings.privacy.clearAsk'),
-            body: t('settings.privacy.clearBody'),
-            yes: t('common.clear'),
-            danger: true,
-          )) {
-            app.lib.clearSessions();
-            showNote(t('settings.privacy.cleared'));
-          }
-        },
+        onTap: () => holdTo(
+          context,
+          Place.holdReset,
+          title: t('settings.privacy.clearAsk'),
+          body: t('settings.privacy.clearBody'),
+          label: t('settings.privacy.clearHold'),
+          yes: t('common.clear'),
+          done: t('settings.privacy.cleared'),
+          run: app.lib.clearSessions,
+        ),
       ),
       Heading(t('settings.privacy.leavesHeading')),
       for (final (icon, what) in const [(A4Icons.libraryBig, 'books'), (A4Icons.globe, 'lookUp'), (A4Icons.search, 'dictionary'), (A4Icons.download, 'voices'), (A4Icons.refreshCw, 'sync')])

@@ -276,20 +276,18 @@ void main() {
     await end(t);
   });
 
-  testWidgets('cached narration has a button to clear it, and says when that is done', (t) async {
+  testWidgets('kept speech goes with one tap, and it says when that is done', (t) async {
     final clip = File(p.join(dir.path, 'speech', 'x', 'a.flac'))
       ..createSync(recursive: true)
       ..writeAsBytesSync(List.filled(3 << 20, 1));
     await show(t, const Material(child: StorageSettings()));
     await settle(t);
-    await t.tap(find.text('Clear'));
-    await settle(t);
-    await t.tap(find.text('Clear').last);
+    await t.tap(find.text('Free 3.0 MB'));
     await settle(t);
     expect(clip.existsSync(), isFalse);
-    expect(find.text('Cached narration is cleared'), findsOneWidget);
+    expect(find.textContaining('3.0 MB are free again'), findsOneWidget);
     await settle(t);
-    expect(find.text('Clear'), findsNothing);
+    expect(find.text('Free 3.0 MB'), findsNothing);
     expect(t.takeException(), isNull);
     await end(t);
   });

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' show ImageByteFormat;
@@ -20,7 +21,8 @@ import '../motion/style.dart';
 import '../ui/app.dart';
 import '../ui/book_stats_screen.dart';
 import '../ui/buddies.dart';
-import '../ui/about_screen.dart' show appVersion;
+import '../ui/about_screen.dart';
+import '../ui/pin.dart';
 import '../ui/item_actions.dart';
 import '../ui/language_page.dart';
 import '../data/open_library.dart';
@@ -34,7 +36,7 @@ import '../ui/splash.dart' show Opening;
 import '../ui/sync_screen.dart';
 import '../ui/tabs_screen.dart';
 import '../ui/voice_sheet.dart';
-import '../ui/widgets.dart' show openCard, openSheet;
+import '../ui/widgets.dart' show TimeOfDay, openCard, openSheet;
 import 'read.dart';
 import 'wait.dart';
 
@@ -280,6 +282,8 @@ void dressDemo(App app) {
   if (named.first != 'news') app.settings.note('newsSeen', appVersion);
   if (demoWelcome()) app.settings.note('welcomePage', int.tryParse(named.elementAtOrNull(1) ?? ''));
   app.settings.set('lang', Platform.environment['A4_LANG']);
+  // A4_GO=lock is the app behind the PIN 4711.
+  if (named.first == 'lock') keepPin(app.settings, '4711');
   for (final s in Species.values) {
     if (named.contains(s.name)) {
       app.settings
@@ -313,6 +317,44 @@ Future<void> demoShot(double at) async {
   if (demoOpening().$2.last == at) exit(0);
 }
 
+/// A device that has been read on for a while. The files are holes, so they take no room.
+void _fill(Library lib) {
+  void hole(String name, int mb) {
+    final f = File('${app.dir}/$name')..createSync(recursive: true);
+    f.openSync(mode: FileMode.append)
+      ..truncateSync(mb << 20)
+      ..closeSync();
+  }
+
+  hole('speech/demo/a.flac', 212);
+  hole('models/kokoro/model.onnx', 126);
+  for (final i in lib.everything) {
+    i.size = switch (i.kind) { Kind.audio => 210 + i.units, Kind.comic => 160, Kind.pdf => 48, _ => 3 } << 20;
+  }
+}
+
+/// A sync folder with a tablet in it that went on in three books, or one that is gone.
+Future<void> _shared(Library lib, {required bool lost}) async {
+  final d = Directory('${app.dir}/shared')..createSync(recursive: true);
+  app.settings
+    ..set('proPreview', true)
+    ..set('syncFolder', lost ? '${app.dir}/gone/shared' : d.path);
+  for (final id in const ['time', 'frank']) {
+    lib[id]!.place ??= {'page': 7, 's': 7, 'o': 0};
+  }
+  final all = app.sync.export(), when = DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch;
+  all['device'] = {'id': 'tab', 'name': 'tablet'};
+  all['tabs'] = <Object>[];
+  all['sessions'] = <Object>[];
+  all['saved'] = <Object>[];
+  all['items'] = [
+    for (final r in (all['items'] as List).cast<Map<String, dynamic>>())
+      if (const {'time': 209, 'frank': 11, 'pride': 32}[r['id']] case final unit?) {...r, 'unit': unit, 'progress': .8, 'moved': when, 'place': r['id'] == 'pride' ? {'ms': 22000000} : {'page': unit, 's': unit, 'o': 0}},
+  ];
+  File('${d.path}/tab.all4one.json').writeAsStringSync(jsonEncode(all));
+  await app.sync.run();
+}
+
 /// Opens the frame named in A4_GO, for taking pictures of it.
 Future<void> goDemo() async {
   final go = Platform.environment['A4_GO'] ?? '';
@@ -339,7 +381,28 @@ Future<void> goDemo() async {
     case 'listening':
       goTo(const ListeningSettings());
     case 'storage':
+      if (rest.contains('full')) _fill(lib);
       goTo(const StorageSettings());
+    case 'general':
+      goTo(const GeneralSettings());
+    case 'appearance':
+      goTo(const AppearanceSettings());
+    case 'privacy':
+      goTo(const PrivacySettings());
+    case 'help':
+      goTo(const HelpScreen());
+    case 'about':
+      goTo(const AboutScreen());
+    case 'licences':
+      goTo(const LicencesScreen());
+    case 'buddies':
+      goTo(const BuddySettings());
+    case 'family':
+      goTo(FamilyPage(Style.values.byName(rest.first)));
+    case 'reminder':
+      await pickTime(context, const TimeOfDay(hour: 20, minute: 0));
+    case 'pin':
+      unawaited(choosePin(context));
     case 'voice':
       await openSheet<void>(context, (_) => const VoiceSheet(), tall: true);
     case 'pack':
@@ -392,6 +455,7 @@ Future<void> goDemo() async {
       if (rest.contains('points')) Timer(const Duration(seconds: 25), () => app.packs.download(Pack.points));
       if (context.mounted) await openSound(context, app.player, along: true);
     case 'sync':
+      if (rest.isNotEmpty) await _shared(lib, lost: rest.contains('lost'));
       goTo(const SyncScreen());
     case 'ahead':
       final t = lib['time']!;

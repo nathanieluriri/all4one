@@ -79,17 +79,16 @@ class _GalleryState extends State<Gallery> {
                         child: Wrap(spacing: 8, runSpacing: 8, children: [for (final s in there) A4Chip(s.title, on: s == _family, onTap: () => setState(() => _family = s))]),
                       ),
                     Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Text(_family.line, style: T.bodyM.copyWith(color: context.c.text2))),
-                    Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text(t('motion.tryAs'), style: T.bodyS.copyWith(color: context.c.text3))),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                      child: Wrap(spacing: 8, runSpacing: 8, children: [
-                        A4Chip(t(_amber ? 'motion.listening' : 'motion.reading'), on: true, listen: _amber, onTap: () => setState(() => _amber = !_amber)),
-                        A4Chip(t(dark ? 'settings.theme.dark' : 'settings.theme.light'), onTap: () => setState(() => _dark = !dark)),
-                        A4Chip(strength.title, onTap: () => trial.value = (strength: Strength.values[(strength.index + 1) % 3], words: trial.value.words)),
-                        A4Chip(wordNames[lang] ?? 'English', onTap: () async {
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                      child: Wrap(spacing: 16, runSpacing: 10, children: [
+                        _Set(t('motion.set.colour'), A4Chip(t(_amber ? 'motion.listening' : 'motion.reading'), on: true, listen: _amber, onTap: () => setState(() => _amber = !_amber))),
+                        _Set(t('motion.set.theme'), A4Chip(t(dark ? 'settings.theme.dark' : 'settings.theme.light'), onTap: () => setState(() => _dark = !dark))),
+                        _Set(t('motion.set.strength'), A4Chip(strength.title, onTap: () => trial.value = (strength: Strength.values[(strength.index + 1) % 3], words: trial.value.words))),
+                        _Set(t('motion.set.language'), A4Chip(wordNames[lang] ?? 'English', onTap: () async {
                           final v = await pickOne(context, t('motion.words'), wordNames, lang);
                           if (v != null && mounted) trial.value = (strength: trial.value.strength, words: v);
-                        }),
+                        })),
                       ]),
                     ),
                     if (look.reduced) Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Text(lessMotion, style: T.bodyS.copyWith(color: context.c.text3))),
@@ -102,6 +101,15 @@ class _GalleryState extends State<Gallery> {
           );
         },
       );
+}
+
+/// A chip under what it changes.
+class _Set extends StatelessWidget {
+  const _Set(this.name, this.chip);
+  final String name;
+  final Widget chip;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text(name, style: T.labelM.copyWith(color: context.c.text3)), const SizedBox(height: 4), chip]);
 }
 
 String get lessMotion => t('motion.lessGallery');
