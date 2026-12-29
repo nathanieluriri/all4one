@@ -14,7 +14,9 @@ class SoapInk {
         body = role.box(c),
         paper = c.dark ? c.surface3 : Color.lerp(c.surface, role.box(c), .3)!,
         line = role.colors(c).line,
-        bare = role.colors(c).bare;
+        bare = role.colors(c).bare,
+        off = false;
+
   /// For what can't be used now.
   SoapInk.off(A4Colors c, this.role)
       : dark = c.dark,
@@ -22,9 +24,10 @@ class SoapInk {
         body = c.surface3,
         paper = c.dark ? c.surface2 : c.surface,
         line = c.track,
-        bare = c.track;
+        bare = c.track,
+        off = true;
   final FxRole role;
-  final bool dark;
+  final bool dark, off;
   final Color tint, body, paper, line, bare;
 }
 
@@ -194,7 +197,7 @@ abstract final class Soap {
     void rgb(Color c, double d) => put(c.r, c.g, c.b, d);
     final mid = f.center ?? bubs.first.at, n = bubs.length;
     put(t, 1 / dpr, ink.dark ? 1 : 0, f.walls ? 1 : 0);
-    rgb(ink.tint, f.lean);
+    rgb(ink.tint, ink.off ? .9 : f.lean);
     rgb(ink.body, f.solid);
     rgb(ink.paper, f.shadow);
     rgb(ink.line, f.star ? 1 : 0);
