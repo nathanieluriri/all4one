@@ -950,7 +950,7 @@ extension FxBig on Fx {
           ..cubicTo(b.dx + side * r * .12, b.dy + 28 * sc, b.dx + side * r * .6, b.dy + 10 * sc, b.dx, b.dy + 6.5 * sc)
           ..close(), p, lw: 1.3, light: Offset(-1.5 * wind, -2.1 * wind), line: p.ink);
       }
-    }, loud: true);
+    });
   }
 
   void _roller(Canvas c, Offset at, double w, double h, double band, double s) {
@@ -1005,7 +1005,7 @@ extension FxBig on Fx {
           ..drawArc(Rect.fromCircle(center: mid - Offset(rw / 2 + 5 * sc, 0), radius: rh * .7), 2.55, 1.15, false, pen(p.bare, 2 * g))
           ..drawArc(Rect.fromCircle(center: mid + Offset(rw / 2 + 5 * sc, 0), radius: rh * .66), -.55, 1.1, false, pen(p.bare, 2 * g));
       }
-    }, loud: true);
+    });
   }
 
   /// Steam that shoots out of both ends of a row of half width [halfW], with wedges at its corners.

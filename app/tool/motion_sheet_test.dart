@@ -90,6 +90,16 @@ void main() {
       }
     }
     const left = 150.0, gap = 6.0, head = 20.0;
+    if (double.tryParse(env['WIDE'] ?? '') case final wide?) {
+      final all = [...rows];
+      rows.clear();
+      for (final (name, pictures, size) in all) {
+        final n = ((wide - left) / (size.width + gap)).floor().clamp(1, 99);
+        for (var i = 0; i < pictures.length; i += n) {
+          rows.add((i == 0 ? name : '', pictures.skip(i).take(n).toList(), size));
+        }
+      }
+    }
     final wide = rows.map((r) => left + (r.$3.width + gap) * r.$2.length).reduce((a, b) => a > b ? a : b), high = rows.fold(0.0, (h, r) => h + r.$3.height + head + gap);
     final record = ui.PictureRecorder(), canvas = Canvas(record)..drawColor(const Color(0xFF3A3648), BlendMode.src);
     void say(String text, Offset at, double size) => (TextPainter(textDirection: TextDirection.ltr, text: TextSpan(text: text, style: TextStyle(fontFamily: 'Reddit Sans', fontSize: size, color: const Color(0xFFF2F1F6))))..layout(maxWidth: left - 12)).paint(canvas, at);

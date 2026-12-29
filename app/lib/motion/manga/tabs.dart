@@ -226,6 +226,7 @@ class _MangaTabsState extends State<MangaTabs> with FxControl {
       label: o.count == null ? o.label : '${o.label}, ${o.count}',
       selected: on,
       radius: 12,
+      gap: -3,
       onTap: () => _pick(i),
       onDown: (_) {
         _down = i;

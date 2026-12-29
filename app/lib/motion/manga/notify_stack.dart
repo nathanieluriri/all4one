@@ -205,6 +205,7 @@ class _MangaNotifyStackState extends State<MangaNotifyStack> with FxControl {
     _fly(f, r, way, r.at.size, end: const Size(132, 32), life: .46, arrive: .6);
     stage.later(.46 * .6, () {
       Haptic.tick();
+      if (!stage.strength.loud) f.puff(end, size: 14, n: 5, v: const Offset(4, -22), life: .5);
       f
         ..smokePlume(end, ang: -.78 + rnd(-.3, .3), startR: 4, len: 58, headR: 24, life: .48)
         ..sfx('bon', end + const Offset(0, -46), or: end + const Offset(0, 46), size: 88, rot: -.08, life: .55);
@@ -247,6 +248,7 @@ class _MangaNotifyStackState extends State<MangaNotifyStack> with FxControl {
         ..sfx('bon', sky + const Offset(0, 112), size: 136, rot: -.06, life: .62);
       for (var i = 0; i < n; i++) {
         final at = spotOf(i);
+        if (!stage.strength.loud) f.puff(at, size: 14, n: 5, v: (at - c) * .2, life: .55);
         f.smokePlume(at, ang: (at - c).direction, startR: 4, len: 58, headR: 30, life: .56);
       }
     });
@@ -262,9 +264,12 @@ class _MangaNotifyStackState extends State<MangaNotifyStack> with FxControl {
   void _fly(Fx f, _Row r, Offset Function(double u) way, Size size, {required Size end, double from = 1, double life = _flight, double arrive = _arrive, double bank = .56, bool land = false}) {
     final c = context.c, p = r.role.colors(c), scale = MediaQuery.textScalerOf(context), fill = c.dark ? c.surface3 : c.surface, ink = mangaInk(c, p);
     final text = TextPainter(textDirection: TextDirection.ltr, textScaler: scale, maxLines: 3, ellipsis: '…', text: TextSpan(text: r.note.text, style: T.bodyM.copyWith(color: c.text, fontWeight: FontWeight.w600)))..layout(maxWidth: max(20, size.width - 60));
+    // Nothing blows it up when it is calm, so it gets smaller until it is gone.
+    final whole = land || stage.strength.loud;
     f.add(life * arrive, (canvas, k, t) {
       final (:at, :lean) = flight(way, k, bank: bank, levelStart: !land, levelEnd: land);
-      final s = lerp(from, 1, out(clamp01(k / .42))), w = lerp(size.width, end.width, out(k)) * s, h = lerp(size.height, end.height, out(k)) * s;
+      final s = lerp(from, 1, out(clamp01(k / .42))) * (whole ? 1 : fall(k, .5)), w = lerp(size.width, end.width, out(k)) * s, h = lerp(size.height, end.height, out(k)) * s;
+      if (s < .05) return;
       final box = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: w, height: h), Radius.circular(12 * s));
       canvas
         ..translate(at.dx, at.dy)

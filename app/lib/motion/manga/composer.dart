@@ -142,20 +142,20 @@ class _MangaComposerState extends State<MangaComposer> with FxControl {
   }
 
   void _send() {
-    final at = _spot, corner = spot, tones = colors;
+    final at = _spot, corner = spot, tones = colors, face = (role.main(context.c), role.onMain(context.c));
     d.onSubmit?.call(d.controller.text);
     _was = d.controller.text;
     if (at == null || corner == null) return;
     // An empty field is lower than a full one, so the button may have moved.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final now = mounted ? _spot : null, edge = spot;
-      now == null || edge == null ? _launch(at, corner + at, tones) : _launch(now, edge + now, tones);
+      now == null || edge == null ? _launch(at, corner + at, tones, face) : _launch(now, edge + now, tones, face);
     });
     WidgetsBinding.instance.scheduleFrame();
   }
 
   /// [at] is the button in the field, [here] in the app: what flies belongs to the page and not to the field.
-  void _launch(Offset at, Offset here, FxColors tones) {
+  void _launch(Offset at, Offset here, FxColors tones, (Color, Color) face) {
     Haptic.beat();
     final power = strike();
     if (power == 0) return;
@@ -171,6 +171,9 @@ class _MangaComposerState extends State<MangaComposer> with FxControl {
     _bar.x = .9;
     wake();
     sky.ignitionFlare(here + const Offset(0, 2), r: 80, life: .2);
+    // Calm has no beam to ride on: the button itself hops up and is back sooner.
+    final loud = stage.strength.loud;
+    final (fill, sign) = face;
     stage.later(.11, () {
       if (mounted && go == _go) {
         setState(() => _step = _Stage.gone);
@@ -179,13 +182,24 @@ class _MangaComposerState extends State<MangaComposer> with FxControl {
       }
       Haptic.beat();
       if (!stage.still && stage.strength.loud) stage.hits.value = Hit(here - const Offset(0, 60), power);
+      if (!loud) {
+        sky.add(.26, (c, k, t) {
+          c
+            ..translate(here.dx, here.dy - 62 * out(k))
+            ..scale(fall(k, .3) * (1 - .2 * k), fall(k, .3) * (1 + .5 * (1 - k)));
+          if (k > .97) return;
+          c.drawCircle(Offset.zero, _socket / 2 - 1, flat(fill));
+          _arrow(c, sign);
+        });
+        sky.puff(here + const Offset(0, 10), size: 10, n: 4, v: const Offset(0, 10), life: .4);
+      }
       sky.beamJet(here, height: 146, width: 34, life: .46);
       for (final (x, dir) in const [(-58.0, -2.55), (58.0, -.59)]) {
         sky.yutaponCubes(here + Offset(x, -72), n: 3, speed: 165, size: 12.5, life: .56, grav: 140, spread: 34, dir: dir, arc: 1.45, focal: 165);
       }
       sky.sfx('doon', here + const Offset(-18, -206), or: here + const Offset(-116, -96), size: 144, rot: -.05, life: .56);
     });
-    stage.later(.56, () {
+    stage.later(loud ? .56 : .34, () {
       if (mounted && go == _go) {
         setState(() => _step = _Stage.rest);
         _down.x = _down.to = 0;
@@ -291,13 +305,15 @@ class _MangaComposerState extends State<MangaComposer> with FxControl {
     }
     canvas.drawCircle(Offset.zero, r, flat(lit ? p.ink : role.main(c)));
     if (lit) canvas.drawCircle(Offset.zero, r - 1, pen(p.fill, 2));
-    canvas.drawPath(
-        Path()
-          ..moveTo(0, 8)
-          ..lineTo(0, -8)
-          ..moveTo(-7, -1.4)
-          ..lineTo(0, -8.4)
-          ..lineTo(7, -1.4),
-        pen(lit ? p.fill : role.onMain(c), 3.2));
+    _arrow(canvas, lit ? p.fill : role.onMain(c));
   }
+
+  static void _arrow(Canvas c, Color tone) => c.drawPath(
+      Path()
+        ..moveTo(0, 8)
+        ..lineTo(0, -8)
+        ..moveTo(-7, -1.4)
+        ..lineTo(0, -8.4)
+        ..lineTo(7, -1.4),
+      pen(tone, 3.2));
 }

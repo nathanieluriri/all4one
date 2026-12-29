@@ -100,7 +100,8 @@ class _MangaSegmentedState extends State<MangaSegmented> with FxControl {
       front.sized(by / power).puff(heel + Offset(0, side * 11), size: 7.5, n: 3, v: Offset(-dir * 40, side * 12), life: .3);
     }
     final word = power >= 1 && freshWord();
-    if (word && !far) front.sfx('shun', b.center + Offset(-dir * 8, -42), or: b.center + const Offset(0, 42), size: 74, rot: -.1 * dir, life: .5);
+    // On a long way the word of the brakes takes its place.
+    if (word) front.sfx('shun', (far ? (a.center + b.center) / 2 : b.center) + Offset(-dir * 8, -42), or: b.center + const Offset(0, 42), size: 74, rot: -.1 * dir, life: .5);
     after(.07, () {
       if (run != _run) return;
       setState(() => _dash = 0);
@@ -126,7 +127,7 @@ class _MangaSegmentedState extends State<MangaSegmented> with FxControl {
     if (!far && !stage.strength.loud) return f.puff(heel, size: 6, v: Offset(-dir * 24, -4), life: .4);
     f.brakeDust(heel, dir: dir, size: far ? .95 : .62, life: far ? .38 : .32);
     f.yutaponCubes(Offset(b.center.dx + dir * (b.width * .48 + 8), b.center.dy), n: far ? 4 : 2, speed: 175, size: far ? 9.5 : 7, life: .5, grav: 240, spread: 22, dir: dir > 0 ? -.4 : pi + .4, arc: 1.3, focal: 155);
-    if (word && far) f.sfx('kyu', b.center + Offset(dir * 6, -46), or: b.center + Offset(dir * 6, 46), size: 88, rot: .08 * dir, life: .6);
+    if (word && far) after(.08, () => f.sfx('kyu', b.center + Offset(dir * 6, -46), or: b.center + Offset(dir * 6, 46), size: 88, rot: .08 * dir, life: .6));
     after(.2, () {
       front.kira(Offset(b.center.dx + b.width * .4, b.top - 1), r: far ? 12 : 9, life: .55);
       if (far) after(.06, () => front.kira(Offset(b.center.dx + b.width * .52, b.top - 11), r: 7, life: .5));

@@ -298,7 +298,8 @@ class _MangaSortableState extends State<MangaSortable> with FxControl {
       ..mechaExhaust(mid, halfW: s.width / 2 - 2 - max(0, 62 - room), halfH: _h * .36, life: .42)
       ..yutaponCubes(mid - Offset(0, _h * .62), n: 4, speed: 165, size: 12, life: .5, grav: 240, spread: s.width * .24, dir: -1.55, arc: 1.4, focal: 175)
       ..yutaponCubes(mid + Offset(0, _h * .62), n: 5, speed: 150, size: 12, life: .5, grav: 260, spread: s.width * .26, dir: 1.55, arc: 1.4, focal: 175)
-      ..sfx('gachan', mid + Offset(s.width * .2, -_h / 2 - 42), or: mid + Offset(s.width * .2, _h / 2 + 42), size: 146, rot: -.07, life: .46);
+      // Over the whole list, since every row of it is there to be read.
+      ..sfx('gachan', Offset(s.width * .7, -40), or: Offset(s.width * .7, s.height + 40), size: 146, rot: -.07, life: .46);
     after(.34, () {
       final x = min(12.0, room);
       front

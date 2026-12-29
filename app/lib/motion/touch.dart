@@ -10,7 +10,7 @@ import 'stage.dart';
 /// Makes [child] a button without giving it a look: finger, mouse, keyboard, focus ring and screen reader. The action
 /// runs first and at once; [onDown], [onUp] and [onCancel] are for the drawing. The box that takes the finger never changes.
 class Touch extends StatefulWidget {
-  const Touch({super.key, required this.child, this.onTap, this.onDown, this.onUp, this.onCancel, this.onLongPress, this.label, this.tip, this.selected, this.toggled, this.radius = 0, this.ring, this.button = true});
+  const Touch({super.key, required this.child, this.onTap, this.onDown, this.onUp, this.onCancel, this.onLongPress, this.label, this.tip, this.selected, this.toggled, this.radius = 0, this.ring, this.gap = 4, this.button = true});
   final Widget child;
 
   /// What it does. Null switches it off.
@@ -27,6 +27,9 @@ class Touch extends StatefulWidget {
   final bool? selected, toggled;
   final double radius;
   final Color? ring;
+
+  /// How far the focus ring stands off the box, less than nothing where something would cut it off.
+  final double gap;
   final bool button;
   @override
   State<Touch> createState() => _TouchState();
@@ -65,7 +68,7 @@ class _TouchState extends State<Touch> {
         onTapCancel: on ? widget.onCancel : null,
         onTap: on ? _fire : null,
         onLongPress: widget.onLongPress,
-        child: CustomPaint(foregroundPainter: _ring && on ? _Ring(widget.ring ?? context.c.accent, widget.radius) : null, child: ExcludeSemantics(excluding: widget.label != null, child: widget.child)),
+        child: CustomPaint(foregroundPainter: _ring && on ? _Ring(widget.ring ?? context.c.accent, widget.radius, widget.gap) : null, child: ExcludeSemantics(excluding: widget.label != null, child: widget.child)),
       ),
     );
     if (widget.tip != null) w = Tooltip(message: widget.tip!, waitDuration: const Duration(milliseconds: 500), excludeFromSemantics: true, child: w);
@@ -74,13 +77,13 @@ class _TouchState extends State<Touch> {
 }
 
 class _Ring extends CustomPainter {
-  _Ring(this.color, this.radius);
+  _Ring(this.color, this.radius, this.gap);
   final Color color;
-  final double radius;
+  final double radius, gap;
   @override
-  void paint(Canvas c, Size size) => c.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)).inflate(4), pen(color, 2.5));
+  void paint(Canvas c, Size size) => c.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)).inflate(gap), pen(color, 2.5));
   @override
-  bool shouldRepaint(_Ring old) => old.color != color || old.radius != radius;
+  bool shouldRepaint(_Ring old) => old.color != color || old.radius != radius || old.gap != gap;
 }
 
 /// Tells what lies in a pressed row that a finger is on it, so that a switch can wind up.

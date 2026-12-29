@@ -548,8 +548,8 @@ mixin FxControl<W extends StatefulWidget> on State<W> {
   /// False while it is scrolled out of its list, cut off or put away: then nothing is thrown or shouted by it.
   bool get seen {
     final b = mounted && !_out ? context.findRenderObject() : null;
-    if (b is! RenderBox || !b.attached || !b.hasSize) return false;
-    if (b.size.isEmpty) return true;
+    // One that is gone may still say goodbye.
+    if (b is! RenderBox || !b.attached || !b.hasSize || b.size.isEmpty) return true;
     RenderObject from = b;
     var left = Offset.zero & b.size;
     final wide = min(left.width / 2, 20), high = min(left.height / 2, 20);
