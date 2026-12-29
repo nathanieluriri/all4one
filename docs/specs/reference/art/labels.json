@@ -1,0 +1,1352 @@
+[
+ {
+  "control": "launch",
+  "piece": "launch/sheet",
+  "size": [
+   1500,
+   924
+  ],
+  "role": "title",
+  "text": "LAUNCH",
+  "meaning": "Launch (panel name)",
+  "rect": [
+   147,
+   38,
+   109,
+   27
+  ],
+  "room": [
+   143,
+   34,
+   117,
+   40
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 27,
+  "painted_colour": "ECE4D5",
+  "underline": null
+ },
+ {
+  "control": "launch",
+  "piece": "launch/sheet",
+  "size": [
+   1500,
+   924
+  ],
+  "role": "number",
+  "text": "PNL-01",
+  "meaning": "Panel 1",
+  "rect": [
+   1253,
+   34,
+   98,
+   27
+  ],
+  "room": [
+   1244,
+   29,
+   111,
+   40
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 27,
+  "painted_colour": "EDE5D5",
+  "underline": [
+   1253,
+   68,
+   98,
+   7
+  ]
+ },
+ {
+  "control": "launch",
+  "piece": "launch/sheet",
+  "size": [
+   1500,
+   924
+  ],
+  "role": "stamp",
+  "text": "発射",
+  "meaning": "Launch, fire (stamp)",
+  "rect": [
+   136,
+   779,
+   74,
+   36
+  ],
+  "room": [
+   133,
+   778,
+   78,
+   53
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 26,
+  "painted_colour": "F0E4D3",
+  "underline": [
+   137,
+   819,
+   73,
+   8
+  ]
+ },
+ {
+  "control": "dial",
+  "piece": "dial/sheet",
+  "size": [
+   1500,
+   913
+  ],
+  "role": "title",
+  "text": "OUTPUT GAIN",
+  "meaning": "Output gain (panel name)",
+  "rect": [
+   134,
+   31,
+   165,
+   23
+  ],
+  "room": [
+   123,
+   26,
+   195,
+   32
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 23,
+  "painted_colour": "E1D7CA",
+  "underline": null
+ },
+ {
+  "control": "dial",
+  "piece": "dial/sheet",
+  "size": [
+   1500,
+   913
+  ],
+  "role": "number",
+  "text": "PNL-14",
+  "meaning": "Panel 14",
+  "rect": [
+   1279,
+   31,
+   96,
+   25
+  ],
+  "room": [
+   1245,
+   25,
+   136,
+   44
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 25,
+  "painted_colour": "E7D9CB",
+  "underline": [
+   1278,
+   63,
+   97,
+   7
+  ]
+ },
+ {
+  "control": "dial",
+  "piece": "dial/sheet",
+  "size": [
+   1500,
+   913
+  ],
+  "role": "stamp",
+  "text": "出力",
+  "meaning": "Output, power (stamp)",
+  "rect": [
+   134,
+   764,
+   59,
+   32
+  ],
+  "room": [
+   127,
+   762,
+   76,
+   54
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 23,
+  "painted_colour": "E0D5C7",
+  "underline": [
+   130,
+   802,
+   66,
+   8
+  ]
+ },
+ {
+  "control": "checklist",
+  "piece": "checklist/sheet",
+  "size": [
+   1500,
+   958
+  ],
+  "role": "title",
+  "text": "PRE-LAUNCH CHECK",
+  "meaning": "Pre-launch check (panel name)",
+  "rect": [
+   115,
+   65,
+   249,
+   25
+  ],
+  "room": [
+   110,
+   63,
+   269,
+   32
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 25,
+  "painted_colour": "E0D8CD",
+  "underline": null
+ },
+ {
+  "control": "checklist",
+  "piece": "checklist/sheet",
+  "size": [
+   1500,
+   958
+  ],
+  "role": "number",
+  "text": "PNL-08",
+  "meaning": "Panel 8",
+  "rect": [
+   1293,
+   66,
+   97,
+   26
+  ],
+  "room": [
+   1283,
+   62,
+   111,
+   44
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 26,
+  "painted_colour": "E3DBCF",
+  "underline": [
+   1298,
+   100,
+   91,
+   7
+  ]
+ },
+ {
+  "control": "checklist",
+  "piece": "checklist/sheet",
+  "size": [
+   1500,
+   958
+  ],
+  "role": "stamp",
+  "text": "点検",
+  "meaning": "Inspection (stamp)",
+  "rect": [
+   114,
+   842,
+   63,
+   30
+  ],
+  "room": [
+   108,
+   842,
+   69,
+   35
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 22,
+  "painted_colour": "E2D8CA",
+  "underline": [
+   114,
+   877,
+   63,
+   6
+  ]
+ },
+ {
+  "control": "lock",
+  "piece": "lock/sheet",
+  "size": [
+   1500,
+   918
+  ],
+  "role": "title",
+  "text": "SAFETY LOCK",
+  "meaning": "Safety lock (panel name)",
+  "rect": [
+   148,
+   49,
+   157,
+   23
+  ],
+  "room": [
+   135,
+   44,
+   184,
+   32
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 23,
+  "painted_colour": "E3DED2",
+  "underline": null
+ },
+ {
+  "control": "lock",
+  "piece": "lock/sheet",
+  "size": [
+   1500,
+   918
+  ],
+  "role": "number",
+  "text": "PNL-03",
+  "meaning": "Panel 3",
+  "rect": [
+   1246,
+   49,
+   103,
+   24
+  ],
+  "room": [
+   1187,
+   44,
+   178,
+   34
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 24,
+  "painted_colour": "E6DDD1",
+  "underline": null
+ },
+ {
+  "control": "lock",
+  "piece": "lock/sheet",
+  "size": [
+   1500,
+   918
+  ],
+  "role": "stamp",
+  "text": "安全",
+  "meaning": "Safety (stamp)",
+  "rect": [
+   148,
+   805,
+   69,
+   35
+  ],
+  "room": [
+   134,
+   804,
+   109,
+   41
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 25,
+  "painted_colour": "E9DECF",
+  "underline": null
+ },
+ {
+  "control": "mode",
+  "piece": "mode/sheet",
+  "size": [
+   1500,
+   922
+  ],
+  "role": "title",
+  "text": "DRIVE MODE",
+  "meaning": "Drive mode (panel name)",
+  "rect": [
+   137,
+   47,
+   170,
+   23
+  ],
+  "room": [
+   135,
+   45,
+   183,
+   28
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 23,
+  "painted_colour": "EDE3D4",
+  "underline": null
+ },
+ {
+  "control": "mode",
+  "piece": "mode/sheet",
+  "size": [
+   1500,
+   922
+  ],
+  "role": "number",
+  "text": "PNL-07",
+  "meaning": "Panel 7",
+  "rect": [
+   1295,
+   27,
+   109,
+   26
+  ],
+  "room": [
+   1196,
+   22,
+   245,
+   47
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 26,
+  "painted_colour": "F1E6D3",
+  "underline": [
+   1295,
+   60,
+   108,
+   7
+  ]
+ },
+ {
+  "control": "mode",
+  "piece": "mode/sheet",
+  "size": [
+   1500,
+   922
+  ],
+  "role": "stamp",
+  "text": "駆動",
+  "meaning": "Drive (stamp)",
+  "rect": [
+   131,
+   788,
+   75,
+   34
+  ],
+  "room": [
+   122,
+   788,
+   84,
+   54
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 24,
+  "painted_colour": "F0E4D1",
+  "underline": [
+   131,
+   828,
+   75,
+   8
+  ]
+ },
+ {
+  "control": "alert",
+  "piece": "alert/sheet",
+  "size": [
+   1500,
+   955
+  ],
+  "role": "title",
+  "text": "ALERT",
+  "meaning": "Alert (panel name)",
+  "rect": [
+   127,
+   75,
+   97,
+   28
+  ],
+  "room": [
+   121,
+   73,
+   130,
+   35
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 28,
+  "painted_colour": "E8DFCE",
+  "underline": null
+ },
+ {
+  "control": "alert",
+  "piece": "alert/sheet",
+  "size": [
+   1500,
+   955
+  ],
+  "role": "number",
+  "text": "PNL-06",
+  "meaning": "Panel 6",
+  "rect": [
+   1281,
+   79,
+   101,
+   25
+  ],
+  "room": [
+   1252,
+   74,
+   135,
+   34
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 25,
+  "painted_colour": "E7DECF",
+  "underline": null
+ },
+ {
+  "control": "alert",
+  "piece": "alert/sheet",
+  "size": [
+   1500,
+   955
+  ],
+  "role": "stamp",
+  "text": "警報",
+  "meaning": "Alarm, warning (stamp)",
+  "rect": [
+   129,
+   786,
+   71,
+   36
+  ],
+  "room": [
+   126,
+   782,
+   78,
+   58
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 26,
+  "painted_colour": "E1DBCD",
+  "underline": null
+ },
+ {
+  "control": "tabs",
+  "piece": "tabs/sheet",
+  "size": [
+   1500,
+   939
+  ],
+  "role": "title",
+  "text": "MONITOR SELECT",
+  "meaning": "Monitor select (panel name)",
+  "rect": [
+   127,
+   40,
+   214,
+   25
+  ],
+  "room": [
+   115,
+   35,
+   235,
+   30
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 25,
+  "painted_colour": "E5DBCD",
+  "underline": null
+ },
+ {
+  "control": "tabs",
+  "piece": "tabs/sheet",
+  "size": [
+   1500,
+   939
+  ],
+  "role": "number",
+  "text": "PNL-09",
+  "meaning": "Panel 9",
+  "rect": [
+   1297,
+   28,
+   105,
+   27
+  ],
+  "room": [
+   1268,
+   26,
+   136,
+   41
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 27,
+  "painted_colour": "E7DBCB",
+  "underline": [
+   1297,
+   61,
+   105,
+   7
+  ]
+ },
+ {
+  "control": "tabs",
+  "piece": "tabs/sheet",
+  "size": [
+   1500,
+   939
+  ],
+  "role": "stamp",
+  "text": "映像",
+  "meaning": "Picture, video (stamp)",
+  "rect": [
+   126,
+   799,
+   68,
+   33
+  ],
+  "room": [
+   121,
+   797,
+   75,
+   55
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 24,
+  "painted_colour": "E5D9C9",
+  "underline": [
+   125,
+   837,
+   69,
+   7
+  ]
+ },
+ {
+  "control": "loading",
+  "piece": "loading/sheet",
+  "size": [
+   1600,
+   467
+  ],
+  "role": "title",
+  "text": "SYSTEM LOAD",
+  "meaning": "System load (panel name)",
+  "rect": [
+   128,
+   45,
+   173,
+   22
+  ],
+  "room": [
+   112,
+   44,
+   200,
+   26
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 22,
+  "painted_colour": "D9D8CF",
+  "underline": null
+ },
+ {
+  "control": "loading",
+  "piece": "loading/sheet",
+  "size": [
+   1600,
+   467
+  ],
+  "role": "number",
+  "text": "PNL-05",
+  "meaning": "Panel 5",
+  "rect": [
+   1376,
+   45,
+   96,
+   24
+  ],
+  "room": [
+   1356,
+   42,
+   128,
+   30
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 24,
+  "painted_colour": "DCD9CF",
+  "underline": null
+ },
+ {
+  "control": "loading",
+  "piece": "loading/sheet",
+  "size": [
+   1600,
+   467
+  ],
+  "role": "stamp",
+  "text": "起動",
+  "meaning": "Start up, boot (stamp)",
+  "rect": [
+   125,
+   351,
+   59,
+   30
+  ],
+  "room": [
+   116,
+   348,
+   71,
+   46
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 22,
+  "painted_colour": "DCD9CF",
+  "underline": null
+ },
+ {
+  "control": "stepper",
+  "piece": "stepper/sheet",
+  "size": [
+   1500,
+   423
+  ],
+  "role": "title",
+  "text": "ACTIVE TIME",
+  "meaning": "Active time (panel name)",
+  "rect": [
+   133,
+   46,
+   144,
+   20
+  ],
+  "room": [
+   126,
+   46,
+   168,
+   24
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 20,
+  "painted_colour": "DFDFD6",
+  "underline": null
+ },
+ {
+  "control": "stepper",
+  "piece": "stepper/sheet",
+  "size": [
+   1500,
+   423
+  ],
+  "role": "number",
+  "text": "PNL-12",
+  "meaning": "Panel 12",
+  "rect": [
+   1163,
+   28,
+   92,
+   23
+  ],
+  "room": [
+   1146,
+   19,
+   123,
+   50
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 23,
+  "painted_colour": "E0DDD3",
+  "underline": [
+   1163,
+   56,
+   93,
+   7
+  ]
+ },
+ {
+  "control": "stepper",
+  "piece": "stepper/sheet",
+  "size": [
+   1500,
+   423
+  ],
+  "role": "stamp",
+  "text": "活動",
+  "meaning": "Activity (stamp)",
+  "rect": [
+   109,
+   326,
+   52,
+   26
+  ],
+  "room": [
+   103,
+   324,
+   59,
+   36
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 19,
+  "painted_colour": "DFDDD4",
+  "underline": [
+   109,
+   355,
+   53,
+   3
+  ]
+ },
+ {
+  "control": "input",
+  "piece": "input/sheet",
+  "size": [
+   1500,
+   451
+  ],
+  "role": "title",
+  "text": "CALLSIGN",
+  "meaning": "Callsign, the name used on the radio (panel name)",
+  "rect": [
+   145,
+   37,
+   124,
+   23
+  ],
+  "room": [
+   128,
+   37,
+   165,
+   27
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 23,
+  "painted_colour": "E5E1D5",
+  "underline": null
+ },
+ {
+  "control": "input",
+  "piece": "input/sheet",
+  "size": [
+   1500,
+   451
+  ],
+  "role": "number",
+  "text": "PNL-10",
+  "meaning": "Panel 10",
+  "rect": [
+   1277,
+   49,
+   82,
+   22
+  ],
+  "room": [
+   1264,
+   49,
+   101,
+   35
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 22,
+  "painted_colour": "E7E2D6",
+  "underline": [
+   1277,
+   75,
+   83,
+   6
+  ]
+ },
+ {
+  "control": "input",
+  "piece": "input/sheet",
+  "size": [
+   1500,
+   451
+  ],
+  "role": "stamp",
+  "text": "識別",
+  "meaning": "Identification (stamp)",
+  "rect": [
+   117,
+   349,
+   60,
+   29
+  ],
+  "room": [
+   105,
+   348,
+   81,
+   38
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 21,
+  "painted_colour": "E4DED2",
+  "underline": [
+   117,
+   382,
+   61,
+   6
+  ]
+ },
+ {
+  "control": "agent",
+  "piece": "agent/base",
+  "size": [
+   1500,
+   533
+  ],
+  "role": "title",
+  "text": "AGENT",
+  "meaning": "Agent (panel name)",
+  "rect": [
+   155,
+   154,
+   140,
+   36
+  ],
+  "room": [
+   144,
+   147,
+   162,
+   63
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 36,
+  "painted_colour": "F3E3D0",
+  "underline": [
+   158,
+   199,
+   134,
+   9
+  ]
+ },
+ {
+  "control": "agent",
+  "piece": "agent/base",
+  "size": [
+   1500,
+   533
+  ],
+  "role": "number",
+  "text": "PNL-15",
+  "meaning": "Panel 15",
+  "rect": [
+   1213,
+   155,
+   145,
+   36
+  ],
+  "room": [
+   1188,
+   147,
+   184,
+   64
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 36,
+  "painted_colour": "F5E4D1",
+  "underline": [
+   1213,
+   199,
+   144,
+   9
+  ]
+ },
+ {
+  "control": "launch",
+  "piece": "launch/caution",
+  "size": [
+   520,
+   153
+  ],
+  "role": "plate",
+  "text": "CAUTION",
+  "meaning": "Caution",
+  "rect": [
+   89,
+   44,
+   212,
+   45
+  ],
+  "room": [
+   83,
+   31,
+   343,
+   78
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 45,
+  "painted_colour": "A50E0B",
+  "underline": [
+   89,
+   99,
+   210,
+   13
+  ]
+ },
+ {
+  "control": "launch",
+  "piece": "launch/caution",
+  "size": [
+   520,
+   153
+  ],
+  "role": "divider",
+  "text": "|",
+  "meaning": "divider between the two words",
+  "rect": [
+   325,
+   39,
+   5,
+   75
+  ],
+  "room": [
+   325,
+   39,
+   5,
+   75
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 75,
+  "painted_colour": "690D07",
+  "underline": null
+ },
+ {
+  "control": "launch",
+  "piece": "launch/caution",
+  "size": [
+   520,
+   153
+  ],
+  "role": "plate",
+  "text": "危険",
+  "meaning": "Danger",
+  "rect": [
+   351,
+   49,
+   96,
+   56
+  ],
+  "room": [
+   207,
+   49,
+   247,
+   56
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 40,
+  "painted_colour": "A00F0B",
+  "underline": null
+ },
+ {
+  "control": "dial",
+  "piece": "dial/tag",
+  "size": [
+   264,
+   121
+  ],
+  "role": "number",
+  "text": "PNL-14",
+  "meaning": "Panel 14",
+  "rect": [
+   39,
+   38,
+   134,
+   33
+  ],
+  "room": [
+   31,
+   38,
+   150,
+   53
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 33,
+  "painted_colour": "E6D2BE",
+  "underline": [
+   39,
+   81,
+   134,
+   9
+  ]
+ },
+ {
+  "control": "dial",
+  "piece": "dial/pod",
+  "size": [
+   631,
+   610
+  ],
+  "role": "scale",
+  "text": "MIN",
+  "meaning": "Minimum",
+  "rect": [
+   117,
+   386,
+   57,
+   30
+  ],
+  "room": [
+   115,
+   379,
+   68,
+   39
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 30,
+  "painted_colour": "EBD4C1",
+  "underline": null
+ },
+ {
+  "control": "dial",
+  "piece": "dial/pod",
+  "size": [
+   631,
+   610
+  ],
+  "role": "scale",
+  "text": "MAX",
+  "meaning": "Maximum",
+  "rect": [
+   464,
+   384,
+   64,
+   31
+  ],
+  "room": [
+   464,
+   384,
+   64,
+   31
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 31,
+  "painted_colour": "E8D3C3",
+  "underline": null
+ },
+ {
+  "control": "lock",
+  "piece": "lock/lock",
+  "size": [
+   760,
+   750
+  ],
+  "role": "side",
+  "text": "LOCK",
+  "meaning": "Locked, held",
+  "rect": [
+   31,
+   282,
+   103,
+   43
+  ],
+  "room": [
+   21,
+   270,
+   115,
+   71
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 43,
+  "painted_colour": "EDDBBF",
+  "underline": null
+ },
+ {
+  "control": "lock",
+  "piece": "lock/lock",
+  "size": [
+   760,
+   750
+  ],
+  "role": "side",
+  "text": "RELEASE",
+  "meaning": "Released, let go",
+  "rect": [
+   555,
+   282,
+   168,
+   42
+  ],
+  "room": [
+   550,
+   262,
+   188,
+   78
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 42,
+  "painted_colour": "EDDCC2",
+  "underline": null
+ },
+ {
+  "control": "lock",
+  "piece": "lock/release",
+  "size": [
+   760,
+   750
+  ],
+  "role": "side",
+  "text": "LOCK",
+  "meaning": "Locked, held",
+  "rect": [
+   59,
+   280,
+   126,
+   45
+  ],
+  "room": [
+   25,
+   260,
+   179,
+   80
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 45,
+  "painted_colour": "EFDCC0",
+  "underline": null
+ },
+ {
+  "control": "lock",
+  "piece": "lock/release",
+  "size": [
+   760,
+   750
+  ],
+  "role": "side",
+  "text": "RELEASE",
+  "meaning": "Released, let go",
+  "rect": [
+   607,
+   281,
+   130,
+   43
+  ],
+  "room": [
+   607,
+   261,
+   133,
+   63
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 43,
+  "painted_colour": "EDDBC2",
+  "underline": null
+ },
+ {
+  "control": "input",
+  "piece": "input/field",
+  "size": [
+   998,
+   308
+  ],
+  "role": "caption",
+  "text": "ID",
+  "meaning": "Identifier, above the character count",
+  "rect": [
+   832,
+   104,
+   33,
+   31
+  ],
+  "room": [
+   813,
+   103,
+   67,
+   33
+  ],
+  "rotation": 0,
+  "align": "center",
+  "letter_height": 31,
+  "painted_colour": "282A2D",
+  "underline": null
+ },
+ {
+  "control": "toggle",
+  "piece": "hose/track-0",
+  "size": [
+   560,
+   147
+  ],
+  "role": "state",
+  "text": "ON",
+  "meaning": "On",
+  "rect": [
+   57,
+   46,
+   99,
+   56
+  ],
+  "room": [
+   50,
+   39,
+   250,
+   71
+  ],
+  "rotation": 0,
+  "align": "left",
+  "letter_height": 56,
+  "painted_colour": "FBDDA1",
+  "underline": null
+ },
+ {
+  "control": "toggle",
+  "piece": "hose/track-1",
+  "size": [
+   560,
+   149
+  ],
+  "role": "state",
+  "text": "OFF",
+  "meaning": "Off",
+  "rect": [
+   378,
+   46,
+   125,
+   58
+  ],
+  "room": [
+   301,
+   39,
+   208,
+   73
+  ],
+  "rotation": 0,
+  "align": "right",
+  "letter_height": 58,
+  "painted_colour": "FDE1A9",
+  "underline": null
+ }
+]

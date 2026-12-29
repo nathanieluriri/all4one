@@ -1,0 +1,12 @@
+{
+  "tokens": {
+    "night": {"canvas":"0B0A0F","surface":"121118","surface2":"18171F","surface3":"211F2A","text":"F2F1F6","text2":"B4B1C2","text3":"8A8699","accent":"A98BFF","onAccent":"1E1640","accentBox":"2F1D66","onAccentBox":"E4DBFF","lineStrong":"3D3A4B","track":"625E74","error":"FF7A7A","success":"5BD69B","listen":"FFC15C","listenBox":"3A2604","onListenBox":"FFD58A","listenBand":"20170A"},
+    "day": {"canvas":"F8F7FB","surface":"FFFFFF","surface2":"F2F1F6","surface3":"E9E7EF","text":"121118","text2":"3D3A4B","text3":"5E5A70","accent":"6E48DB","onAccent":"FFFFFF","accentBox":"E4DBFF","onAccentBox":"2F1D66","lineStrong":"B4B1C2","track":"8A8699","error":"D93A40","success":"1F9A62","listen":"F5A524","listenBox":"FFD58A","onListenBox":"3A2604","listenBand":"FBE8C8"}
+  },
+  "effects": {
+    "read":   {"night":{"fill":"F2F1F6","shade":"A98BFF","deep":"6E48DB","line":"2F1D66","accent":"C9B5FF","ink":"1E1640","word":["F2F1F6","6E48DB"]}, "day":{"fill":"FFFFFF","shade":"D3C4FF","deep":"A98BFF","line":"4A2BA8","accent":"6E48DB","ink":"1E1640","word":["1E1640","FFFFFF"]}},
+    "listen": {"night":{"fill":"FFF6E3","shade":"FFC15C","deep":"C47F17","line":"3A2604","accent":"FFD58A","ink":"3A2604","word":["FFF6E3","C47F17"]}, "day":{"fill":"FFFDF6","shade":"FFD58A","deep":"F5A524","line":"7A4E08","accent":"C47F17","ink":"3A2604","word":["3A2604","FFFFFF"]}},
+    "danger": {"night":{"fill":"FFF1F0","shade":"FF7A7A","deep":"C22F3A","line":"4A0F16","accent":"FFB0AE","ink":"3A0B11","word":["FFF1F0","C22F3A"]}, "day":{"fill":"FFFFFF","shade":"FFC4C2","deep":"FF7A7A","line":"8E1D26","accent":"D93A40","ink":"3A0B11","word":["3A0B11","FFFFFF"]}},
+    "done":   {"night":{"fill":"EFFFF6","shade":"5BD69B","deep":"1F9A62","line":"0B3B25","accent":"A8F0CB","ink":"0B3B25","word":["EFFFF6","1F9A62"]}, "day":{"fill":"FFFFFF","shade":"B5EFD0","deep":"5BD69B","line":"125C3A","accent":"1F9A62","ink":"0B3B25","word":["0B3B25","FFFFFF"]}}
+  }
+}
