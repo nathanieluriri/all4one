@@ -6,6 +6,7 @@ import 'control.dart';
 import 'controls.dart';
 import 'data.dart';
 import 'haptics.dart';
+import 'signs.dart';
 import 'stage.dart';
 import 'words.dart';
 
@@ -183,6 +184,7 @@ class MotionScope extends StatelessWidget {
         builder: (context, child) {
           final look = MotionLook.from(settings, device: MediaQuery.disableAnimationsOf(context));
           if (look.on) Words.use(look.words);
+          Signs.code = settings.lang;
           Haptic.on = look.haptics;
           stage
             ..half = settings.raw('motionHalf') == true

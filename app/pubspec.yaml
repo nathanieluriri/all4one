@@ -51,6 +51,8 @@ flutter:
     - assets/voices/
     - assets/buddies/
     - assets/words/
+    - assets/motion/cartoon/
+    - assets/motion/cockpit/
   fonts:
     - family: Reddit Sans
       fonts:
