@@ -89,7 +89,7 @@ async function open(b, s, scale) {
 
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 async function sheet(b, file, rows, cell, wrap) {   // rows: [title, [[file, label]]]
-  const bg = '#24242b', html = path.join(out, `.${path.basename(file)}.html`);
+  const bg = '#24242b', html = `${file}.html`;
   fs.writeFileSync(html, `<meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;padding:10px;width:max-content;background:${bg};color:#fff;font:600 15px/1.3 "DejaVu Sans",sans-serif}h2{margin:12px 0 4px;font-size:17px}.r{display:flex;gap:6px;${wrap ? `flex-wrap:wrap;width:${(cell + 6) * wrap}px` : ''}}figure{margin:0;width:${cell}px}img{display:block;width:100%}figcaption{padding:3px 2px 6px;font-size:12px;color:#cfd2dc}</style>`
     + rows.map(([t, list]) => `<h2>${esc(t)}</h2><div class="r">${list.map(([f, l]) => `<figure><img src="file://${f}"><figcaption>${esc(l)}</figcaption></figure>`).join('')}</div>`).join(''));
   const p = await b.newPage({ viewport: { width: 1200, height: 800 } }); await p.goto('file://' + html); await p.waitForFunction('[...document.images].every((i) => i.complete)');
