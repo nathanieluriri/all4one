@@ -326,10 +326,12 @@ class VoiceAway extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app.narrator,
-        builder: (context, _) => Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-          A4Button('Back to the voice', onBack, icon: A4Icons.headphones, look: Look.listen),
-          if (!app.narrator.holds) A4Button('Listen from here', onHere, icon: A4Icons.play, look: Look.listenTonal),
-        ]),
+        builder: (context, _) => Calm(
+          child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+            A4Button('Back to the voice', onBack, icon: A4Icons.headphones, look: Look.listen),
+            if (!app.narrator.holds) A4Button('Listen from here', onHere, icon: A4Icons.play, look: Look.listenTonal),
+          ]),
+        ),
       );
 }
 

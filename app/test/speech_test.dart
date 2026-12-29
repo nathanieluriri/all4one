@@ -307,6 +307,7 @@ void main() {
     final b = await book(2, 40);
     unawaited(n.start(b));
     await until(() => n.speech.waiting && n.speech.readyMs > 40000, 'more than a jump would wait for');
+    expect(Work.jobs.single.text, matches(r'^\d+:\d\d of 10 min ready$'), reason: 'the strip says it like the panel');
     var played = false;
     n.addListener(() => played |= n.playing && !n.waiting);
     unawaited(n.jump(n.section, n.speech.doc!.lens.first ~/ 400));

@@ -110,6 +110,17 @@ void main() {
       }, .1);
       await until(() => find.byType(SpeechWait).evaluate().isNotEmpty);
 
+      Future<void> keep(String name) async {
+        if (sheets == null) return;
+        final image = (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImageSync();
+        await t.runAsync(() async {
+          File('$sheets/$name.png')
+            ..parent.createSync(recursive: true)
+            ..writeAsBytesSync((await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
+        });
+        image.dispose();
+      }
+
       final wrong = <String>[];
       for (final (w, h) in _sizes) {
         for (final by in _texts) {
@@ -149,18 +160,33 @@ void main() {
           final top = t.getTopLeft(bar).dy, title = t.getRect(find.byType(TopBar)).bottom, lines = (top - title) / (36 * by);
           if (lines < (h < 520 ? 1.9 : 3)) no('only ${lines.toStringAsFixed(1)} lines of the book are left');
 
-          if (sheets != null) {
-            final image = (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImageSync();
-            await t.runAsync(() async {
-              File('$sheets/$state-${w.round()}x${h.round()}-$by.png')
-                ..parent.createSync(recursive: true)
-                ..writeAsBytesSync((await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
-            });
-            image.dispose();
-          }
+          await keep('$state-${w.round()}x${h.round()}-$by');
         }
       }
       expect(wrong, isEmpty, reason: '\n${wrong.join('\n')}');
+
+      if (state == 'start') {
+        // The reader looks at another page meanwhile, and finds the way back.
+        for (final ((w, h), by) in const [((390.0, 844.0), 1.0), ((360.0, 640.0), 1.6), ((844.0, 390.0), 1.0)]) {
+          size(w, h);
+          text.value = by;
+          for (var i = 0; i < 5; i++) {
+            await step(.06);
+          }
+          await t.dragFrom(Offset(w * .8, 130), Offset(-w * .6, 0));
+          for (var i = 0; i < 14; i++) {
+            await step(.06);
+          }
+          final back = find.text('Back to the voice');
+          expect(back, findsOneWidget, reason: '$w x $h');
+          expect(t.getRect(back).bottom, lessThan(t.getRect(find.byType(SpeechWait)).top - 40 * by));
+          await keep('away-${w.round()}x${h.round()}-$by');
+          await t.tap(back);
+          await step(.1);
+          await step(.3);
+          expect(back, findsNothing);
+        }
+      }
       await t.runAsync(() => app.narrator.close());
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(minutes: 4));
