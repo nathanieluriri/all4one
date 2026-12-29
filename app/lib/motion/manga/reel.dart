@@ -519,7 +519,7 @@ class ReelStage extends State<MangaReel> with FxControl {
       act?.under(c, p);
     }
     // Folding, it flies to its small place in the bar.
-    final to = d.home ?? Offset(30, -24), at = Offset.lerp(axle, to, m)!, k = lerp(1, 14 / rim, m) * lerp(1, _pop.x, 1 - m), give = jolt.x * .5;
+    final to = d.home ?? Offset(30, -24), at = Offset.lerp(axle, to, m)!, k = lerp(1, d.home == null ? 0 : 14 / rim, m) * lerp(1, _pop.x, 1 - m), give = jolt.x * .5;
     c
       ..save()
       ..translate(at.dx, at.dy + rim * k)

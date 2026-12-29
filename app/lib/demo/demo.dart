@@ -31,12 +31,16 @@ import '../ui/sync_screen.dart';
 import '../ui/tabs_screen.dart';
 import '../ui/voice_sheet.dart';
 import '../ui/widgets.dart' show openCard, openSheet;
+import 'wait.dart';
 
 /// `--dart-define=DEMO=true` fills the app with the sample library from
 /// design/demo-library.md, so each screen can be laid next to its Figma frame.
 const demo = bool.fromEnvironment('DEMO');
 
 final _now = DateTime(2026, 10, 16, 9, 41);
+
+/// Set when A4_GO asks for the wait before a book is read out.
+DemoWait? demoWait;
 
 Future<void> seedDemo(App app) async {
   clock = () => _now;
@@ -329,6 +333,10 @@ Future<void> goDemo() async {
         ),
         tall: true, share: .7,
       );
+    case 'wait':
+      final book = await DemoWait.book(app);
+      unawaited(demoWait!.act(app));
+      if (context.mounted) await openBook(context, book, narrate: true);
     case 'open' || 'narrate':
       final i = lib.everything.reduce((a, b) => a.addedAt.isAfter(b.addedAt) || a.id.length > 11 && b.id.length < 11 ? a : b);
       final at = rest.elementAtOrNull(0)?.split(',').map(int.parse).toList();

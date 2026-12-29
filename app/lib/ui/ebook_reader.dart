@@ -11,7 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../audio/sentences.dart';
 import '../audio/sound.dart';
-import '../buddy/buddy.dart' show Beat, speciesOf;
+import '../buddy/buddy.dart' show Beat, buddyOnReel, speciesOf;
 import '../data/fmt.dart';
 import '../data/library.dart';
 import '../data/models.dart';
@@ -394,7 +394,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     }
     _spoken = x;
     final set = app.settings;
-    if (!shown || !set.buddyOn || !buddyOpen(set.buddy)) return _guide.hide();
+    if (!shown || !set.buddyOn || !buddyOpen(set.buddy) || buddyOnReel) return _guide.hide();
     // It needs a moment to get to the next word, so it leaves early.
     const early = 170;
     final to = n.wordIn(early), at = to == null ? Run(n.section, x.from, x.from + 1) : Run(n.section, x.from + to.from, x.from + to.to);

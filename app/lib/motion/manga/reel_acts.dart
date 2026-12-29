@@ -393,7 +393,6 @@ class LumenAct extends Stunt {
   }
 
   @override
-  @override
   double get tilt => _loop < 1 ? Curves.easeInOut.transform(_loop) * tau : (_v.dx / (900 * u)).clamp(-.3, .3);
   @override
   void over(Canvas c, FxColors p) => s.paintFlier(c, at);
