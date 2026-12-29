@@ -12,6 +12,7 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 import 'flac.dart';
 import 'give_back.dart';
 import 'language.dart';
+import 'level.dart';
 import 'packs.dart';
 import 'say.dart';
 
@@ -267,7 +268,7 @@ class NaturalSpeaker {
 
     void say(_Ask a) {
       final said = engine == Engine.world ? null : lexicon(engine == Engine.natural && a.sid >= 20).say(a.text);
-      final sounds = said == null || engine == Engine.natural ? said?.sounds : quickSounds(said.sounds);
+      final sounds = said == null || engine == Engine.natural ? said?.sounds : quickEnd(quickSounds(said.sounds));
       // Signs that nobody can say are a short pause, so the reading goes on.
       if (sounds != null && sounds.isEmpty) return keepClip(a.out, Float32List(6000), 24000, at: a.at);
       final audio = tts.generateWithConfig(
@@ -277,7 +278,7 @@ class NaturalSpeaker {
             : sherpa.OfflineTtsGenerationConfig(sid: a.sid, phonemeCodepoints: [sounds.runes.toList()]),
       );
       if (audio.samples.isEmpty) throw StateError('no sound');
-      keepClip(a.out, _trim(audio.samples, audio.sampleRate, a.text), audio.sampleRate, weights: said?.weights, at: a.at);
+      keepClip(a.out, _trim(levelled(audio.samples, audio.sampleRate), audio.sampleRate, a.text), audio.sampleRate, weights: said?.weights, at: a.at);
     }
 
     final from = ReceivePort();
@@ -317,19 +318,30 @@ String quickSounds(String s) {
   return s.replaceAll(RegExp('ɔ(?![ɪː])'), 'ɔː').replaceAllMapped(RegExp('([ˈˌ])u(?!ː)'), (m) => '${m[1]}uː');
 }
 
+/// Quick only knows whole sentences. A title or a short cry without a full stop comes out garbled and cut off at
+/// both ends, and a dash at the beginning makes it say something of its own.
+String quickEnd(String s) {
+  s = s.replaceFirst(RegExp('^[—…,;:.!? ]+(?=.)'), '').replaceAll(RegExp(' ?— ?'), ', ').trim();
+  final end = RegExp('([^”) ])[”) ]*\$').firstMatch(s)?[1] ?? '.';
+  return end == '.' || s.length > 60 && !'!?…'.contains(end) ? s : '$s.';
+}
+
 /// Takes off the silence around a sentence and puts back a natural pause.
 Float32List _trim(Float32List s, int rate, String text) {
   var a = 0, z = s.length;
-  while (a < z && s[a].abs() < .008) {
+  while (a < z && s[a].abs() < .005) {
     a++;
   }
-  while (z > a && s[z - 1].abs() < .008) {
+  while (z > a && s[z - 1].abs() < .005) {
     z--;
   }
   final part = RegExp(r'[,;:—][”"’]?$').hasMatch(text.trim());
-  final lead = rate ~/ 25, tail = (rate * (part ? .16 : .34)).round();
-  final from = max(0, a - lead), to = min(s.length, z + rate ~/ 50);
-  return Float32List(to - from + tail)..setRange(0, to - from, s, from);
+  final lead = rate ~/ 25, tail = (rate * (part ? .11 : .29)).round(), soft = rate ~/ 200;
+  final from = a - lead, first = max(0, from), to = min(s.length, z + soft * 14), out = Float32List(to - from + tail);
+  for (var i = first; i < to; i++) {
+    out[i - from] = s[i] * min(1, min(i - first + 1, to - i) / soft);
+  }
+  return out;
 }
 
 /// Saves made speech. A FLAC gets what is needed to play it in a small file beside
@@ -369,7 +381,8 @@ Future<String> pressClip(String wav, String out, {(int, int)? at}) => Isolate.ru
       for (var i = 0; i < pcm.length; i++) {
         pcm[i] = v.getInt16(data + i * 2 * channels, Endian.little);
       }
-      _keepFlac(out, pcm, rate, null, at);
+      final even = levelled(Float32List.fromList([for (final s in pcm) s / 32768]), rate);
+      keepClip(out, even, rate, at: at);
       File(wav).deleteSync();
       return out;
     });

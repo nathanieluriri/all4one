@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -140,9 +141,60 @@ class PackStore extends ChangeNotifier {
   File _want(Pack k) => File('${dir(k)}.want');
 
   bool ready(Pack k) {
+    // Somebody may have taken the folder away in the meantime.
+    if (!_mark(k).existsSync()) {
+      _ready.remove(k.id);
+      return false;
+    }
     if (_ready.contains(k.id)) return true;
-    if (!File(p.join(dir(k), 'done')).existsSync() || !_whole(k, dir(k))) return false;
-    return _ready.add(k.id);
+    return _whole(k, dir(k)) && _ready.add(k.id);
+  }
+
+  /// Is written when a pack is in place, and holds the size and sum of each file.
+  File _mark(Pack k) => File(p.join(dir(k), 'done'));
+
+  /// Whether every file is what it was when the pack was put in place. A damaged one can end the whole app when it is
+  /// loaded. Null for packs from older versions, which nobody has summed up yet.
+  Future<bool?> sound(Pack k) async {
+    try {
+      final d = dir(k), said = [for (final l in await _mark(k).readAsLines()) if (l.split(' ') case [final sum, final size, ...final name]) (name.join(' '), size, sum)];
+      if (said.isEmpty) return _whole(k, d) ? null : false;
+      for (final (name, size, _) in said) {
+        final f = File(p.join(d, name));
+        if (!await f.exists() || '${await f.length()}' != size) return false;
+      }
+      final now = await sumsOf(d, [for (final x in said) x.$1]);
+      return said.every((x) => now[x.$1] == '${x.$3} ${x.$2}');
+    } on FileSystemException {
+      return ready(k) ? null : false;
+    }
+  }
+
+  /// The files of [k] did their work, so this is how they should stay.
+  Future<void> vouch(Pack k) async {
+    try {
+      await _write(k, dir(k));
+    } on FileSystemException catch (e) {
+      debugPrint('pack ${k.id}: $e');
+    }
+  }
+
+  Future<void> _write(Pack k, String d) async {
+    final names = {for (final x in _places(k)) ...x.files}.where((n) => File(p.join(d, n)).existsSync()).toList(), sums = await sumsOf(d, names);
+    final part = File(p.join(d, 'done.part'));
+    await part.writeAsString([for (final n in names) '${sums[n]} $n'].join('\n'), flush: true);
+    await part.rename(p.join(d, 'done'));
+  }
+
+  /// The files of [k] can't be used, so it has to be downloaded again.
+  void spoil(Pack k) {
+    _ready.remove(k.id);
+    try {
+      if (_mark(k).existsSync()) _mark(k).deleteSync();
+    } on FileSystemException catch (e) {
+      debugPrint('pack ${k.id}: $e');
+    }
+    notifyListeners();
   }
 
   bool _whole(Pack k, String dir) => _places(k).any((k) => k.files.every((n) {
@@ -567,12 +619,33 @@ class PackStore extends ChangeNotifier {
       await File(p.join(work.path, 'all', '$i')).rename(at.path);
     }
     if (!_whole(k, to)) throw _Damaged('files are missing');
-    await File(p.join(to, 'done')).writeAsString('1', flush: true);
+    await _write(k, to);
     if (out.existsSync()) await out.delete(recursive: true);
     // Everything appears at once, so there is never half a pack.
     await Directory(to).rename(out.path);
   }
 }
+
+/// A quick sum and the size of each file in [dir].
+Future<Map<String, String>> sumsOf(String dir, List<String> names) => Isolate.run(() {
+      final out = <String, String>{}, some = Uint8List(1 << 20), words = Uint32List.sublistView(some);
+      for (final n in names) {
+        final f = File(p.join(dir, n)).openSync();
+        var sum = 0;
+        try {
+          for (var got = f.readIntoSync(some); got > 0; got = f.readIntoSync(some)) {
+            some.fillRange(got, min(some.length, (got + 3) & ~3), 0);
+            for (var i = 0; i < (got + 3) ~/ 4; i++) {
+              sum = (sum * 31 + words[i]) & 0xffffffffffff;
+            }
+          }
+          out[n] = '${sum.toRadixString(16)} ${f.lengthSync()}';
+        } finally {
+          f.closeSync();
+        }
+      }
+      return out;
+    });
 
 /// What a download is doing, in a few words.
 String packLine(Pack k, PackState s) {

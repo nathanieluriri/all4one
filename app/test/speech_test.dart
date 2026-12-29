@@ -860,4 +860,91 @@ void main() {
       if (!hurry) await n.shutDown();
     }
   });
+
+  group('a damaged voice', () {
+    late int loads;
+    late Completer<NaturalSpeaker>? hangs;
+    Narrator real() {
+      narrator(30, ahead: '2');
+      final speech = Speech(lib, lib.settings, packs, p.join(dir.path, 'speech'), speak: (_) {
+        loads++;
+        return hangs?.future ?? Future.value(voice);
+      }, battery: () async => null, now: _now);
+      return n = Narrator(lib, lib.settings, packs, p.join(dir.path, 'speech'), speech: speech, deck: () => deck, breath: Duration.zero, beat: Duration.zero);
+    }
+
+    setUp(() {
+      loads = 0;
+      hangs = null;
+      lib.settings.note('voiceSpeed.kitten.threads', 2);
+    });
+
+    File model() => File(p.join(packs.dir(Pack.quick), 'model.onnx'));
+    const damaged = 'The files of the Quick voices are damaged. Get them again, and the reading goes on.', fell = 'all4one closed while it loaded the Quick voices. Getting them again puts that right.';
+
+    test('is never loaded, whether it is cut short, changed or gone', () async {
+      real();
+      final b = await book(1, 5);
+      for (final harm in <void Function(File)>[(f) => f.writeAsStringSync('a voice, but sho'), (f) => f.writeAsStringSync('a voice, but shor\u0001'), (f) => f.deleteSync()]) {
+        model().writeAsStringSync('a voice, but short');
+        await packs.vouch(Pack.quick);
+        expect((await packs.sound(Pack.quick), packs.ready(Pack.quick)), (true, true));
+        harm(model());
+        unawaited(n.start(b));
+        await until(() => n.problem != null, 'it says so');
+        expect((n.playing, n.waiting, n.problem, n.speech.broken, loads), (false, false, damaged, Pack.quick, 0));
+        expect(packs.ready(Pack.quick), isFalse, reason: 'it can be downloaded again');
+        await n.close();
+      }
+      model().writeAsStringSync('a voice, but short');
+      await packs.vouch(Pack.quick);
+      unawaited(n.start(b));
+      await until(() => deck.log.isNotEmpty, 'it reads with new files');
+      expect((loads, n.problem, n.speech.broken), (1, null, null));
+    });
+
+    test('that ended the app is not loaded again', () async {
+      hangs = Completer();
+      real();
+      final b = await book(1, 5);
+      unawaited(n.start(b));
+      await until(() => loads == 1, 'it loads');
+      // The app is gone here. The next one finds the same store.
+      n = real();
+      unawaited(n.start(b));
+      await until(() => n.problem != null, 'it says so');
+      expect((n.problem, loads), (fell, 1));
+      expect(packs.ready(Pack.quick), isFalse);
+    });
+
+    test('is tried once more when its files are whole, since somebody may have closed the app', () async {
+      await packs.vouch(Pack.quick);
+      hangs = Completer();
+      final b = await book(1, 5);
+      for (var run = 1; run <= 2; run++) {
+        real();
+        unawaited(n.start(b));
+        await until(() => loads == run, 'load $run');
+      }
+      real();
+      unawaited(n.start(b));
+      await until(() => n.problem != null, 'it says so');
+      expect((n.problem, loads), (fell, 2));
+    });
+
+    test('a pack from an older version is summed up after its first good load', () async {
+      real();
+      expect(await packs.sound(Pack.quick), isNull);
+      unawaited(n.start(await book(1, 5)));
+      await until(() => deck.log.isNotEmpty, 'it reads');
+      expect(await packs.sound(Pack.quick), isTrue);
+    });
+
+    test('a folder that was taken away counts as gone at once', () {
+      narrator(1);
+      expect(packs.ready(Pack.quick), isTrue);
+      Directory(packs.dir(Pack.quick)).deleteSync(recursive: true);
+      expect(packs.ready(Pack.quick), isFalse);
+    });
+  });
 }

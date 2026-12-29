@@ -5,12 +5,20 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:all4one/audio/ears.dart';
+import 'package:all4one/audio/level.dart';
+import 'package:all4one/audio/narrator.dart';
 import 'package:all4one/audio/packs.dart';
 import 'package:all4one/audio/punctuate.dart';
 import 'package:all4one/audio/voices.dart';
+import 'package:all4one/data/db.dart';
+import 'package:all4one/data/importer.dart';
+import 'package:all4one/data/library.dart';
+import 'package:all4one/data/settings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+import 'silent_deck.dart';
 
 /// Runs with the real models. A4_PACKS names the folder they are kept in; those
 /// that are missing are downloaded into it the way the app does.
@@ -103,6 +111,81 @@ void main() {
     await e.stop();
     debugPrint('Quick: $wrong of $all words wrong, ${(ms / 1000).toStringAsFixed(1)} s of speech in ${(took / 1000).toStringAsFixed(1)} s, FLAC is ${(bytes / ms / 48 * 100).round()} % of WAV, $bytes bytes');
     expect(wrong / all, lessThan(.03));
+  }, timeout: const Timeout(Duration(minutes: 10)), skip: _skip);
+
+  test('a model that was cut short is told, and never loaded', () async {
+    await need(Pack.quick);
+    final mine = PackStore(p.join(dir.path, 'cut')), store = Store(p.join(dir.path, 'cut.db')), lib = Library(store, p.join(dir.path, 'books'), Settings(store));
+    Directory(mine.dir(Pack.quick)).createSync(recursive: true);
+    for (final f in Directory(packs.dir(Pack.quick)).listSync().whereType<File>()) {
+      f.copySync(p.join(mine.dir(Pack.quick), p.basename(f.path)));
+    }
+    await mine.vouch(Pack.quick);
+    final book = File(p.join(dir.path, 'one.md'))..writeAsStringSync('# One\n\nThe rain had stopped.\n');
+    final item = (await Importer(lib).add([book.path])).added.single;
+    lib.settings
+      ..set('voice', 'q_tobi')
+      ..note('voiceSpeed.kitten.threads', 2);
+    final model = File(p.join(mine.dir(Pack.quick), 'model.onnx')), n = Narrator(lib, lib.settings, mine, p.join(dir.path, 'speech'), deck: () => SilentDeck(() => 0, 1));
+    final watch = Stopwatch()..start();
+    expect(await mine.sound(Pack.quick), isTrue);
+    debugPrint('looking at ${model.lengthSync() >> 20} MB took ${watch.elapsedMilliseconds} ms');
+    model.openSync(mode: FileMode.append)
+      ..truncateSync(model.lengthSync() ~/ 2)
+      ..closeSync();
+    await n.start(item);
+    expect(n.problem, startsWith('The files of the Quick voices are damaged'));
+    expect((n.playing, n.speech.broken), (false, Pack.quick));
+    await n.shutDown();
+    store.close();
+  }, timeout: const Timeout(Duration(minutes: 10)), skip: _skip);
+
+  test('all voices are equally loud, and none is cut off at the top', () async {
+    final all = <double>[];
+    for (final e in [Engine.quick, Engine.world, Engine.natural]) {
+      await need(e.pack!);
+      final s = await NaturalSpeaker.start(packs.dir(e.pack!));
+      for (final v in voicesOf(e)) {
+        final out = p.join(dir.path, 'loud.wav');
+        await s.make('In another moment down went Alice after it, never once considering how in the world she was to get out again.', v.sid, out);
+        final pcm = Int16List.sublistView(File(out).readAsBytesSync(), 44), rate = ByteData.sublistView(File(out).readAsBytesSync()).getUint32(24, Endian.little);
+        all.add(loudnessOf(Float32List.fromList([for (final x in pcm) x / 32768]), rate)!);
+        expect(pcm.map((x) => x.abs()).reduce(max), lessThan(29500), reason: v.name);
+      }
+      await s.stop();
+    }
+    debugPrint('loudness: ${all.reduce(min).toStringAsFixed(1)} to ${all.reduce(max).toStringAsFixed(1)} LUFS');
+    expect(all.reduce(max) - all.reduce(min), lessThan(2));
+  }, timeout: const Timeout(Duration(minutes: 20)), skip: _skip);
+
+  test('titles and short cries can be understood in Quick, and begin softly', () async {
+    await need(Pack.quick);
+    await need(Pack.ears);
+    final v = await NaturalSpeaker.start(packs.dir(Pack.quick)), e = await Ears.start(packs.dir(Pack.ears));
+    for (final (name, list) in const [
+      ('titles', ['Chapter One', 'Prologue', 'Introduction', 'Part Two', 'The Long Road', 'The Letter', 'A New Friend', 'The Storm', 'The Pool of Tears', 'Pig and Pepper', 'A Mad Tea-Party', 'Who Stole the Tarts']), //
+      ('cries', ['Why?', 'Yes!', 'Stop!', 'Run!', 'Wait!', 'Never!', 'Please!', 'Come here!', 'Good morning!', 'Thank you!', 'Are you sure?', 'Look!', '--oh, dear me, no.']),
+    ]) {
+      var wrong = 0, all = 0;
+      for (final sid in [0, 1]) {
+        for (final t in list) {
+          final wav = p.join(dir.path, 'short.wav');
+          await v.make(t, sid, wav);
+          final x = _to16k(File(wav).readAsBytesSync());
+          expect(x.take(160).map((s) => s.abs()).reduce(max), lessThan(.02), reason: '$t begins with a click');
+          writeWav(wav, Float32List(x.length + 9600)..setAll(4800, x), 16000);
+          final heard = (await e.hear(wav, (_) {})).map((w) => w.$1).join(' ');
+          final off = _off(_plain(t), _plain(heard));
+          if (off > 0) debugPrint('$t: $heard');
+          wrong += off;
+          all += _plain(t).length;
+        }
+      }
+      debugPrint('$name: $wrong of $all words wrong');
+      expect(wrong / all, lessThan(.15), reason: name);
+    }
+    await v.stop();
+    await e.stop();
   }, timeout: const Timeout(Duration(minutes: 10)), skip: _skip);
 
   test('every made voice speaks, women higher than men', () async {

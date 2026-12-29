@@ -85,6 +85,13 @@ Future<bool> useQuick(BuildContext context) async {
   return true;
 }
 
+/// Downloads a voice again whose files are damaged, and goes on reading.
+Future<void> mendVoice(BuildContext context) async {
+  final e = Engine.values.where((e) => e.pack != null && e.pack == app.narrator.speech.broken).firstOrNull;
+  if (e != null && !await getVoices(context, e)) return;
+  await app.narrator.play();
+}
+
 /// Sees to it that somebody can read [book] out, and asks once where there is
 /// something to choose. False when nothing can speak.
 Future<bool> readyVoice(BuildContext context, Item book, Document doc) async {

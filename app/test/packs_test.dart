@@ -542,7 +542,7 @@ void main() {
     final k = pack(tar(['model-1'])), s = store(k);
     expect(await s.size(k), 0);
     await s.download(k);
-    expect(await s.size(k), 60000 + 10 + 1);
+    expect(await s.size(k), 60000 + 10 + File('${s.dir(k)}/done').lengthSync());
   });
 
   test('ends at the next start what the last one had begun', () async {

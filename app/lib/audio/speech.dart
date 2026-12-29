@@ -137,8 +137,8 @@ class Speech extends ChangeNotifier {
   Speech(this.lib, this.settings, this.packs, this.cache, {Future<NaturalSpeaker> Function(String dir)? speak, Future<Charge?> Function()? battery, int Function()? now})
       : _battery = battery ?? Battery.now,
         now = now ?? (() => _watch.elapsedMilliseconds) {
-    speaker = Kept(() => speak != null ? speak(packs.dir(_engine.pack!)) : NaturalSpeaker.start(packs.dir(_engine.pack!), threads: threadsOf(_engine)), (s) => s.stop(), const Duration(minutes: 3));
     _start = speak == null ? (dir, n) => NaturalSpeaker.start(dir, threads: n) : (dir, _) => speak(dir);
+    speaker = Kept(() => _load(_engine, threadsOf(_engine)), (s) => s.stop(), const Duration(minutes: 3));
     settings.addListener(_changed);
   }
 
@@ -156,6 +156,32 @@ class Speech extends ChangeNotifier {
   /// One voice model for the whole app, so the next book starts at once.
   late final Kept<NaturalSpeaker> speaker;
   Engine _engine = Engine.natural;
+
+  /// The voices that have to be downloaded again, when that is the [problem].
+  Pack? get broken => problem == null ? null : _broken;
+  Pack? _broken;
+  String? _loading;
+
+  /// Loads a voice model. Files that are damaged can end the whole app there, so they are looked at first, and a load
+  /// that never came back is not tried again just like that.
+  Future<NaturalSpeaker> _load(Engine e, int threads) async {
+    final k = e.pack!, key = 'voiceLoad.${k.id}', fell = settings.raw(key) as int? ?? 0, whole = await packs.sound(k);
+    if (whole == false || fell > (whole == null ? 0 : 1)) {
+      settings.note(key, null);
+      packs.spoil(k);
+      _broken = k;
+      throw _Broken(whole == false ? 'The files of the ${k.what} are damaged. Get them again, and the reading goes on.' : 'all4one closed while it loaded the ${k.what}. Getting them again puts that right.');
+    }
+    settings.note(_loading = key, fell + 1);
+    try {
+      final s = await _start(packs.dir(k), threads);
+      if (whole == null) unawaited(packs.vouch(k));
+      return s;
+    } finally {
+      if (_loading == key) settings.note(key, null);
+      _loading = null;
+    }
+  }
 
   /// Called when a book is ready that the reader wanted to be told about.
   void Function(Item book)? onReady;
@@ -739,6 +765,7 @@ class Speech extends ChangeNotifier {
       if ('$e'.contains(diskFull) || e is FileSystemException && const {28, 112, 122}.contains(e.osError?.errorCode)) {
         return _stuck('There is no space left on this device for more speech.');
       }
+      if (e is _Broken) return _stuck(e.why);
       if ('$e'.contains('stopped')) return;
       // Once more, and then it is either the sentence or the voice.
       if (_failed++ == 0) return;
@@ -830,7 +857,7 @@ class Speech extends ChangeNotifier {
   static const _try = 'The rain had stopped before the morning came, and the whole street smelled of wet earth, warm bread and the smoke of the first fires.';
 
   Future<void> _fit(Engine e) async {
-    final dir = packs.dir(e.pack!), key = 'voiceSpeed.${_keyOf(e)}', out = p.join(cache, 'fit.flac'), all = threadsToTry();
+    final key = 'voiceSpeed.${_keyOf(e)}', out = p.join(cache, 'fit.flac'), all = threadsToTry();
     var best = 0.0, threads = NaturalSpeaker.someThreads;
     fitted = 0;
     _turn(Stage.fitting);
@@ -840,7 +867,7 @@ class Speech extends ChangeNotifier {
       final rates = <int, double>{};
       for (final (i, n) in all.indexed) {
         if (!_fits.contains(e)) return;
-        final m = await _start(dir, n);
+        final m = await _load(e, n);
         try {
           await m.make('Here we go.', voicesOf(e).first.sid, out);
           final from = now();
@@ -1004,12 +1031,21 @@ class Speech extends ChangeNotifier {
 
   Future<void> shutDown() async {
     settings.removeListener(_changed);
+    if (_loading case final key?) settings.note(key, null);
+    _loading = null;
     halt();
     _fits.clear();
     _later?.cancel();
     await close(anyway: true);
     await speaker.free().timeout(const Duration(seconds: 2), onTimeout: () {});
   }
+}
+
+class _Broken implements Exception {
+  _Broken(this.why);
+  final String why;
+  @override
+  String toString() => why;
 }
 
 /// A speed that follows the last half minute or so.

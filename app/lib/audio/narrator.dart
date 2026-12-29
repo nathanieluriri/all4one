@@ -567,6 +567,7 @@ class Narrator extends Sound {
     _sitting?.rest();
     _sitting = null;
     item = null;
+    problem = null;
     _list = const [];
     words = const [];
     _length = 0;

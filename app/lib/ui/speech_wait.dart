@@ -168,7 +168,7 @@ class SpeechWait extends StatelessWidget {
 
   Widget _buttons(BuildContext context, double width, double Function(String, TextStyle, double) along, {required bool offer, required bool stuck}) {
     final c = context.c, n = app.narrator, s = n.speech;
-    final first = stuck ? 'Try again' : 'Start now', other = stuck ? 'Choose a voice' : 'Tell me when it\'s ready';
+    final first = stuck ? s.broken == null ? 'Try again' : 'Get it again' : 'Start now', other = stuck ? 'Choose a voice' : 'Tell me when it\'s ready';
     double wide(String t, [double most = 1.3, FontWeight? weight]) => along(t, T.labelL.copyWith(fontWeight: weight), most) + 50;
     double needs(double most) => wide(first, most, FontWeight.w700) + (offer ? wide('Use Quick', most) + 8 : 0) + 8;
     final both = needs(1.3) + wide(other) <= width, most = both ? 1.3 : [1.3, 1.15].firstWhere((m) => needs(m) + 44 <= width, orElse: () => 1);
@@ -184,7 +184,7 @@ class SpeechWait extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: most,
       child: Row(spacing: 8, children: [
-        A4Button(first, over ? null : stuck ? n.play : s.canStartNow ? n.startNow : null, look: Look.listen),
+        A4Button(first, over ? null : stuck ? () => mendVoice(context) : s.canStartNow ? n.startNow : null, look: Look.listen),
         if (offer) Flexible(child: A4Button('Use Quick', () => useQuick(context), look: Look.listenTonal)),
         if (stuck)
           Flexible(child: A4Button(other, () => openSheet<void>(context, (_) => VoiceSheet(onStop: onStop), tall: true), look: Look.listenTonal))

@@ -40,7 +40,14 @@ class _Job {
 /// linked ebook or to write the words down when there is no ebook.
 class Matcher extends ChangeNotifier {
   Matcher(this.lib, this.packs, this.dir, {Future<Ears> Function(String dir) listen = Ears.start, this.decode = decodeSound, this.point = punctuate})
-      : ears = Kept(() => listen(packs.dir(Pack.ears)), (e) => e.stop(), const Duration(seconds: 60)) {
+      : ears = Kept(() async {
+          // A damaged model would end the whole app.
+          if (await packs.sound(Pack.ears) == false) {
+            packs.spoil(Pack.ears);
+            throw StateError('damaged');
+          }
+          return listen(packs.dir(Pack.ears));
+        }, (e) => e.stop(), const Duration(seconds: 60)) {
     packs.addListener(_packs);
   }
   final Library lib;
@@ -272,6 +279,10 @@ class Matcher extends ChangeNotifier {
     try {
       _pointing[key] = 0;
       notifyListeners();
+      if (await packs.sound(Pack.points) == false) {
+        packs.spoil(Pack.points);
+        return false;
+      }
       final said = await point(packs.dir(Pack.points), row.$2, (v) {
         if (!_pointing.containsKey(key)) return;
         _pointing[key] = v;
