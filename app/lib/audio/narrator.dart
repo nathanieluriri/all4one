@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import '../data/lang.dart';
@@ -57,6 +58,12 @@ class Narrator extends Sound {
   /// page ends the wait or makes it shorter.
   Why? _held;
   bool get holds => _held != null;
+
+  /// On the way to the first sound, whether it has to wait for it or not.
+  bool get begins => _opening != null || playing && _length == 0;
+
+  /// The book has nothing to read out.
+  bool wordless = false;
   String? get problem => _trouble?.call();
   set problem(String? s) => _trouble = s == null ? null : () => s;
   String Function()? _trouble;
@@ -189,6 +196,13 @@ class Narrator extends Sound {
     if (round != _round) return;
     await speech.open(book);
     if (round != _round) return;
+    final (s0, o0) = speech.doc!.spotOf(book.place);
+    final speaks = await speech.speaks(s ?? s0);
+    if (round != _round) return;
+    if (!speaks) {
+      item = book;
+      return _wordless();
+    }
     final c = await _choose(book);
     if (round != _round) return;
     if (c.voice == null) return speech.close();
@@ -204,7 +218,6 @@ class Narrator extends Sound {
         _notice = () => wrongLanguage(c.voice!, c.lang);
       }
     }
-    final (s0, o0) = doc!.spotOf(book.place);
     await jump(s ?? s0, o ?? o0, start: !_hush, why: Why.start);
   }
 
@@ -292,6 +305,7 @@ class Narrator extends Sound {
 
   void _wordless() {
     _stay();
+    wordless = true;
     _trouble = () => t('narration.noWords');
     notifyListeners();
   }
@@ -358,6 +372,7 @@ class Narrator extends Sound {
       if (round != _round || !waiting) return;
       _held = null;
       if (!ok) return _stay();
+      notifyListeners();
       if (why == Why.start && !speech.early && long.elapsed > beat * 1.5) await Future<void>.delayed(beat);
       if (round != _round) return;
     } else {
@@ -380,7 +395,7 @@ class Narrator extends Sound {
     notifyListeners();
   }
 
-  Future<void> _play(int round) async {
+  Future<void> _play(int round, {bool again = false}) async {
     waiting = true;
     final clip = await speech.head();
     if (round != _round) return;
@@ -395,7 +410,17 @@ class Narrator extends Sound {
     if (playing) _sitting?.go();
     _sitting?.tick();
     if (playing) _runSleep();
-    await m.open(clip.path, speed: speed, play: playing);
+    try {
+      await m.open(clip.path, speed: speed, play: playing);
+      if (!File(clip.path).existsSync()) throw FileSystemException('gone', clip.path);
+    } on Object {
+      // Somebody cleared the storage in this moment. It is made once more.
+      if (round != _round) return;
+      if (again) return _stay();
+      _settled = false;
+      speech.lost();
+      return _play(round, again: true);
+    }
     if (round != _round) return;
     if (playing != loud) unawaited(playing ? m.play() : m.pause());
     if (playing) _clock.start();
@@ -603,6 +628,7 @@ class Narrator extends Sound {
     _sitting = null;
     item = null;
     problem = null;
+    wordless = false;
     _list = const [];
     words = const [];
     _length = 0;

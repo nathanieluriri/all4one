@@ -41,6 +41,7 @@ String tight(int n) => bytes(n).replaceAll(' ', '\u00a0');
 /// Shown where a size alone is told: what a download would get, or how much of it is here.
 String packSize(Pack k) {
   final of = app.packs.offer(k), kept = app.packs.kept(k);
+  if (app.packs.unsure(k)) return '…';
   return kept == 0 ? tight(of.bytes) : kept >= of.bytes ? t('library.pack.allHere') : t('library.pack.partHere', {'size': tight(kept), 'all': tight(of.bytes)});
 }
 
@@ -136,6 +137,9 @@ class _Steady extends StatelessWidget {
       ]);
 }
 
+/// The size of a download by itself, or a hint that it is being looked up.
+String offerSize(Pack k) => app.packs.unsure(k) ? '…' : bytes(app.packs.offer(k).bytes);
+
 class _PackSheet extends StatefulWidget {
   const _PackSheet(this.all, this.title, this.body);
 
@@ -194,12 +198,14 @@ class _PackSheetState extends State<_PackSheet> {
             final n = p.offer(k).bytes, s = p.progress(k), kept = p.ready(k) ? n : s == null ? p.kept(k) : (n * (s.step.index > PackStep.downloading.index ? 1 : s.part)).round();
             all += n;
             here += kept;
-            bar += p.ready(k) ? n : s == null ? kept * .9 : n * s.whole;
+            bar += p.ready(k) ? n : s == null ? kept * .96 : n * s.whole;
           }
           // Of several, one that waits is worth saying, and otherwise the one that is needed.
-          final now = [for (final k in runs) if (p.progress(k)!.step == PackStep.waiting) k, ...runs, pack].first, state = p.progress(now);
+          final unsure = widget.all.any(p.unsure), now = [for (final k in runs) if (p.progress(k)!.step == PackStep.waiting) k, ...runs, pack].first, state = p.progress(now);
           final soft = T.bodyS.copyWith(color: c.text2);
-          final line = state == null
+          final line = unsure
+              ? t('library.pack.asking')
+              : state == null
               ? here >= all ? t('library.pack.onlyPlace') : here > 0 ? t('library.pack.hereAlready', {'size': bytes(here), 'all': bytes(all)}) : t('library.pack.toGet', {'size': bytes(all), 'room': bytes(p.needs(widget.all))})
               : widget.all.length > 1 && state.step == PackStep.downloading ? gotOf(here, all) : packLine(p.offer(now), state);
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -213,7 +219,9 @@ class _PackSheetState extends State<_PackSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Bar(0, listen: min(1, bar / all), place: Place.packs, label: t('library.pack.getting', {'what': pack.what})),
+                // Out of sight it gets its pictures already, so that it is there at the tap.
+                Offstage(offstage: !busy, child: Bar(0, listen: min(1, bar / all), place: Place.packs, label: t('library.pack.getting', {'what': pack.what}))),
+                if (!busy) Bar(0, listen: min(1, bar / all)),
                 const SizedBox(height: 8),
                 error != null ? Said(error, child: Text(error, style: T.bodyM.copyWith(color: c.error))) : _Steady(line, state == null ? line : _step(now, state), soft),
                 const SizedBox(height: 12),
@@ -221,7 +229,7 @@ class _PackSheetState extends State<_PackSheet> {
                 Calm(
                   child: busy
                       ? A4Button(t('library.pack.stopDownload'), () => widget.all.forEach(stopPack), look: Look.outline, expand: true)
-                      : A4Button(error != null ? t('common.tryAgain') : here >= all ? t('library.pack.finish') : here > 0 ? t('library.pack.left', {'size': bytes(all - here)}) : t('library.pack.download', {'size': bytes(all)}), _get, expand: true),
+                      : A4Button(error != null ? t('common.tryAgain') : here >= all ? t('library.pack.finish') : here > 0 ? t('library.pack.left', {'size': bytes(all - here)}) : unsure ? t('library.pack.get') : t('library.pack.download', {'size': bytes(all)}), _get, expand: true),
                 ),
                 const SizedBox(height: 8),
                 A4Button(t(busy ? 'common.close' : 'library.pack.notNow'), () => Navigator.pop(context, false), look: Look.text, expand: true),

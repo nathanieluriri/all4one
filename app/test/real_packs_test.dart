@@ -126,7 +126,8 @@ void main() {
     lib.settings
       ..set('voice', 'q_tobi')
       ..note('voiceSpeed.kitten.threads', 2);
-    final model = File(p.join(mine.dir(Pack.quick), 'model.onnx')), n = Narrator(lib, lib.settings, mine, p.join(dir.path, 'speech'), deck: () => SilentDeck(() => 0, 1));
+    // The copy upstream has another name for it.
+    final model = [for (final f in const ['model.onnx', 'model.fp32.onnx']) File(p.join(mine.dir(Pack.quick), f))].singleWhere((f) => f.existsSync()), n = Narrator(lib, lib.settings, mine, p.join(dir.path, 'speech'), deck: () => SilentDeck(() => 0, 1));
     final watch = Stopwatch()..start();
     expect(await mine.sound(Pack.quick), isTrue);
     debugPrint('looking at ${model.lengthSync() >> 20} MB took ${watch.elapsedMilliseconds} ms');

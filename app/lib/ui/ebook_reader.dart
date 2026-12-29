@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../audio/sentences.dart';
 import '../audio/sound.dart';
+import '../audio/speech.dart' show Script;
 import '../buddy/buddy.dart' show Beat, buddyOnReel, speciesOf;
 import '../data/fmt.dart';
 import '../data/lang.dart';
@@ -346,7 +347,10 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   Future<void> _narrate() async {
     if (_aloud) return _hush();
     final d = _doc;
-    if (d == null || !await readyVoice(context, item, d) || !mounted) return;
+    if (d == null) return;
+    // Without a word in the book no voice helps, and the narrator says so.
+    final speaks = await Script(item, d).speaks(_s);
+    if (!mounted || speaks && !await readyVoice(context, item, d) || !mounted) return;
     app.use(app.narrator);
     _starting = true;
     _setAloud(true);

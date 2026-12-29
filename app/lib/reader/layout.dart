@@ -249,6 +249,8 @@ Laid _lay(Block b, PageLook k, double width, double maxImage, Map<String, ui.Ima
     from = stop;
     top += m.height;
   }
+  // A paragraph without a letter has no line, but it has its room.
+  if (lines.isEmpty) lines.add(Line(0, b.text.length, 0, tp.height, tp.height));
   l
     ..lines = lines
     ..height = tp.height;

@@ -114,11 +114,20 @@ String formatCount(String fmt, int n) => t(switch (fileKinds[fmt]) {
   _ => const {'docx', 'pdf', 'txt', 'md'}.contains(fmt) ? 'common.files' : 'common.books',
 }, {'n': n});
 
-/// The words before and after a search result, cut between words.
+/// The words before and after a search result, cut between words, or anywhere in writing that has no spaces.
 (String, String) around(String text, int from, int to) {
   final space = RegExp(r'\s');
   var a = max(0, from - 40), z = min(text.length, to + 70);
-  if (a > 0) a = min(from, text.indexOf(space, a) + 1);
-  if (z < text.length) z = max(to, text.lastIndexOf(space, z));
+  if (a > 0) {
+    final cut = text.indexOf(space, a);
+    a = cut >= 0 && cut < min(from, a + 24) ? cut + 1 : _whole(text, a);
+  }
+  if (z < text.length) {
+    final cut = text.lastIndexOf(space, z);
+    z = cut > max(to, z - 24) ? cut : _whole(text, z);
+  }
   return ('${a > 0 ? '…' : ''}${text.substring(a, from)}', '${text.substring(to, z)}${z < text.length ? '…' : ''}');
 }
+
+/// Not in the middle of a letter that takes two places.
+int _whole(String text, int at) => at < text.length && text.codeUnitAt(at) & 0xfc00 == 0xdc00 ? at + 1 : at;

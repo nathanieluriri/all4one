@@ -50,7 +50,7 @@ List<String> _lefts(_Room room) => [for (final s in const [null, 3, 50, 60, 90])
 /// What a voice that is slower than the reading says before the wait. With [quick] also that Quick never stops.
 String? slowLine(Speech s, {bool quick = false}) {
   final lasts = s.lasts(s.goalMs);
-  if (lasts == null || s.toTheEnd) return null;
+  if (lasts == null || s.allOfIt) return null;
   return t(quick ? 'wait.slowQuick' : 'wait.slow', {'voice': s.voice?.name ?? t('wait.thisVoice'), 'time': about(lasts)});
 }
 
@@ -59,7 +59,7 @@ bool _offersQuick(Speech s) => slowLine(s) != null && s.voice?.engine != Engine.
 /// The same for where one line has to be enough, the one with the most words first.
 List<String> slowLines(Speech s) {
   final lasts = s.lasts(s.goalMs);
-  if (lasts == null || s.toTheEnd || s.fitting != null) return const [];
+  if (lasts == null || s.allOfIt || s.fitting != null) return const [];
   final of = {'voice': s.voice?.name ?? t('wait.thisVoice'), 'time': about(lasts, Say.bare)};
   return [for (final k in _offersQuick(s) ? const ['quickStops', 'quickSlow', 'quickShort', 'quickFaster'] : const ['waitsAgain', 'stopsAgain', 'stopsShort', 'slow']) t('wait.line.$k', of)];
 }
@@ -176,7 +176,7 @@ class _SpeechWaitState extends State<SpeechWait> {
       goal: goal / 1000,
       rate: s.rate,
       made: s.count,
-      coming: s.coming.isEmpty && !s.toTheEnd ? [for (final k in _trying) t('wait.trying.$k')] : s.coming,
+      coming: s.coming.isEmpty && !s.toTheEnd && !n.wordless ? [for (final k in _trying) t('wait.trying.$k')] : s.coming,
       buddy: buddy,
       over: over,
       small: widget.small || early,
@@ -233,6 +233,7 @@ class _SpeechWaitState extends State<SpeechWait> {
 
   /// What helps when nothing more can be made, the best first.
   List<(String, VoidCallback)> _ways(BuildContext context, String stuck) {
+    if (app.narrator.wordless) return [(t('narration.toBook'), widget.onStop ?? () => unawaited(app.narrator.close()))];
     final again = (t('common.tryAgain'), () => unawaited(app.narrator.play())), voice = (t('wait.chooseVoice'), () => unawaited(openSheet<void>(context, (_) => VoiceSheet(onStop: widget.onStop), tall: true)));
     if (app.narrator.speech.broken != null) return [(t('wait.getAgain'), () => unawaited(mendVoice(context))), voice];
     if (stuck == noRoom) return [(t('wait.freeSpace'), () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const StorageSettings()))), again];
@@ -243,7 +244,9 @@ class _SpeechWaitState extends State<SpeechWait> {
     final c = context.c, n = app.narrator, s = n.speech, over = widget.over;
     double wide(String l, [double most = 1.3, FontWeight? weight]) => along(l, T.labelL.copyWith(fontWeight: weight), most) + 50;
     if (stuck != null) {
-      final [(first, go), (other, go2)] = _ways(context, stuck);
+      final [(first, go), ...more] = _ways(context, stuck);
+      if (more.isEmpty) return Align(alignment: Alignment.centerLeft, child: A4Button(first, go, look: Look.listen));
+      final (other, go2) = more.first;
       final most = [1.3, 1.15, 1.0].where((m) => wide(first, m, FontWeight.w700) + wide(other, m) + 8 <= width).firstOrNull;
       final both = [A4Button(first, go, look: Look.listen, expand: most == null), A4Button(other, go2, look: Look.listenTonal, expand: most == null)];
       return MediaQuery.withClampedTextScaling(maxScaleFactor: most ?? 1.3, child: most == null ? Column(spacing: 8, children: both) : Row(spacing: 8, children: both));
@@ -309,7 +312,7 @@ class _ProgressState extends State<_Progress> with FxControl {
   void didUpdateWidget(_Progress old) {
     super.didUpdateWidget(old);
     // Without a clock, and after a jump back, the truth is there at once.
-    if (!lively || widget.ready < _ms - 30000 || widget.goal != old.goal) {
+    if (!lively || widget.ready < _ms - 30000 || (widget.goal - old.goal).abs() > old.goal * .2) {
       _p = widget.part;
       _ms = widget.ready.toDouble();
       _marks = (_p * 10 + 1e-6).floor();

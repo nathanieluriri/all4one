@@ -86,7 +86,7 @@ void main() {
     if (_end) {
       debugPrint('LEAVE STOP ${p.join(dir.path, 'data', 'models', 'slow.want')}');
       if (!Platform.isAndroid) Work.stopAll();
-      await until('Stop reached it', () => at() < 0);
+      await until('Stop reached it', () => at() < 0, seconds: 400);
     } else {
       debugPrint('LEAVE OPEN 2');
       play([AppLifecycleState.resumed]);

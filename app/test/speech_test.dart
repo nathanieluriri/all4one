@@ -616,7 +616,8 @@ void main() {
     expect(costs.map((c) => c.what), [More.chapter, More.book]);
     expect(costs.first.ms / minute, closeTo(45, 6));
     expect(costs.last.ms / minute, closeTo(135, 15));
-    expect(costs.first.time!.inSeconds, inInclusiveRange(5, 60));
+    // How fast that is depends on what else the machine does.
+    expect(costs.first.time!.inMilliseconds, closeTo((costs.first.ms - n.speech.readyMs) / n.speech.rate!, 1000));
     expect(n.speech.roomFor((what: More.book, ms: 0, bytes: 300 << 20, time: null)), 500);
     expect(n.speech.roomFor((what: More.book, ms: 0, bytes: 3000 << 20, time: null)), isNull);
     final job = n.speech.getMore(More.chapter);

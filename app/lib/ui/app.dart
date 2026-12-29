@@ -14,6 +14,7 @@ import '../audio/sound.dart';
 import '../audio/voices.dart' show Engine;
 import '../data/db.dart';
 import '../data/importer.dart';
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
@@ -87,7 +88,7 @@ class App {
     if (live.canTell && here != null && here != AppLifecycleState.resumed) {
       unawaited(live.ready(book));
     } else {
-      showNote('${book.title} is ready to listen to', action: 'Listen', onAction: () {
+      showNote(t('live.ready', {'book': book.title}), action: t('common.listen'), onAction: () {
         navigator.currentState!.popUntil((r) => r.isFirst);
         unawaited(openBook(rootContext, book, narrate: true));
       });

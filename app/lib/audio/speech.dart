@@ -103,6 +103,9 @@ class Script {
     return null;
   }
 
+  /// Whether there is anything to read out, looked for from section [s] on first.
+  Future<bool> speaks(int s) async => await from(s, 0) != null || await from(0, 0) != null;
+
   int global(Piece x) => doc.global(x.section, x.sentence.from);
   int get total => doc.sections == 0 ? 0 : doc.global(doc.sections - 1, doc.lens.isEmpty ? 0 : doc.lens.last);
 
@@ -252,6 +255,9 @@ class Speech extends ChangeNotifier {
 
   /// What is waited for, in milliseconds of speech.
   int get goalMs => toTheEnd ? max(1, readyMs) : max(1, _goal(_why));
+
+  /// Whether that is all there is left of the book.
+  bool get allOfIt => toTheEnd || _restMs() <= _want(_why);
   double get part => (readyMs / goalMs).clamp(0, 1);
 
   /// The time until the goal is reached.
@@ -261,8 +267,19 @@ class Speech extends ChangeNotifier {
   }
 
   /// How long [ms] of speech plays before the voice is caught up with. Null when
-  /// that never happens.
-  Duration? lasts(int ms) => !slow ? null : Duration(milliseconds: ms / _speed ~/ (1 - rate! / _speed));
+  /// that never happens. During a wait it stays what it was until it is quite wrong.
+  Duration? lasts(int ms) {
+    if (!slow) return null;
+    final now = ms / _speed / max(.01, 1 - rate! / _speed), key = (ms, _speed, voice?.engine);
+    if (!waiting || _lasted == null || _lastedOf != key || (now / _lasted! - 1).abs() > .35) {
+      _lasted = now;
+      _lastedOf = key;
+    }
+    return Duration(milliseconds: _lasted!.round());
+  }
+
+  double? _lasted;
+  Object? _lastedOf;
 
   bool get canStartNow => waiting && _line.isNotEmpty && (readyMs >= soonest || toTheEnd);
 
@@ -289,11 +306,11 @@ class Speech extends ChangeNotifier {
   String get nextChapter => _chapter < 0 || _chapter + 1 >= doc!.chapters.length ? '' : chapterName(doc!.chapters[_chapter + 1].title, _chapter + 1);
   Piece? _place;
 
-  int _goal(Why why) {
+  int _goal(Why why) => min(_want(why), _restMs());
+
+  int _want(Why why) {
     final set = switch (settings.speechAhead) { 'safe' => _safe(), final m => int.parse(m) * _minute };
-    final want = switch (why) { Why.start => set, Why.jump => min(set, slow ? 2 * _minute : 30 * _second), Why.dry => 2 * _minute };
-    // The rest of the book is only known roughly. Its real end counts by itself.
-    return min(want, max(45 * _second, (_restMs() * 1.05).round()));
+    return switch (why) { Why.start => set, Why.jump => min(set, slow ? 2 * _minute : 30 * _second), Why.dry => 2 * _minute };
   }
 
   /// Enough that the reading gets to the end of the chapter without a stop.
@@ -308,13 +325,22 @@ class Speech extends ChangeNotifier {
 
   /// Milliseconds of speech for a letter, better known with every sentence made.
   double _perLetter = 68;
-  int _restMs() => _script == null || _place == null ? 1 << 40 : max(_second, ((_script!.total - _script!.global(_place!)) * _perLetter).round());
+
+  /// About how much speech the book has from the playhead on: what is made, and a guess for the rest of it.
+  int _restMs() {
+    final s = _script;
+    if (s == null || _place == null || s.total == 0) return 1 << 40;
+    if (_next == null) return max(1, readyMs);
+    final more = max(_second, ((s.total - s.global(_next!)) * _perLetter).round()), step = more > _minute ? 10 * _second : _second;
+    return ((readyMs + more) / step).ceil() * step;
+  }
 
   void _weigh() {
     final s = _script;
-    if (s == null || _line.length < 4) return;
+    if (s == null || _line.isEmpty) return;
     final n = (_next == null ? s.total : s.global(_next!)) - s.global(_line.first.$1);
-    if (n > 600) _perLetter = (_sum / n).clamp(20, 400);
+    // A few sentences say little, so the usual speed counts like some more of them.
+    _perLetter = ((_sum + 68 * 300) / (max(0, n) + 300)).clamp(20, 400);
   }
 
   /// The sentence after the one at the playhead, when it is made.
@@ -341,7 +367,7 @@ class Speech extends ChangeNotifier {
   void use(Voice v, {String lang = 'en'}) {
     if (problem != null) {
       trouble = null;
-      stage = Stage.off;
+      if (stage == Stage.stuck) stage = Stage.off;
     }
     // Quick and Natural only know English, whatever the book is written in, and Worldwide makes no sound at all in a
     // language it doesn't know.
@@ -353,6 +379,7 @@ class Speech extends ChangeNotifier {
   }
 
   Future<List<Sentence>> list(int s) => _script!.list(s);
+  Future<bool> speaks(int s) async => await _script?.speaks(s) ?? false;
 
   /// The reader is at this sentence. Speech is made from here on.
   void aim(int section, int index) {
@@ -536,6 +563,7 @@ class Speech extends ChangeNotifier {
     early = false;
     _why = why;
     _halted = false;
+    _lasted = null;
     trouble = null;
     final gate = _gate = Completer<bool>();
     _hold(gate.future);
@@ -662,7 +690,8 @@ class Speech extends ChangeNotifier {
     coming = const [];
     _known.clear();
     trouble = null;
-    stage = Stage.off;
+    // A voice is tried out for every book, so that goes on.
+    if (_trying == null) stage = Stage.off;
     notifyListeners();
     await s?.drop();
   }
@@ -844,13 +873,15 @@ class Speech extends ChangeNotifier {
   final _fits = <Engine>{};
 
   /// Whose speed is being tried out now.
-  Engine? get fitting => stage == Stage.fitting ? _fits.firstOrNull : null;
+  Engine? get fitting => _trying ?? _fits.firstOrNull;
+  Engine? _trying;
 
   /// From 0 to 1 while the voice is tried out.
   double fitted = 0;
 
   /// Times a voice that was just downloaded, before it is used.
   Future<void> fit(Engine e) {
+    if (_trying == null) fitted = 0;
     _fits.add(e);
     _wake();
     return Work.run(() => tHere('voice.fitting'), (progress) async {
@@ -876,6 +907,7 @@ class Speech extends ChangeNotifier {
     final key = 'voiceSpeed.${_keyOf(e)}', out = p.join(cache, 'fit.flac'), all = threadsToTry();
     var best = 0.0, threads = NaturalSpeaker.someThreads;
     fitted = 0;
+    _trying = e;
     _turn(Stage.fitting);
     try {
       await Directory(cache).create(recursive: true);
@@ -883,17 +915,23 @@ class Speech extends ChangeNotifier {
       final rates = <int, double>{};
       for (final (i, n) in all.indexed) {
         if (!_fits.contains(e)) return;
+        void at(double part) {
+          fitted = (i + part) / all.length;
+          _told();
+        }
+
         final m = await _load(e, n);
+        at(.35);
         try {
           await m.make('Here we go.', voicesOf(e).first.sid, out);
+          at(.5);
           final from = now();
           await m.make(_try, voicesOf(e).first.sid, out);
           rates[n] = (await readClip(out)).ms / max(1, now() - from);
         } finally {
           await m.stop();
         }
-        fitted = (i + 1) / all.length;
-        _told();
+        at(1);
       }
       (threads, best) = pickThreads(rates);
       _rates[e] = _Rate(best);
@@ -904,6 +942,7 @@ class Speech extends ChangeNotifier {
       debugPrint('fit ${e.name}: $x');
       settings.note('$key.threads', threads);
     } finally {
+      _trying = null;
       _fits.remove(e);
       for (final f in [out, '$out.json']) {
         if (File(f).existsSync()) File(f).deleteSync();

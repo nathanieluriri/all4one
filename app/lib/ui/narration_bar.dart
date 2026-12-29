@@ -104,7 +104,7 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
     final look = Motion.read(context), leave = _still ? 0.0 : look.at(Place.speechWait)?.leave ?? 0;
     if (!want && n.playing && s.readyMs > 0 && leave > 0) {
       _early = s.readyMs < _had.$2 - 3000 && !s.toTheEnd;
-      if (!_early) _had = (_had.$2, _had.$2);
+      if (!_early) _had = s.toTheEnd ? (s.readyMs, s.readyMs) : (_had.$2, _had.$2);
       setState(() => _over = true);
       _hold = Timer(Duration(milliseconds: ((_small || _early ? .7 : leave) * 1000).round()), _shut);
     } else {
@@ -161,7 +161,7 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
                     : speech.waiting
                         ? _howFar(speech)
                         : t('narration.state.getting')
-                : t(n.playing ? 'narration.state.narrating' : 'narration.state.paused');
+                : t(n.begins ? 'narration.state.getting' : n.playing ? 'narration.state.narrating' : 'narration.state.paused');
     final size = MediaQuery.sizeOf(context), g = grow(context), all = min(720.0, size.width), high = max(40.0, 36 * g);
     // On its side a phone has no room for two lines here.
     final low = SpeechWait.low(context), one = big && low && g > 1.1, line = one ? high + (max(40.0, 22 * g) - high) * v : high, head = 12 + line;
@@ -191,7 +191,7 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
           if (fits) IconBtn(A4Icons.maximize, t('narration.show'), () => waitFolded.value = false, size: 18, box: 40, color: c.text2),
         ],
         if (!bare) SizedBox(width: narrow ? 8 : 12),
-        if (!bare) Tap(
+        if (!bare && !n.wordless) Tap(
           radius: 14,
           label: t('narration.voice', {'voice': n.voice?.name ?? ''}),
           onTap: () => openSheet<void>(context, (_) => VoiceSheet(onStop: widget.onStop), tall: true),
@@ -209,13 +209,13 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
             ]),
           ),
         ),
-        if (!bare && (!big || all / g >= 300)) ...[SizedBox(width: narrow ? 8 : 12), SpeedPill(n.speed, () => openSheet<void>(context, (_) => const NarrationSpeed()), small: true)],
-        if (big && v == 1 && !_over) IconBtn(A4Icons.chevronDown, t('narration.fold'), () => waitFolded.value = true, size: 22, box: 40, color: c.text2) else SizedBox(width: 40 * v),
+        if (!bare && !n.wordless && (!big || all / g >= 300)) ...[SizedBox(width: narrow ? 8 : 12), SpeedPill(n.speed, () => openSheet<void>(context, (_) => const NarrationSpeed()), small: true)],
+        if (big && v == 1 && !_over && !n.wordless) IconBtn(A4Icons.chevronDown, t('narration.fold'), () => waitFolded.value = true, size: 22, box: 40, color: c.text2) else SizedBox(width: 40 * v),
       ]),
     );
     final transport = SizedBox(
       height: NarrationBar.height(context) - 12 - high,
-      child: Column(children: [
+      child: n.wordless ? Center(child: A4Button(t('narration.toBook'), widget.onStop, look: Look.listen)) : Column(children: [
         const Spacer(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),

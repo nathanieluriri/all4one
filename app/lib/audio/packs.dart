@@ -91,7 +91,7 @@ class PackState {
   final Hold hold;
 
   /// How far all of it is, in one run.
-  double get whole => switch (step) { PackStep.checking => .9 + part * .03, PackStep.unpacking => .94 + part * .06, _ => part * .9 };
+  double get whole => switch (step) { PackStep.checking => .96 + part * .01, PackStep.unpacking => .97 + part * .03, _ => part * .96 };
 }
 
 class PackStore extends ChangeNotifier {
@@ -208,19 +208,26 @@ class PackStore extends ChangeNotifier {
 
   /// Finds out which place has the pack, so its real size shows before the tap.
   Future<void> look(Pack k) async {
-    if (ready(k) || k.others.every((o) => o.bytes == k.bytes) || _gone.containsKey(k.id) || _state.containsKey(k.id)) return;
-    final http = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    if (ready(k) || k.others.every((o) => o.bytes == k.bytes) || _gone.containsKey(k.id) || _state.containsKey(k.id) || _there.contains(k.id) || !_asking.add(k.id)) return;
+    final http = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
-      final res = await (await http.headUrl(from?.call(k) ?? Uri.parse(k.url))).close().timeout(const Duration(seconds: 8));
-      if (!_lacks(res.statusCode) || _state.containsKey(k.id)) return;
-      _gone[k.id] = 1;
-      notifyListeners();
+      final res = await http.headUrl(from?.call(k) ?? Uri.parse(k.url)).then((r) => r.close()).timeout(const Duration(seconds: 5));
+      if (res.statusCode < 300) _there.add(k.id);
+      if (_lacks(res.statusCode) && !_state.containsKey(k.id)) _gone[k.id] = 1;
     } on Object catch (e) {
       debugPrint('pack ${k.id}: $e');
     } finally {
+      _asking.remove(k.id);
       http.close(force: true);
+      notifyListeners();
     }
   }
+
+  /// The first place has it, and those where that is being found out.
+  final _there = <String>{}, _asking = <String>{};
+
+  /// Whether the size of the download is not known yet.
+  bool unsure(Pack k) => _asking.contains(k.id) && !_state.containsKey(k.id);
 
   static bool _lacks(int status) => status == HttpStatus.notFound || status == HttpStatus.gone;
 

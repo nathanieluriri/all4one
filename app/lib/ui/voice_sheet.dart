@@ -118,14 +118,19 @@ Future<bool> readyVoice(BuildContext context, Item book, Document doc) async {
     return true;
   }
   final first = n.choice.first;
+  for (final e in const [Engine.quick, Engine.natural]) {
+    unawaited(app.packs.look(e.pack!));
+  }
   final got = await openSheet<Object>(
     context,
-    (context) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+    (context) => ListenableBuilder(
+      listenable: app.packs,
+      builder: (context, _) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
       SheetTitle(t('voice.first.title'), sub: t('voice.first.sub')),
       for (final e in {first, Engine.quick, Engine.natural})
-        A4Row(e.pack!.name, icon: A4Icons.audioLines, listen: true, sub: '${_what(e)} ${t('voice.sizeOffline', {'size': f.bytes(app.packs.offer(e.pack!).bytes)})}', onTap: () => Navigator.pop(context, e)),
+        A4Row(e.pack!.name, icon: A4Icons.audioLines, listen: true, sub: '${_what(e)} ${app.packs.unsure(e.pack!) ? t('voice.offline') : t('voice.sizeOffline', {'size': offerSize(e.pack!)})}', onTap: () => Navigator.pop(context, e)),
       if (has != null) A4Row(tHere('voice.own'), icon: Platform.isAndroid ? A4Icons.smartphone : A4Icons.monitor, listen: true, sub: t('voice.ownNow', {'voice': has.name}), onTap: () => Navigator.pop(context, has)),
-    ]),
+    ])),
   );
   if (got == null || !context.mounted) return false;
   if (got is Engine) {
@@ -145,26 +150,29 @@ Future<bool?> _askWorld(BuildContext context, String lang, Voice? has) => openSh
         const SizedBox(height: 12),
         Text(t(has == null ? 'voice.world.body' : 'voice.world.bodyOther', {'language': languageName(lang), 'voice': has?.name ?? ''}), style: T.bodyM.copyWith(color: context.c.text2)),
         const SizedBox(height: 16),
-        A4Button(t('voice.world.get', {'size': f.bytes(app.packs.offer(Engine.world.pack!).bytes)}), () => Navigator.pop(context, true), look: Look.listen, expand: true),
+        A4Button(t('voice.world.get', {'size': offerSize(Engine.world.pack!)}), () => Navigator.pop(context, true), look: Look.listen, expand: true),
         const SizedBox(height: 8),
         A4Button(has == null ? t('common.notNow') : t('voice.world.let', {'voice': has.name}), () => Navigator.pop(context, false), look: Look.text, expand: true),
       ]),
     );
 
-Future<void> _offerQuick(BuildContext context) => openSheet<void>(
+Future<void> _offerQuick(BuildContext context) {
+  unawaited(app.packs.look(Engine.quick.pack!));
+  return openSheet<void>(
       context,
-      (sheet) => ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
+      (sheet) => ListenableBuilder(listenable: app.packs, builder: (_, _) => ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
         Text(tHere('voice.quick.title'), style: T.titleL.copyWith(color: sheet.c.text)),
         const SizedBox(height: 12),
         Text(t('voice.quick.body'), style: T.bodyM.copyWith(color: sheet.c.text2)),
         const SizedBox(height: 16),
-        A4Button(t('voice.quick.get', {'size': f.bytes(app.packs.offer(Engine.quick.pack!).bytes)}), () async {
+        A4Button(t('voice.quick.get', {'size': offerSize(Engine.quick.pack!)}), () async {
           if (await useQuick(sheet) && sheet.mounted) Navigator.pop(sheet);
         }, look: Look.listen, expand: true),
         const SizedBox(height: 8),
         A4Button(t('voice.quick.keep'), () => Navigator.pop(sheet), look: Look.text, expand: true),
-      ]),
+      ])),
     );
+}
 
 /// One kind of voices: what it is, how fast it is here, and a taste of it.
 class VoiceCard extends StatefulWidget {

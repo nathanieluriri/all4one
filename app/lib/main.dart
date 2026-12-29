@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
+import 'dart:ui' show IsolateNameServer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -34,6 +36,7 @@ import 'ui/widgets.dart' show NoteLayer;
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  _forget();
   MediaKit.ensureInitialized();
   final set = args.where((a) => a.startsWith('--data=')).firstOrNull;
   final dir = set?.substring(7) ?? p.join((await getApplicationSupportDirectory()).path, demo ? 'demo' : 'main');
@@ -72,6 +75,20 @@ Future<void> main(List<String> args) async {
       if (first.isNotEmpty) await importPaths(first);
       await goDemo();
     });
+  }
+}
+
+/// A debug build of media_kit keeps the address of a buffer in a file named after its process, for hot restarts. A later
+/// process with the same number would write to that address and crash, so the first start in a process removes the file.
+void _forget() {
+  if (!kDebugMode || !Platform.isLinux && !Platform.isWindows) return;
+  // This name outlives a hot restart, but not the process.
+  if (!IsolateNameServer.registerPortWithName(RawReceivePort().sendPort, 'started')) return;
+  try {
+    final f = File(p.join(Directory.systemTemp.path, 'com.alexmercerind.media_kit.NativeReferenceHolder.$pid'));
+    if (f.existsSync()) f.deleteSync();
+  } on FileSystemException catch (e) {
+    debugPrint('media_kit: $e');
   }
 }
 

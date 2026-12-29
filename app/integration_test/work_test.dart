@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:all4one/audio/packs.dart';
+import 'package:all4one/audio/speech.dart' show Why;
 import 'package:all4one/main.dart' as a4;
 import 'package:all4one/platform/battery.dart';
 import 'package:all4one/platform/work.dart';
@@ -22,7 +23,7 @@ import 'fixtures.g.dart';
 /// A small pack with names that start with "./", like the punctuation pack.
 final _small = base64Decode('QlpoOTFBWSZTWROlB9YAAGt/hMqAAUBAA/+AAAIBAGYCnsAAAIAIIACVBKjUaGQAyYgAJJBNNT1NGRoGNJtLVVMsHkEgK3ISRieJTC8pFxcHYYSBwmUh0IcOMfke8XY0UYCwCU7QL4xKtnalFZNKUQJFF+cYQiUL5zZHwzCu/l4cA8NxgkVP4feCJZjoaWM7LHqJByLuSKcKEgJ0oPrA');
 
-/// Starts long jobs and waits for somebody outside to press Home, look at the
+/// Starts long jobs, and a book that has to wait for its voice, and waits for somebody outside to press Home, look at the
 /// notification, press Stop, and open the book that is ready. Each line that
 /// starts with WORK says what to do next.
 void main() {
@@ -56,7 +57,7 @@ void main() {
       try {
         for (var i = 0; i < data.length; i += max(1, step)) {
           r.response.add(data.sublist(i, min(data.length, i + max(1, step))));
-          await Future<void>.delayed(Duration(milliseconds: r.uri.path == '/big' ? 1000 : 100));
+          await Future<void>.delayed(Duration(milliseconds: r.uri.path == '/big' ? 2000 : 100));
         }
         await r.response.close();
       } on Object {
@@ -76,6 +77,19 @@ void main() {
 
     app.packs.download(Pack.ears).ignore();
     await until('the speech model is downloaded', () => app.packs.ready(Pack.ears), seconds: 600);
+
+    app.packs.download(Pack.quick).ignore();
+    await until('the voice is downloaded', () => app.packs.ready(Pack.quick), seconds: 600);
+    final n = app.narrator, s = n.speech;
+    await until('the voice was tried out', () => s.fitting == null, seconds: 300);
+    app.settings
+      ..set('voice', 'q_tobi')
+      ..set('speechAhead', '2');
+    final long = File(p.join(dir.path, 'long.md'))..writeAsStringSync('# Long\n\n${[for (var i = 0; i < 90; i++) 'Walker number $i went down to the river, looked at the water for a while, and came home again.'].join('\n\n')}\n');
+    await importPaths([long.path]);
+    app.use(n);
+    unawaited(n.start(app.lib.everything.firstWhere((i) => i.fmt == 'md')));
+    await until('the book waits for its voice', () => s.waiting);
 
     final heard = <double>[], got = <double>[];
     var smallCame = false;
@@ -98,15 +112,21 @@ void main() {
     await until('the app is in the background', away);
     await until('a pack was fetched, checked and unpacked there', () => smallCame, seconds: 120);
     expect(await small1, isTrue);
+    await until('the reading began by itself', () => n.playing && !n.waiting && n.sentenceMs > 0, seconds: 300);
+    final said = n.sentence;
+    await until('it goes on to the next sentence', () => n.sentence != said, seconds: 60);
+    expect(away(), isTrue);
+    expect(s.why, Why.start);
+    await n.close();
     final at = got.last;
     await Future<void>.delayed(const Duration(seconds: 40));
     debugPrint('download went from $at to ${got.last}, matching from ${heard.firstOrNull} to ${heard.lastOrNull}');
-    expect(got.last - at, greaterThan(.06), reason: 'the download goes on in the background');
+    expect(got.last - at, greaterThan(.03), reason: 'the download goes on in the background');
     expect(heard.toSet().length, greaterThan(1), reason: 'so does the matching');
 
     debugPrint('WORK STOP');
     if (!Platform.isAndroid) Work.stopAll();
-    await until('Stop was pressed', () => app.packs.progress(slow) == null, seconds: 120);
+    await until('Stop was pressed', () => app.packs.progress(slow) == null, seconds: 400);
     expect(await big1, isFalse);
     expect(app.packs.error(slow), isNull);
     await until('nothing works any more', () => Work.jobs.isEmpty, seconds: 60);

@@ -150,7 +150,7 @@ void main() {
     expect(all, [...all]..sort(), reason: 'one bar that runs once');
     expect(all.first, 0);
     expect(all.last, greaterThan(.93));
-    expect(packLine(k, const PackState(PackStep.unpacking, .5)), 'Putting it in place · 97%');
+    expect(packLine(k, const PackState(PackStep.unpacking, .5)), 'Putting it in place · 98%');
   });
 
   test('goes on by itself when the connection is cut', () async {

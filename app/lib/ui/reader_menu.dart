@@ -148,8 +148,11 @@ class _SelectionBarState extends State<SelectionBar> {
   }
 }
 
+/// The language of the app. Google has no Naijá.
+String get _to => Lang.code == 'pcm' ? 'en' : Lang.code;
+
 Future<void> translate(String text) => launchUrl(
-      Uri.https('translate.google.com', '/', {'sl': 'auto', 'tl': Platform.localeName.split(RegExp('[_.]')).first.replaceFirst(RegExp(r'^C$'), 'en'), 'text': text, 'op': 'translate'}),
+      Uri.https('translate.google.com', '/', {'sl': 'auto', 'tl': _to, 'text': text, 'op': 'translate'}),
       mode: LaunchMode.externalApplication,
     );
 

@@ -47,10 +47,10 @@ void main() {
     expect(find.text('It arrived damaged, getting it again · 7.3 MB of 29.2 MB'), findsOneWidget);
     store.at(PackStep.checking, .1);
     await t.pump();
-    expect(find.text('Making sure it arrived whole · 90%'), findsOneWidget);
+    expect(find.text('Making sure it arrived whole · 96%'), findsOneWidget);
     store.at(PackStep.unpacking, .7);
     await t.pump();
-    expect(find.text('Putting it in place · 98%'), findsOneWidget);
+    expect(find.text('Putting it in place · 99%'), findsOneWidget);
     store.end(ok: true);
     await t.pumpAndSettle();
     expect(find.text('Add punctuation'), findsNothing);

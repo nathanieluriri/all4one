@@ -185,8 +185,13 @@ jobs:
           tail -20 notes.log
           grep -qE 'All tests passed|1 test passed' notes.log
       - name: Leave the app while it works
+        if: ${{ !cancelled() }}
         run: |
           app=com.nathanieluriri.all4one
+          # What a step before this one may have left behind.
+          pkill -f 'flutter.*integration_test/' || true
+          adb shell am force-stop $app
+          adb shell input keyevent 224; adb shell input keyevent 82; adb shell cmd statusbar collapse
           (for i in $(seq 240); do adb shell pm grant $app android.permission.POST_NOTIFICATIONS 2> /dev/null && break; sleep 1; done) &
           (flutter test --reporter expanded integration_test/work_test.dart -d emulator-5554 > work.log 2>&1; echo ended >> work.log) &
           test=$!
@@ -203,7 +208,7 @@ jobs:
           adb shell cmd statusbar collapse
           # With the screen off as well.
           adb shell input keyevent 26
-          reach 'WORK STOP' 240
+          reach 'WORK STOP' 700
           adb shell input keyevent 26; sleep 1; adb shell input keyevent 82; sleep 2
           adb shell cmd statusbar expand-notifications; sleep 3; snap 3-before-stop
           python3 tool/phone.py stop 'Getting big' || { snap 3-no-stop; echo "Stop could not be tapped"; exit 1; }
@@ -220,8 +225,13 @@ jobs:
           tail -20 work.log
           grep -qE 'All tests passed|1 test passed' work.log
       - name: Go on after Back and after a swipe
+        if: ${{ !cancelled() }}
         run: |
           app=com.nathanieluriri.all4one
+          # What a step before this one may have left behind.
+          pkill -f 'flutter.*integration_test/' || true
+          adb shell am force-stop $app
+          adb shell input keyevent 224; adb shell input keyevent 82; adb shell cmd statusbar collapse
           snap() { adb exec-out screencap -p > "shots/leave-$1.png"; }
           # A first word ends the wait, and so does the end of the test.
           reach() { for i in $(seq $2); do grep -qE "$1|^ended" leave.log && break; sleep 1; done; grep -E "$1" leave.log || { echo "Waited for: $1"; tail -40 leave.log; adb logcat -d | grep -E 'all4one|AndroidRuntime|flutter' | tail -40; exit 1; }; }
@@ -279,11 +289,16 @@ jobs:
           kill $test 2> /dev/null || true
           wait $test || true
           adb logcat -d | grep -E 'all4one.work|AndroidRuntime|ForegroundService' | tail -20 || true
-          adb shell am force-stop $app
-          # The finished app is signed with another key and can't replace this one.
-          adb uninstall $app || true
       - name: Start the finished app
+        if: ${{ !cancelled() }}
         run: |
+          app=com.nathanieluriri.all4one
+          # What a step before this one may have left behind.
+          pkill -f 'flutter.*integration_test/' || true
+          adb shell am force-stop $app
+          adb shell input keyevent 224; adb shell input keyevent 82; adb shell cmd statusbar collapse
+          # The finished app is signed with another key and can't replace the one of the tests.
+          adb uninstall $app || true
           flutter build apk --release --target-platform android-x64
           # The build throws out pictures it can't see in use.
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2" dump resources build/app/outputs/flutter-apk/app-release.apk > res.txt
@@ -297,6 +312,7 @@ jobs:
           adb logcat -d | grep -E 'AndroidRuntime|flutter' | tail -40 || true
           adb shell pidof com.nathanieluriri.all4one
       - name: Film the first start and the second
+        if: ${{ !cancelled() }}
         run: |
           app=com.nathanieluriri.all4one
           sudo apt-get install -yqq ffmpeg python3-numpy python3-pil > /dev/null
@@ -325,6 +341,7 @@ jobs:
           adb shell am start -W -n $app/.MainActivity
           sleep 8
       - name: Add a book with the phone's file picker, and from another app
+        if: ${{ !cancelled() }}
         run: |
           adb shell input tap 540 1132
           sleep 6
