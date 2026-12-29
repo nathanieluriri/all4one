@@ -39,22 +39,19 @@ class Pack {
 
   static const _kokoro = 'kokoro-int8-multi-lang-v1_0.tar.bz2', _kokoroSum = '986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7';
   static const _kokoroFiles = ['model.int8.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE'];
-  static const _kokoroThere = Pack('kokoro', 'Natural voices', '$_from/tts-models/$_kokoro', 132371493, _kokoroSum, _kokoroFiles);
 
   /// Kokoro 82M with every English voice, reduced to 8-bit numbers.
-  static const naturalPhone = Pack('kokoro', 'Natural voices', '$_ours/$_kokoro', 132371493, _kokoroSum, _kokoroFiles, others: [_kokoroThere]);
+  static const naturalPhone = Pack('kokoro', 'Natural voices', '$_from/tts-models/$_kokoro', 132371493, _kokoroSum, _kokoroFiles);
 
   /// The same, about twice as fast on a computer, for more memory.
   static const naturalComputer = Pack('kokoro', 'Natural voices', '$_ours/natural.tar.bz2', 112089886, 'c86b1b689429433838c250543c0b84d6bcb37761d4bd39824bf6892df9e5f8c9',
       ['model.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE', 'NOTICE.txt'],
-      others: [_kokoroThere]);
+      others: [naturalPhone]);
   static final voices = Platform.isAndroid ? naturalPhone : naturalComputer;
 
-  static const _super = 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2', _superSum = '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427';
-  static const _superFiles = ['duration_predictor.int8.onnx', 'text_encoder.int8.onnx', 'vector_estimator.int8.onnx', 'vocoder.int8.onnx', 'tts.json', 'unicode_indexer.bin', 'voice.bin'];
-
   /// Supertonic 3, which speaks 31 languages.
-  static const world = Pack('supertonic', 'Worldwide voices', '$_ours/$_super', 128774318, _superSum, _superFiles, others: [Pack('supertonic', 'Worldwide voices', '$_from/tts-models/$_super', 128774318, _superSum, _superFiles)]);
+  static const world = Pack('supertonic', 'Worldwide voices', '$_from/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2', 128774318, '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427',
+      ['duration_predictor.int8.onnx', 'text_encoder.int8.onnx', 'vector_estimator.int8.onnx', 'vocoder.int8.onnx', 'tts.json', 'unicode_indexer.bin', 'voice.bin']);
 
   /// A small English speech recogniser that also says when each word was said.
   static const ears = Pack('zipformer-en', 'Word matching', '$_from/asr-models/sherpa-onnx-zipformer-small-en-2023-06-26.tar.bz2', 112232184, 'c8bff1091c26c49731cddbcd60ef18061142ea11523df1b73bf1b14451b9c15e',

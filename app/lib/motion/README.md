@@ -80,7 +80,7 @@ class _MangaCopyState extends State<MangaCopy> with FxControl {
 - **Meaning stays**: a label for screen readers (`Touch.label`, `toggled`, `selected`, or `Semantics`), the keyboard, a focus ring, 44 px to hit.
 - **Never twice the same**: some chance in angles, sizes and counts. Quick repeats shrink and the fourth is big; `strike()` does that for all you throw after it.
 - **Cheap**: under 4 ms a frame. Build paths once, not in every frame, no blur, no `saveLayer`, no `Opacity`. Things shrink away; they do not fade.
-- No new package, no picture files. Comments only for reasons.
+- No new package. No picture files either, except the painted art of the cartoon and cockpit families, which lives in `assets/motion/` (all of it under 6 MB). Comments only for reasons.
 
 ## The pieces
 

@@ -20,8 +20,6 @@ pack() { # FOLDER, which becomes FOLDER.tar.bz2
 
 get kitten-nano-en-v0_8-fp32.tar.bz2 16092117bfe591ddcd58d078e1454603b8e1caea46f85653b2c2efae76bd883e
 get kokoro-multi-lang-v1_0.tar.bz2 554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c
-get kokoro-int8-multi-lang-v1_0.tar.bz2 986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7
-get sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2 82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427
 open kitten-nano-en-v0_8-fp32.tar.bz2 kitten
 open kokoro-multi-lang-v1_0.tar.bz2 kokoro
 
@@ -35,7 +33,5 @@ cp "$here/NOTICE-natural.txt" "$work/pack/natural/NOTICE.txt"
 pack quick
 pack natural
 
-# These two stay as they are upstream.
-cp "$work/kokoro-int8-multi-lang-v1_0.tar.bz2" "$work/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2" "$out/"
 cp "$work/kokoro/LICENSE" "$out/LICENSE-Kokoro-and-Kitten-Apache-2.0.txt"
 (cd "$out" && sha256sum -- *.tar.bz2 | tee SHA256SUMS && sha256sum -c "$here/SHA256SUMS")
