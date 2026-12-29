@@ -1,0 +1,26 @@
+{
+"root": "/rubber-hose-ui", "scale": 2, "cell": 230, "pad": 10,
+"shots": [
+{"name": "button", "sel": "hose-button", "acts": [[0.3, "down", [0.5, 0.5]], [0.9, "up"]],
+ "times": [[0, "grins"], [0.34, "fist comes"], [0.38, "bop"], [0.46, "flat"], [0.6, "flat"], [0.85, "held"], [0.95, "springs up"], [1.02, "springs up"], [1.12, "settles"], [1.6, "birds"], [2.4, "birds"], [3.5, "birds"], [4.5, "himself again"]]},
+{"name": "toggle", "sel": "hose-toggle", "acts": [[0.3, "click", [0.5, 0.5]], [1.9, "click", [0.5, 0.5]]],
+ "times": [[0, "asleep"], [0.35, "stretches"], [0.4, "stretches"], [0.45, "crosses"], [0.5, "crosses"], [0.55, "lands"], [0.62, "lit"], [0.75, "fists up"], [1.0, "bounces"], [1.8, "on"], [1.96, "slides back"], [2.02, "slides back"], [2.12, "grey"], [2.5, "asleep"]]},
+{"name": "slider", "sel": "hose-slider", "acts": [[0.3, "drag", 0.55, [0.55, 0.75], [0.9, 0.75]], [0.9, "up"], [2.0, "drag", 3.4, [0.88, 0.75], [0.45, 0.75]], [3.5, "up"]],
+ "times": [[0, "rest"], [0.36, "pulls"], [0.42, "pulls"], [0.48, "toot"], [0.55, "toot"], [0.7, "toot"], [0.9, "notes"], [1.3, "notes"], [1.8, "out"], [2.4, "slow back"], [2.7, "slow back"], [3.1, "slow back"], [3.8, "in"]]},
+{"name": "checkbox", "sel": "hose-checkbox", "acts": [[0.3, "click", [0.5, 0.5]], [2.2, "click", [0.5, 0.5]]],
+ "times": [[0, "blank"], [0.35, "winds up"], [0.42, "winds up"], [0.48, "swings"], [0.54, "slap"], [0.6, "splat"], [0.72, "splat"], [0.95, "arm up"], [1.3, "laughs"], [2.1, "ticked"], [2.28, "wipes"], [2.38, "wipes"], [2.5, "puffs"], [2.7, "puffs"], [3.2, "blank"]]},
+{"name": "radio", "sel": "hose-radio", "acts": [[0.3, "click", ">>> label:nth-child(2)"], [1.8, "click", ">>> label:nth-child(1)"]],
+ "times": [[0, "one awake"], [0.34, "wakes"], [0.4, "pops"], [0.46, "pops"], [0.55, "word"], [0.75, "word"], [1.0, "bounces"], [1.7, "the other sleeps"], [1.85, "back"], [1.93, "back"], [2.1, "back"], [2.8, "first again"]]},
+{"name": "input", "sel": "hose-input", "acts": [[0.3, "click", [0.4, 0.5]], [0.7, "type", "Once upon", 0.14], [2.6, "key", "Backspace"], [2.75, "key", "Backspace"], [3.3, "key", "Home"]],
+ "times": [[0, "waits"], [0.5, "called"], [0.74, "hops"], [0.8, "hops"], [1.0, "runs"], [1.3, "runs"], [1.6, "runs"], [1.9, "last letter"], [2.3, "stands"], [2.64, "rubs out"], [2.85, "rubs out"], [3.4, "runs home"], [3.6, "runs home"], [4.2, "home"]]},
+{"name": "tabs", "sel": "hose-tabs", "acts": [[0.3, "click", ">>> button:nth-of-type(2)"], [1.7, "click", ">>> button:nth-of-type(3)"]],
+ "times": [[0, "first"], [0.34, "rises"], [0.39, "rises"], [0.45, "pops"], [0.55, "word"], [0.75, "puffs"], [1.0, "bobs"], [1.6, "second"], [1.75, "third"], [1.83, "third"], [1.95, "third"], [2.2, "word"], [2.9, "bobs"]]},
+{"name": "progress", "sel": "hose-progress", "acts": [[0.3, "js", "(() => { let p = 0; const t = setInterval(() => { p = Math.min(1, p + 0.02); el.set(p); if (p >= 1) clearInterval(t); }, 60); })()"]],
+ "times": [[0, "waits"], [0.5, "starts"], [1.0, "strains"], [1.5, "strains"], [2.0, "strains"], [2.5, "sweats"], [3.0, "nearly"], [3.3, "nearly"], [3.55, "hops"], [3.65, "hops"], [3.8, "phew"], [4.1, "phew"], [4.6, "phew"], [5.6, "done"]]},
+{"name": "rating", "sel": "hose-rating", "setup": "el.value = 1", "acts": [[0.3, "click", ">>> button:nth-of-type(5)"], [2.0, "click", ">>> button:nth-of-type(2)"]],
+ "times": [[0, "one awake"], [0.36, "wake"], [0.45, "wake"], [0.55, "wake"], [0.68, "wake"], [0.82, "pop"], [1.0, "pop"], [1.3, "dance"], [1.9, "five"], [2.07, "drop"], [2.15, "drop"], [2.3, "asleep"], [3.0, "two"]]},
+{"name": "toast", "sel": "hose-toast", "setup": "el.removeAttribute('stay')", "acts": [[0.3, "js", "el.show('Saved successfully!', 'Saved!')"]],
+ "times": [[0, "nothing"], [0.38, "hops up"], [0.45, "hops up"], [0.6, "hops up"], [0.72, "strains"], [0.9, "strains"], [1.08, "pops"], [1.14, "ding"], [1.22, "ding"], [1.45, "bounces"], [2.0, "sways"], [4.0, "stays"], [4.7, "drops in"], [4.85, "sinks"], [4.95, "sinks"], [5.4, "gone"]]},
+{"name": "tooltip", "sel": "hose-tooltip", "acts": [[0.3, "move", ">>> .q"], [2.4, "move", [0.5, 0.5, 0, 220]]],
+ "times": [[0, "a question mark"], [0.38, "rises"], [0.46, "rises"], [0.54, "rises"], [0.64, "grows"], [0.74, "tweet"], [0.9, "tweet"], [1.2, "hovers"], [1.6, "flaps"], [2.3, "hovers"], [2.5, "flies back"], [2.6, "flies back"], [2.7, "flies back"], [3.2, "gone"]]}
+]}

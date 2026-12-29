@@ -1,0 +1,47 @@
+name: originals
+
+on:
+  push:
+    branches: [originals]
+    paths: ['.github/workflows/originals.yml', 'docs/specs/tools/photograph*']
+
+concurrency:
+  group: originals
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  photograph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { family: manga, repo: sakuga-vfx, commit: 32ff1acf808b23ef773b5d3e753b584fb4d17e20 }
+          - { family: cartoon, repo: rubber-hose-ui, commit: e1f52997ceb4752449deb145b35fa62d5cdd4caa }
+          - { family: cockpit, repo: cockpit-ui, commit: 415c763b80dcd4dabd2ca26abe82df4896d52975 }
+          - { family: pixel, repo: pixel-worlds, commit: 0c3da8446f8a4fb1182bebc0eab72b0114605ed5 }
+          - { family: soap, repo: soap-film-ui, commit: f53664251bb2120ae23b5e78f192240a5ab1830b }
+    steps:
+      - uses: actions/checkout@v4
+      - name: The original library, at its commit
+        run: |
+          git init -q "$RUNNER_TEMP/www/${{ matrix.repo }}" && cd "$RUNNER_TEMP/www/${{ matrix.repo }}"
+          git fetch -q --depth 1 https://github.com/finktheartist/${{ matrix.repo }} ${{ matrix.commit }} && git checkout -q FETCH_HEAD
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg zip fonts-inter fonts-noto-cjk fonts-dejavu-core
+      - run: mkdir "$RUNNER_TEMP/node" && cd "$RUNNER_TEMP/node" && npm init -y > /dev/null && npm install --silent --no-audit --no-fund playwright@1.56.1
+      - name: Photograph
+        run: |
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/www" > /dev/null 2>&1 &
+          sleep 1; google-chrome --version
+          NODE_PATH="$RUNNER_TEMP/node/node_modules" node docs/specs/tools/photograph.js docs/specs/tools/photograph-${{ matrix.family }}.json "$RUNNER_TEMP/${{ matrix.family }}"
+      - name: Add them to the draft
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP" && zip -qr originals-${{ matrix.family }}.zip ${{ matrix.family }} && cp ${{ matrix.family }}/sheet.jpg originals-${{ matrix.family }}-sheet.jpg
+          gh release upload v0.3.0-test originals-${{ matrix.family }}.zip originals-${{ matrix.family }}-sheet.jpg --clobber -R ${{ github.repository }}
