@@ -185,7 +185,9 @@ void main() {
         return heard.length == 1 ? sound.future : Future.value();
       });
       final book = audiobook(4), first = m.ask(book, null, 0);
-      await Future<void>.delayed(const Duration(milliseconds: 5));
+      while (heard.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
       final jump = m.ask(book, null, 2);
       sound.complete();
       expect((await first, await jump), (false, true));
