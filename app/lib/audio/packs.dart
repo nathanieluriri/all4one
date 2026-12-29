@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -26,6 +27,12 @@ class Pack {
   /// Where to get it when [url] doesn't have it. Each has its own size and sum, and
   /// may hold another build of the same voices.
   final List<Pack> others;
+
+  /// In the middle of a sentence.
+  String get what => name.endsWith('voices') ? name : name.toLowerCase();
+
+  /// By itself, as in "Quick is ready".
+  String get brief => name.replaceFirst(' voices', '');
 
   static const _from = 'https://github.com/k2-fsa/sherpa-onnx/releases/download', _ours = 'https://github.com/nathanieluriri/all4one/releases/download/voices-1';
 
@@ -64,14 +71,26 @@ class Pack {
   static final all = [quick, voices, world, ears, points];
 }
 
-enum PackStep { waiting, downloading, checking, unpacking }
+/// Where a download is.
+enum PackStep { starting, waiting, downloading, checking, unpacking }
 
-/// Where a download is: the step, from 0 to 1 how far, and whether it is fetched
-/// [again] because it arrived damaged.
-typedef PackState = ({PackStep step, double part, bool again});
+/// What a waiting download waits for. It goes on by itself in every case.
+enum Hold { lost, off, busy, signIn }
+
+/// The step and, from 0 to 1, how far it is. [again] when it is fetched once more because it arrived damaged.
+class PackState {
+  const PackState(this.step, this.part, {this.again = false, this.hold = Hold.lost});
+  final PackStep step;
+  final double part;
+  final bool again;
+  final Hold hold;
+
+  /// How far all of it is, in one run.
+  double get whole => switch (step) { PackStep.checking => .9 + part * .03, PackStep.unpacking => .94 + part * .06, _ => part * .9 };
+}
 
 class PackStore extends ChangeNotifier {
-  PackStore(this.root, {List<Pack>? packs, this.from, this.free = freeSpace, this.pause = const Duration(seconds: 2)}) : packs = packs ?? Pack.all;
+  PackStore(this.root, {List<Pack>? packs, this.from, this.free = freeSpace, this.pause = const Duration(seconds: 2), this.quiet = const Duration(seconds: 4)}) : packs = packs ?? Pack.all;
   final String root;
   final List<Pack> packs;
 
@@ -79,19 +98,37 @@ class PackStore extends ChangeNotifier {
   final Uri Function(Pack k)? from;
   final int? Function(String dir) free;
 
-  /// How long it waits before it tries a lost connection again.
+  /// How long it waits before it tries a lost connection again. This grows up to 15 times.
   final Duration pause;
+
+  /// How long nothing may arrive before it says that it waits. After five times this it asks anew.
+  final Duration quiet;
+
+  /// Hears about each download that ended by itself, not by a Stop.
+  void Function(Pack k, bool ok)? onEnd;
+
   final _state = <String, PackState>{};
-  final _errors = <String, String>{};
-  final _cancelled = <String>{}, _late = <String>{};
+  final _errors = <String, (String, bool)>{};
+  final _cancelled = <String>{}, _late = <String>{}, _nudged = <String>{};
   final _ready = <String>{};
-  final _open = <String, HttpClient>{};
+  final _begun = <String, Stopwatch>{};
+
+  /// Ends at once what a download is doing now.
+  final _halts = <String, void Function()>{};
 
   /// How many of the places a pack can come from turned out not to have it.
   final _gone = <String, int>{};
 
   /// The pack as it would be downloaded now, with the size of that download.
-  Pack offer(Pack k) => _places(k)[_gone[k.id] ?? 0];
+  Pack offer(Pack k) => _places(k)[_place(k)];
+
+  /// Where a download would go on, or begin.
+  int _place(Pack k) {
+    final at = _gone[k.id] ?? 0;
+    if (k.others.isEmpty || _state.containsKey(k.id)) return at;
+    return [for (var i = at; i <= k.others.length; i++) i].where((i) => _part(k, i).existsSync()).firstOrNull ?? at;
+  }
+
   static List<Pack> _places(Pack k) => [k, ...k.others];
 
   String dir(Pack k) => p.join(root, k.id);
@@ -99,7 +136,7 @@ class PackStore extends ChangeNotifier {
   Directory _new(Pack k) => Directory('${dir(k)}.new');
 
   /// There while a download goes on, so one that was cut off by the end of the
-  /// app is known at the next start.
+  /// app is known at the next start. It holds a 0 once the reader stopped it.
   File _want(Pack k) => File('${dir(k)}.want');
 
   bool ready(Pack k) {
@@ -132,12 +169,37 @@ class PackStore extends ChangeNotifier {
   static bool _lacks(int status) => status == HttpStatus.notFound || status == HttpStatus.gone;
 
   PackState? progress(Pack k) => _state[k.id];
-  String? error(Pack k) => _errors[k.id];
+  String? error(Pack k) => _errors[k.id]?.$1;
+
+  /// Whether another try may well end better than the last one.
+  bool worthRetry(Pack k) => _errors[k.id]?.$2 ?? false;
+
+  /// The bytes that are here from a download that was stopped.
+  int kept(Pack k) {
+    if (_state.containsKey(k.id)) return 0;
+    final f = _part(k, _place(k));
+    return f.existsSync() ? f.lengthSync() : 0;
+  }
+
+  /// Whether it was started so short a time ago that a tap on Stop is the second half of a double tap.
+  bool young(Pack k) => (_begun[k.id]?.elapsedMilliseconds ?? 1 << 20) < 600;
 
   void cancel(Pack k) {
     if (!_state.containsKey(k.id)) return;
     _cancelled.add(k.id);
-    _open[k.id]?.close(force: true);
+    _halts[k.id]?.call();
+  }
+
+  /// The reader is back: what waits tries again at once, and what Android stopped goes on.
+  void nudge() {
+    for (final k in packs) {
+      if (_state[k.id]?.step == PackStep.waiting) {
+        _nudged.add(k.id);
+        _halts[k.id]?.call();
+      } else if (_late.contains(k.id) && !_state.containsKey(k.id)) {
+        unawaited(download(k));
+      }
+    }
   }
 
   Future<void> remove(Pack k) async {
@@ -147,9 +209,21 @@ class PackStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _at(Pack k, PackStep step, double part) {
-    final again = _state[k.id]?.again ?? false;
-    _state[k.id] = (step: step, part: part.clamp(0, 1), again: again);
+  /// What removing it frees.
+  Future<int> size(Pack k) async {
+    final d = Directory(dir(k));
+    if (!d.existsSync()) return 0;
+    var n = 0;
+    await for (final f in d.list(recursive: true)) {
+      if (f is File) n += await f.length();
+    }
+    return n;
+  }
+
+  void _at(Pack k, PackStep step, double part, {Hold hold = Hold.lost}) {
+    final was = _state[k.id];
+    if (was == null) return;
+    _state[k.id] = PackState(step, part.clamp(0, 1), again: was.again, hold: hold);
     notifyListeners();
   }
 
@@ -159,7 +233,7 @@ class PackStore extends ChangeNotifier {
       if (_state.containsKey(k.id)) continue;
       try {
         await _drop(_new(k));
-        final d = Directory(dir(k)), want = _want(k).existsSync();
+        final d = Directory(dir(k)), said = _want(k).existsSync() ? await _want(k).readAsString() : null;
         final parts = [for (final (i, x) in _places(k).indexed) if (_part(k, i).existsSync()) (_part(k, i), x)];
         if (ready(k)) {
           for (final (f, _) in parts) {
@@ -169,13 +243,15 @@ class PackStore extends ChangeNotifier {
           continue;
         }
         await _drop(d);
-        if (want || parts.any((x) => x.$1.lengthSync() >= x.$2.bytes)) {
+        if (said != null && said != '0' || said == null && parts.any((x) => x.$1.lengthSync() >= x.$2.bytes)) {
           unawaited(download(k));
           continue;
         }
+        var left = 0;
         for (final (f, _) in parts) {
-          if (DateTime.now().difference(await f.lastModified()).inDays > 7) await _drop(f);
+          DateTime.now().difference(await f.lastModified()).inDays >= 14 ? await _drop(f) : left++;
         }
+        if (left == 0) await _drop(_want(k));
       } on FileSystemException catch (e) {
         debugPrint('pack ${k.id}: $e');
       }
@@ -186,13 +262,19 @@ class PackStore extends ChangeNotifier {
     if (ready(k)) return true;
     if (_state.containsKey(k.id)) return false;
     _errors.remove(k.id);
-    _cancelled.remove(k.id);
-    _late.remove(k.id);
-    _at(k, PackStep.waiting, 0);
+    for (final s in [_cancelled, _late, _nudged]) {
+      s.remove(k.id);
+    }
+    // A download that was cut off goes on where it was.
+    if (_place(k) case final at when at > 0) _gone[k.id] = at;
+    _begun[k.id] = Stopwatch()..start();
+    _state[k.id] = const PackState(PackStep.starting, 0);
+    notifyListeners();
+    var ok = false;
     try {
-      return await Work.run('Getting ${k.name.toLowerCase()}', (progress) async {
+      return ok = await Work.run('Getting ${k.what}', (progress) async {
         void tell() {
-          if (_state[k.id] case final s?) progress(s.part, packLine(offer(k), s));
+          if (_state[k.id] case final s?) progress(s.whole, packLine(offer(k), s));
         }
 
         addListener(tell);
@@ -201,36 +283,32 @@ class PackStore extends ChangeNotifier {
         } finally {
           removeListener(tell);
         }
-      }, onStop: (late) {
+      }, about: k, onStop: (late) {
         if (late) _late.add(k.id);
         cancel(k);
       });
     } finally {
+      final stopped = _cancelled.remove(k.id);
       _state.remove(k.id);
-      _cancelled.remove(k.id);
+      _halts.remove(k.id);
       notifyListeners();
+      if (!stopped) onEnd?.call(k, ok);
     }
   }
 
   Future<bool> _get(Pack k) async {
     final want = _want(k), places = _places(k);
     var place = _gone[k.id] ?? 0;
-    // A download that was cut off goes on where it was.
-    final begun = List.generate(places.length, (i) => i).where((i) => i > place && _part(k, i).existsSync()).firstOrNull;
-    if (begun != null && !_part(k, place).existsSync()) place = _gone[k.id] = begun;
-    var part = _part(k, place);
-    var keep = false;
-    String Function()? say;
+    (String, bool) Function()? say;
+    String? left;
     try {
       await Directory(root).create(recursive: true);
       await want.writeAsString('1');
       for (var again = false; ;) {
-        final from = places[place];
-        part = _part(k, place);
-        _state[k.id] = (step: PackStep.waiting, part: 0, again: again);
-        final have = part.existsSync() ? await part.length() : 0;
-        final need = from.bytes * 3 - have, room = free(root);
-        if (room != null && room < need) throw _Full(need);
+        final from = places[place], part = _part(k, place), have = part.existsSync() ? await part.length() : 0;
+        _state[k.id] = PackState(PackStep.starting, have / from.bytes, again: again);
+        notifyListeners();
+        await _room(k, from.bytes * 3 - have, from.bytes);
         try {
           await _fetch(from, part);
           await _check(from, part);
@@ -238,44 +316,48 @@ class PackStore extends ChangeNotifier {
           break;
         } on _Damaged catch (e) {
           debugPrint('pack ${k.id}: damaged, $e');
-          if (part.existsSync()) await part.delete();
+          await _drop(part);
           if (!again) {
             again = true;
             continue;
           }
           if (place + 1 == places.length) rethrow;
-        } on _Missing {
-          debugPrint('pack ${k.id}: ${from.url} is not there');
+        } on _Missing catch (e) {
+          debugPrint('pack ${k.id}: ${from.url} is not there, $e');
           if (place + 1 == places.length) rethrow;
-          await _drop(part);
         }
         _gone[k.id] = ++place;
         again = false;
       }
+      for (final (i, _) in places.indexed) {
+        await _drop(_part(k, i));
+      }
       return true;
     } on Cancelled {
-      if (keep = _late.contains(k.id)) say = () => 'Android stopped the download after a long time. Try again and it goes on from there';
+      left = '0';
+      if (_late.contains(k.id)) {
+        left = '1';
+        say = () => ('Android stopped the download after a long time. It goes on when you open the app.', true);
+      }
     } on _Damaged {
       _gone.remove(k.id);
-      say = () => 'The file arrived damaged, two times. Try again in a while';
+      say = () => ('The file arrived damaged, two times. Another network may help.', true);
     } on _Missing {
       _gone.remove(k.id);
-      say = () => 'The file isn\'t where it should be. Try again in a while';
+      say = () => ('The file isn\'t there any more. A newer version of all4one may know where to find it.', false);
     } on _Full catch (e) {
-      keep = true;
-      say = () => _full(e.need);
+      say = () => (_full(e.need, e.size), false);
     } on FileSystemException catch (e) {
       debugPrint('pack ${k.id}: $e');
-      final full = const {28, 112, 122}.contains(e.osError?.errorCode);
-      say = () => full ? _full(offer(k).bytes * 3) : 'The file couldn\'t be saved on this device. Try again';
-    } on Object catch (e) {
-      debugPrint('pack ${k.id}: $e');
-      keep = true;
-      say = () => 'The connection stopped. Try again and it goes on from there';
+      final full = const {28, 112, 122}.contains(e.osError?.errorCode), size = offer(k).bytes;
+      say = () => full ? (_full(size * 3, size), false) : ('The file couldn\'t be saved on this device.', true);
     } finally {
       await _drop(_new(k));
-      if (!keep) await _drop(part);
-      await _drop(want);
+      try {
+        left == null || left == '0' && !_part(k, place).existsSync() ? await _drop(want) : await want.writeAsString(left);
+      } on FileSystemException {
+        await _drop(want);
+      }
       if (say != null) _errors[k.id] = say();
     }
     return false;
@@ -289,16 +371,28 @@ class PackStore extends ChangeNotifier {
     }
   }
 
-  String _full(int need) {
-    final room = free(root);
-    return 'Not enough space. This needs ${fmt.bytes(need)} free${room == null || room >= need ? '' : ', and there is ${fmt.bytes(room)}'}';
+  /// Sees to it that [need] bytes fit. What was kept of other downloads goes first.
+  Future<void> _room(Pack k, int need, int size) async {
+    final room = free(root) ?? need;
+    if (room >= need) return;
+    final kept = [for (final o in packs) if (o.id != k.id && !_state.containsKey(o.id)) for (final (i, _) in _places(o).indexed) if (_part(o, i).existsSync()) _part(o, i)];
+    if (room + kept.fold(0, (n, f) => n + f.lengthSync()) < need) throw _Full(need, size);
+    for (final f in kept) {
+      await _drop(f);
+    }
+  }
+
+  String _full(int need, int size) {
+    final room = free(root), short = room == null || room >= need ? null : need - room;
+    return 'There isn\'t enough space. It needs ${fmt.bytes(need)} free, because the ${fmt.bytes(size)} it gets grow when they are unpacked. '
+        '${short == null ? 'Free some space' : 'There is ${fmt.bytes(room!)}, so free ${fmt.bytes(short)} more'}, then try again.';
   }
 
   void _stopped(Pack k) {
     if (_cancelled.contains(k.id)) throw const Cancelled();
   }
 
-  /// Picks up a download that stopped halfway, and does so by itself a few times.
+  /// Gets the file, however often the connection goes away. Only a Stop ends the waiting.
   Future<void> _fetch(Pack k, File file) async {
     for (var tries = 0; ;) {
       _stopped(k);
@@ -320,83 +414,136 @@ class PackStore extends ChangeNotifier {
         debugPrint('pack ${k.id}: $e');
         final now = file.existsSync() ? await file.length() : 0;
         tries = now > before ? 1 : tries + 1;
-        if (tries > 3) rethrow;
-        _at(k, PackStep.waiting, now / k.bytes);
-        for (var i = 0; i < 10 * tries; i++) {
-          await Future<void>.delayed(pause ~/ 10);
-          _stopped(k);
-        }
+        _at(k, PackStep.waiting, now / k.bytes, hold: _why(e));
+        if (_nudged.remove(k.id) || await _rest(k, pause * min(15, 1 << min(4, tries - 1)))) tries = 0;
       }
     }
   }
 
+  static Hold _why(Object e) => switch (e) {
+        _Held(:final why) => why,
+        // A network with a sign-in page of its own can't prove to be the server.
+        TlsException() when '$e'.contains('CERTIFICATE') => Hold.signIn,
+        SocketException(:final osError) when '$e'.contains('host lookup') || const {100, 101, 113, 10051, 10065}.contains(osError?.errorCode) => Hold.off,
+        _ => Hold.lost,
+      };
+
+  /// True when it was woken early.
+  Future<bool> _rest(Pack k, Duration time) async {
+    final up = Completer<void>(), end = Timer(time, up.complete);
+    _halts[k.id] = () => up.isCompleted ? null : up.complete();
+    await up.future;
+    end.cancel();
+    return _nudged.remove(k.id);
+  }
+
   Future<void> _ask(Pack k, File file, int have) async {
-    final http = _open[k.id] = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    final http = HttpClient()..connectionTimeout = quiet * 5, still = Stopwatch()..start();
+    var got = have;
+    _halts[k.id] = () => http.close(force: true);
+    final watch = Timer.periodic(quiet ~/ 4, (_) {
+      if (still.elapsed >= quiet && _state[k.id]?.step != PackStep.waiting) _at(k, PackStep.waiting, got / k.bytes);
+      if (still.elapsed >= quiet * 5) http.close(force: true);
+    });
     try {
       final req = await http.getUrl(from?.call(k) ?? Uri.parse(k.url));
       if (have > 0) req.headers.set(HttpHeaders.rangeHeader, 'bytes=$have-');
       // The sizes below are those of the file, not of a squeezed copy.
       req.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
-      final res = await req.close().timeout(const Duration(seconds: 40));
+      final res = await req.close(), all = res.statusCode == 200, size = res.contentLength;
       _stopped(k);
-      if (res.statusCode == HttpStatus.requestedRangeNotSatisfiable) throw _Damaged('range refused');
-      if (_lacks(res.statusCode)) throw _Missing();
-      if (res.statusCode != 200 && res.statusCode != 206) throw HttpException('status ${res.statusCode}');
-      if (res.statusCode == 200) have = 0;
-      if (res.contentLength >= 0 && have + res.contentLength != k.bytes) throw _Damaged('${res.contentLength} bytes offered');
-      final out = await file.open(mode: have > 0 ? FileMode.append : FileMode.write);
-      final shown = Stopwatch()..start();
-      _at(k, PackStep.downloading, have / k.bytes);
+      if (const {407, 511}.contains(res.statusCode) || res.headers.contentType?.subType == 'html' && res.statusCode < 400) throw _Held(Hold.signIn);
+      if (const {403, 408, 429}.contains(res.statusCode) || res.statusCode >= 500) throw _Held(Hold.busy);
+      if (!all && res.statusCode != 206) throw _Missing('status ${res.statusCode}');
+      if (size >= 0 && size != (all ? k.bytes : k.bytes - have)) {
+        if (all && size > 0 && (await res.first)[0] == 0x3c) throw _Held(Hold.signIn);
+        throw _Missing('$size bytes offered');
+      }
+      // A server that starts from the front again sends what is here already first.
+      var skip = all ? have : 0, first = all;
+      final out = await file.open(mode: FileMode.append), shown = Stopwatch()..start();
+      _at(k, PackStep.downloading, got / k.bytes);
+      var whole = false, undo = false;
       try {
-        await for (final bytes in res.timeout(const Duration(seconds: 40))) {
+        await for (var bytes in res) {
           _stopped(k);
+          still.reset();
+          if (first && bytes.isNotEmpty) {
+            if (bytes[0] == 0x3c) throw _Held(Hold.signIn);
+            first = false;
+          }
+          if (skip > 0) {
+            final n = min(skip, bytes.length);
+            skip -= n;
+            bytes = bytes.sublist(n);
+          }
           await out.writeFrom(bytes);
-          have += bytes.length;
-          if (have > k.bytes) throw _Damaged('too long');
-          if (shown.elapsedMilliseconds > 100) {
+          got += bytes.length;
+          if (got > k.bytes) throw _Missing('it is longer');
+          if (shown.elapsedMilliseconds > 100 || _state[k.id]?.step == PackStep.waiting) {
             shown.reset();
-            _at(k, PackStep.downloading, have / k.bytes);
+            _at(k, PackStep.downloading, got / k.bytes);
           }
         }
+        whole = got == k.bytes;
+        // Nobody knows what an answer without a size was, unless all of it came.
+        undo = size < 0 && !whole;
+      } on _Missing {
+        undo = true;
+        rethrow;
       } finally {
+        if (undo) await out.truncate(have);
         await out.close();
       }
-      if (have != k.bytes) throw HttpException('ended after $have bytes');
+      if (!whole) throw HttpException('ended after $got bytes');
     } finally {
-      _open.remove(k.id);
+      watch.cancel();
       http.close(force: true);
     }
   }
 
   Future<void> _check(Pack k, File file) async {
     _at(k, PackStep.checking, 0);
-    final port = ReceivePort();
-    port.listen((v) => _at(k, PackStep.checking, v as double));
+    _stopped(k);
+    final port = ReceivePort(), sum = Completer<String>();
+    port.listen((v) => switch (v) {
+          final double part => _at(k, PackStep.checking, part),
+          final String s when !sum.isCompleted => sum.complete(s),
+          _ when !sum.isCompleted => sum.completeError(FileSystemException('$v', file.path)),
+          _ => null,
+        });
+    final away = await Isolate.spawn(_sumOf, (file.path, port.sendPort), onExit: port.sendPort, onError: port.sendPort);
+    _halts[k.id] = () {
+      away.kill(priority: Isolate.immediate);
+      if (!sum.isCompleted) sum.completeError(const Cancelled());
+    };
     try {
-      if (await _sumOf(file.path, port.sendPort) != k.sum) throw _Damaged('wrong sum');
+      if (_cancelled.contains(k.id)) _halts[k.id]!();
+      if (await sum.future != k.sum) throw _Damaged('wrong sum');
     } finally {
       port.close();
     }
     _stopped(k);
   }
 
-  static Future<String> _sumOf(String path, SendPort to) => Isolate.run(() {
-        final f = File(path).openSync(), size = f.lengthSync();
-        late Digest sum;
-        final into = sha256.startChunkedConversion(ChunkedConversionSink.withCallback((all) => sum = all.single));
-        try {
-          for (var at = 0; at < size;) {
-            final some = f.readSync(1 << 21);
-            if (some.isEmpty) break;
-            into.add(some);
-            to.send((at += some.length) / size);
-          }
-        } finally {
-          f.closeSync();
-        }
-        into.close();
-        return '$sum';
-      });
+  static void _sumOf((String, SendPort) job) {
+    final (path, to) = job;
+    final f = File(path).openSync(), size = f.lengthSync();
+    late Digest sum;
+    final into = sha256.startChunkedConversion(ChunkedConversionSink.withCallback((all) => sum = all.single));
+    try {
+      for (var at = 0; at < size;) {
+        final some = f.readSync(1 << 20);
+        if (some.isEmpty) break;
+        into.add(some);
+        to.send((at += some.length) / size);
+      }
+    } finally {
+      f.closeSync();
+    }
+    into.close();
+    to.send('$sum');
+  }
 
   Future<void> _unpack(Pack k, File file) async {
     _at(k, PackStep.unpacking, 0);
@@ -429,14 +576,22 @@ class PackStore extends ChangeNotifier {
 
 /// What a download is doing, in a few words.
 String packLine(Pack k, PackState s) {
-  final v = '${(s.part * 100).floor()}%';
+  final got = '${fmt.bytes((k.bytes * s.part).round())} of ${fmt.bytes(k.bytes)}', all = '${(s.whole * 100).floor()}%';
   return switch (s.step) {
-    PackStep.waiting => s.part > 0 ? 'Waiting for the connection' : 'Starting',
-    PackStep.downloading => '${s.again ? 'It arrived damaged, getting it again · ' : ''}${fmt.bytes((k.bytes * s.part).round())} of ${fmt.bytes(k.bytes)}',
-    PackStep.checking => 'Checking · $v',
-    PackStep.unpacking => 'Unpacking · $v',
+    PackStep.starting => s.again ? 'It arrived damaged. Getting it again' : 'Starting',
+    PackStep.waiting => '${holdLines[s.hold]!}${s.part > 0 && s.hold != Hold.signIn ? ' · $got' : ''}',
+    PackStep.downloading => '${s.again ? 'It arrived damaged, getting it again · ' : ''}$got',
+    PackStep.checking => 'Making sure it arrived whole · $all',
+    PackStep.unpacking => 'Putting it in place · $all',
   };
 }
+
+const holdLines = {
+  Hold.lost: 'Waiting for the connection',
+  Hold.off: 'No connection. It goes on by itself',
+  Hold.busy: 'The server is busy. It goes on by itself',
+  Hold.signIn: 'This network may want you to sign in first. Open any web page, then come back.',
+};
 
 class _Damaged implements Exception {
   _Damaged(this.why);
@@ -446,9 +601,22 @@ class _Damaged implements Exception {
 }
 
 /// The server is there, but not the file.
-class _Missing implements Exception {}
+class _Missing implements Exception {
+  _Missing(this.why);
+  final String why;
+  @override
+  String toString() => why;
+}
+
+/// No file yet, for a reason that passes.
+class _Held implements Exception {
+  _Held(this.why);
+  final Hold why;
+  @override
+  String toString() => why.name;
+}
 
 class _Full implements Exception {
-  _Full(this.need);
-  final int need;
+  _Full(this.need, this.size);
+  final int need, size;
 }

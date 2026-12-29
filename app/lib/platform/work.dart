@@ -7,8 +7,11 @@ import 'package:flutter/services.dart';
 /// One long job. It is called with how far it is, from 0 to 1, or null when that
 /// can't be told.
 class Progress {
-  Progress._(this.label, this._onStop);
+  Progress._(this.label, this.about, this._onStop);
   final String label;
+
+  /// What it is for: a pack, a book, a voice. The app knows where that is shown.
+  final Object? about;
   final void Function(bool late)? _onStop;
   double? part;
   String text = '';
@@ -48,8 +51,8 @@ abstract final class Work {
   static bool _up = false, _more = false;
   static Timer? _wait, _end, _beat;
 
-  static Future<T> run<T>(String label, Future<T> Function(Progress progress) job, {void Function(bool late)? onStop}) async {
-    final p = Progress._(label, onStop);
+  static Future<T> run<T>(String label, Future<T> Function(Progress progress) job, {Object? about, void Function(bool late)? onStop}) async {
+    final p = Progress._(label, about, onStop);
     jobs.add(p);
     _changed();
     try {
@@ -84,6 +87,10 @@ abstract final class Work {
         case 'stop':
           _up = false;
           stopAll();
+          // Android may take the app away after the answer, so each job writes down first that it was stopped.
+          for (var i = 0; i < 30 && jobs.isNotEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
         case 'timeout':
           _up = false;
           stopAll(late: true);
