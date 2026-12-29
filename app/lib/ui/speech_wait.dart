@@ -433,7 +433,7 @@ class _TipsState extends State<_Tips> {
     }
     final tips = [
       if (s.nextChapter.isNotEmpty) 'Up next: ${s.nextChapter}',
-      'You can put the $device down. It starts by itself',
+      Platform.isAndroid ? 'You can put the phone down. It starts by itself' : 'Do something else meanwhile. It starts by itself',
       if (plays && name != null) 'Tap $name to say hello',
       'It is kept, so next time it starts at once',
       if (plays) 'Give the reel a push',

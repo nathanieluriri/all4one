@@ -112,6 +112,41 @@ void main() {
     expect(store.asked, [Pack.points, Pack.ears]);
   });
 
+  testWidgets('several that do not fit together are refused as one, and nothing starts', (t) async {
+    store.room = 200 << 20;
+    await t.pumpWidget(frame(Builder(builder: (context) => Center(child: TextButton(onPressed: () => needPack(context, Pack.ears, also: [Pack.points], title: 'Both', body: 'Two.'), child: const Text('open'))))));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('It needs 409 MB free'), findsOneWidget);
+    await t.tap(find.text('Download 136 MB'));
+    await t.pump();
+    expect(find.textContaining('It needs 409 MB free: the download is 136 MB'), findsOneWidget);
+    expect(find.textContaining('There is 200 MB, so free 209 MB more'), findsOneWidget);
+    expect(store.asked, isEmpty);
+    store.room = 500 << 20;
+    await t.tap(find.text('Try again'));
+    expect(store.asked, [Pack.ears, Pack.points]);
+  });
+
+  testWidgets('Stop is there for whatever runs, and what runs is said', (t) async {
+    await t.pumpWidget(frame(Builder(builder: (context) => Center(child: TextButton(onPressed: () => needPack(context, Pack.ears, also: [Pack.points], title: 'Both', body: 'Two.'), child: const Text('open'))))));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    store.at(PackStep.downloading, .5);
+    await t.pump();
+    expect(find.text('14.6 MB of 136.3 MB'), findsOneWidget);
+    await t.tap(find.text('Stop the download'));
+    expect(store.stopped, contains(Pack.points));
+  });
+
+  testWidgets('a Stop while it is put in place leaves only the finish', (t) async {
+    store.have = Pack.points.bytes;
+    unawaited(await open(t));
+    expect(find.text('All of it is here. It only has to be put in place.'), findsOneWidget);
+    expect(find.text('Finish'), findsOneWidget);
+    expect(find.textContaining('KB'), findsNothing);
+  });
+
   testWidgets('screen readers hear each step, the end, and what a button is about', (t) async {
     final sound = t.ensureSemantics();
     t.view
@@ -189,7 +224,10 @@ void main() {
 }
 
 class _Store extends PackStore {
-  _Store() : super('/nowhere');
+  _Store() : super('/nowhere', free: (_) => null);
+  int? room;
+  @override
+  int? Function(String dir) get free => (_) => room;
   PackState? _now;
   String? _error;
   bool _ready = false, fresh = false;

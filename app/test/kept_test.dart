@@ -379,9 +379,12 @@ void main() {
       ..set('lang', 'yo')
       ..set('welcomed', true)
       ..set('voiceSpeed.kokoro', 1.4)
+      ..set('hearWish', 'a/1')
+      ..set('notesAsked', true)
       ..set('theme', 'black');
     s.reset();
     expect([s.raw('lang'), s.raw('welcomed'), s.raw('voiceSpeed.kokoro'), s.raw('theme')], ['yo', true, 1.4, null]);
+    expect((s.raw('hearWish'), s.raw('notesAsked')), ('a/1', true), reason: 'a transcription that waits for its pack is no setting');
   });
 }
 
