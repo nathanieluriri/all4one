@@ -53,7 +53,7 @@ final Path _nut = Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 7
 void paintReel(Canvas c, FxColors p, {required double radius, double turn = 0, required double part, double fresh = 1}) {
   final small = radius < 24, k = radius / reelRim, light = Offset.fromDirection(-2.2 - turn, small ? 5 : 3.6), wound = reelWound(part);
   // Small ones keep a line that can be seen.
-  final lw = small ? 1.3 / k : 2.0, tape = p.night ? p.shade : p.deep, groove = p.night ? p.deep : p.line;
+  final lw = small ? 1.3 / k : 2.0, tape = p.night ? p.shade : p.deep, groove = p.night ? p.deep : p.accent;
   c
     ..save()
     ..scale(k)

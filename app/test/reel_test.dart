@@ -153,20 +153,22 @@ void main() {
   });
 
   testWidgets('the wound ring grows so that every minute can be seen', (t) async {
-    final p = FxRole.listen.colors(A4Colors.night), seen = <int>[];
-    for (var m = 0; m <= 10; m++) {
-      final record = ui.PictureRecorder(), c = Canvas(record)..translate(50, 60);
-      paintReel(c, p, radius: reelRim, part: m / 10);
-      final data = await t.runAsync(() async => (await (await record.endRecording().toImage(100, 110)).toByteData())!);
-      var dark = 0;
-      for (var i = 0; i < data!.lengthInBytes; i += 4) {
-        if (Color.fromARGB(255, data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2)) == p.line) dark++;
+    for (final colors in [A4Colors.night, A4Colors.day]) {
+      final p = FxRole.listen.colors(colors), seen = <int>[];
+      for (var m = 0; m <= 10; m++) {
+        final record = ui.PictureRecorder(), c = Canvas(record)..translate(50, 60);
+        paintReel(c, p, radius: reelRim, part: m / 10);
+        final data = await t.runAsync(() async => (await (await record.endRecording().toImage(100, 110)).toByteData())!);
+        var dark = 0;
+        for (var i = 0; i < data!.lengthInBytes; i += 4) {
+          if (Color.fromARGB(255, data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2)) == p.line) dark++;
+        }
+        seen.add(dark);
       }
-      seen.add(dark);
-    }
-    for (var m = 1; m <= 10; m++) {
-      expect(reelWound(m / 10) - reelWound((m - 1) / 10), greaterThan(1.6));
-      expect(seen[m - 1] - seen[m], greaterThan(120), reason: 'less of the empty reel is left after minute $m: $seen');
+      for (var m = 1; m <= 10; m++) {
+        expect(reelWound(m / 10) - reelWound((m - 1) / 10), greaterThan(1.6));
+        expect(seen[m - 1] - seen[m], greaterThan(120), reason: 'less of the empty reel is left after minute $m: $seen');
+      }
     }
   });
 

@@ -14,7 +14,8 @@ final mangaReel = Control(
   skins: [Skin<ProgressData>(MangaReel.new)],
   leave: 1.55,
   film: Film(
-    (toy) => WaitData(toy.value, ready: toy.value * 600, rate: toy.on ? 9 : 0, made: toy.value * 600 ~/ 5, coming: _alice, buddy: Species.values[toy.index % 5].name, over: toy.on && toy.value >= 1, height: 152),
+    _toy,
+    show: (_, toy) => SizedBox(height: 152, child: MangaReel(_toy(toy))),
     start: (toy) => toy.on = true,
     acts: [...run(.2, 14, 0, 1), (17, (f) => f.toy.on = false)],
     pose: (toy) => toy
@@ -25,6 +26,8 @@ final mangaReel = Control(
     width: 390,
   ),
 );
+
+WaitData _toy(Toy toy) => WaitData(toy.value, ready: toy.value * 600, rate: toy.on ? 9 : 0, made: toy.value * 600 ~/ 5, coming: _alice, buddy: Species.values[toy.index % 5].name, over: toy.on && toy.value >= 1);
 
 const _alice = [
   'There was nothing so very remarkable in that.',
