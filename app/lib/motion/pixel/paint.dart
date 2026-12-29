@@ -93,8 +93,13 @@ class PixelPalette {
   final double spread;
   final int Function(int color, FxRole role, A4Colors c)? swap;
 
-  late final Uint8List _near = _nearest();
+  /// Which of [colors] is the nearest, for 32 steps of red, green and blue.
+  late final Uint8List near = _nearest();
   final _tables = <(FxRole, bool), ui.Image?>{};
+
+  /// What stands on the screen for each of [colors].
+  List<int> table(FxRole role, A4Colors c) => _shown[(role, c.dark)] ??= [for (final v in colors) shown(v, role, c)];
+  final _shown = <(FxRole, bool), List<int>>{};
 
   int shown(int color, FxRole role, A4Colors c) => swap?.call(color, role, c) ?? color;
 
@@ -117,9 +122,9 @@ class PixelPalette {
     final key = (role, c.dark);
     if (_tables.containsKey(key)) return _tables[key];
     _tables[key] = null;
-    final out = [for (final v in colors) shown(v, role, c)], bytes = Uint8List(32768 * 4);
+    final out = table(role, c), bytes = Uint8List(32768 * 4);
     for (var i = 0, o = 0; i < 32768; i++, o += 4) {
-      final v = out[_near[i]];
+      final v = out[near[i]];
       bytes[o] = v >> 16 & 255;
       bytes[o + 1] = v >> 8 & 255;
       bytes[o + 2] = v & 255;
