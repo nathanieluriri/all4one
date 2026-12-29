@@ -20,7 +20,9 @@ void main() {
   final env = Platform.environment, out = env['OUT'];
   final size = (env['SIZE'] ?? '390x844').split('x').map(double.parse).toList(), dpr = double.parse(env['DPR'] ?? '1.5');
   final colors = switch (env['THEME']) { 'light' => A4Colors.day, 'black' => A4Colors.black, _ => A4Colors.night }, lang = env['WORDS'] ?? 'en';
-  final at = env['AT']?.split(',').map(double.parse).toList(), long = double.parse(env['LONG'] ?? '${at?.last ?? 5}'), from = double.parse(env['FROM'] ?? '0');
+  // e.5 is half a second after the end of the wait.
+  final all = env['AT']?.split(','), at = all?.map(double.tryParse).nonNulls.toList(), late = [for (final x in all ?? const <String>[]) if (x.startsWith('e')) double.parse(x.substring(1))];
+  final long = double.parse(env['LONG'] ?? '${late.isNotEmpty ? 60 : at?.lastOrNull ?? 5}'), from = double.parse(env['FROM'] ?? '0');
   final taps = [for (final t in (env['TAPS'] ?? '').split(';')) if (t.trim().isNotEmpty) t.trim().split(' ').map(double.parse).toList()];
 
   testWidgets('film', (t) async {
@@ -90,13 +92,15 @@ void main() {
     ui.Image take() => (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImageSync(pixelRatio: dpr);
     FxPainter.cost.reset();
     var n = 0, kept = 0, most = 0, was = true;
-    for (; time < long; n++) {
+    double? end;
+    for (; time < long && (late.isEmpty || end == null || time < end + late.last + .02); n++) {
       final before = FxPainter.cost.elapsedMicroseconds;
       time += 1 / 60;
       for (final x in taps) {
         if (x[0] <= time && x[0] > time - 1 / 60) await t.tapAt(Offset(x[1] * size[0], x[2] * size[1]));
       }
       film.tick();
+      if (was && !app.narrator.speech.waiting) end ??= time;
       if (was != app.narrator.speech.waiting) stdout.writeln('${(was = !was) ? 'waits' : 'waits no more'} at ${time.toStringAsFixed(2)} png');
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 4)));
       await t.pump(const Duration(microseconds: 16667));
@@ -108,7 +112,7 @@ void main() {
         });
         image.dispose();
       }
-      if (at != null && at.any((m) => m <= time && m > time - 1 / 60)) pictures.add((time, take()));
+      if (at != null && [...at, for (final x in late) if (end != null) end + x].any((m) => m <= time && m > time - 1 / 60)) pictures.add((time, take()));
     }
     stdout.writeln('painting took ${(FxPainter.cost.elapsedMicroseconds / n / 1000).toStringAsFixed(2)} ms a frame, ${(most / 1000).toStringAsFixed(1)} at most; ready ${app.narrator.speech.readyMs} of ${app.narrator.speech.goalMs}, rate ${app.narrator.speech.rate?.toStringAsFixed(1)}, ${app.narrator.playing && !app.narrator.waiting ? 'reading' : 'waiting'} ${app.narrator.problem ?? ''}, clock ${stage.running ? 'runs' : 'rests'}');
     await t.runAsync(() async {

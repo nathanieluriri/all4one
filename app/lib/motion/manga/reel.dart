@@ -347,7 +347,7 @@ class ReelStage extends State<MangaReel> with FxControl {
     _free += _leanV * dt;
     lean = _free - lap;
     if (hop >= 1) steps += (_went - (lean - before) * rim) / stride;
-    if (hop < 1 || rimSpeed < 20) return;
+    if (hop < 1 || rimSpeed < 20 || who == null) return;
     for (_torn += dt * rimSpeed / (sprints ? 22 : 40) / u; _torn > 1; _torn--) {
       if (lap != 0 && lap < tau) continue;
       final heel = on(Offset(rnd(.35, .6), rnd(-.5, .02)));
@@ -413,6 +413,10 @@ class ReelStage extends State<MangaReel> with FxControl {
   void _hear(double dt) {
     _since += dt;
     if (!_landed || over) return;
+    if (!_warm && _part > .8 && !d.small && stage.strength.loud) {
+      _warm = true;
+      _shoutGo(soon: true);
+    }
     if (d.made > _made) {
       _made = d.made;
       _since = 0;
@@ -431,7 +435,7 @@ class ReelStage extends State<MangaReel> with FxControl {
       final half = _beat * 60 == (d.goal / 2).round();
       _beats = _beat;
       _pop.x = 1.12;
-      jump(24);
+      jump(18);
       act?.minute();
       // A very fast voice would shout all the time.
       if (t - _said < 2.6 || (d.value ?? 0) > .97) return;
@@ -445,17 +449,23 @@ class ReelStage extends State<MangaReel> with FxControl {
   }
 
   double _puffed = -9;
+  bool _warm = false;
 
-  /// Shouts [name] as big as it gets inside [place].
-  void say(String name, Rect place, {double rot = 0, double life = 1, WordLook look = WordLook.solid}) {
+  /// Shouts [name] as big as it gets inside [place]. With [soon] it is only drawn ahead of the frame that needs it.
+  void say(String name, Rect place, {double rot = 0, double life = 1, WordLook look = WordLook.solid, bool soon = false}) {
     final word = Words.of(name);
     if (word == null || place.width < 20 || place.height < 16) return;
     final lean = rot.abs() + .035, tall = word.size.height / word.size.width;
     // With its edge and the moment when it is larger than it stays.
     final w = min(place.width / (cos(lean) + tall * sin(lean)), place.height / (tall * cos(lean) + sin(lean))) / 1.2;
-    final f = front;
-    f.sfx(name, place.center, size: w * 100 / word.fit(100, stage.size.center(Offset.zero), 0).$1 / f.scale, rot: rot, life: life, look: look, shake: .8 * u);
+    if (soon) {
+      word.warm(w, colors, look);
+      return;
+    }
+    front.sfx(name, place.center, size: w * 100 / word.fit(100, stage.size.center(Offset.zero), 0).$1 / front.scale, rot: rot, life: life, look: look, shake: .8 * u);
   }
+
+  void _shoutGo({bool soon = false}) => say('hasshin', Rect.fromLTRB(min(axle.dx - 6 * u, wide * .26), 0, wide - 10, ground + 2), rot: -.07, soon: soon);
 
   // ---------------------------------------------------------------- the end
 
@@ -506,7 +516,7 @@ class ReelStage extends State<MangaReel> with FxControl {
       final a = pi + i / 7 * pi + rnd(-.15, .15);
       front.puff(mid + Offset(cos(a) * 70, sin(a) * 50 + 24) * u, size: rnd(8, 13) * u, v: Offset(cos(a) * 54, sin(a) * 34), life: rnd(.6, .95));
     }
-    say('hasshin', Rect.fromLTRB(min(axle.dx - 6 * u, wide * .26), 0, wide - 10, ground + 2), rot: -.07, life: 1.0);
+    _shoutGo();
     front
       ..kira(Offset(wide - 26 * u, 20 * u), r: 14 * u, life: .9)
       ..kira(axle + Offset(-rim * .9, -rim * .8), r: 10 * u, life: .7);

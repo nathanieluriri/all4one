@@ -93,7 +93,7 @@ class SpeechWait extends StatelessWidget {
       if (room - fixed() < 104) tip = false;
       if (room - fixed() < 84 && !oneRow) {
         // Shorter words for the time, if they get it onto the line of the others.
-        final brief = [left.replaceFirst('about ', '').replaceFirst('a minute', '1 min'), left.replaceFirst('about ', '').replaceFirst('a minute', '1 min').replaceFirst(' left', '')];
+        final words = left.replaceFirst('about ', '').replaceFirst('a minute', '1 min').replaceFirst('a few seconds left', 'soon'), brief = [words, words.replaceFirst(' left', '')];
         final fits = brief.where((b) => along(first, T.titleS) + along(b, T.bodyM) + 12 < column).firstOrNull;
         oneRow = told = fits != null;
         left = fits ?? left;
@@ -120,7 +120,7 @@ class SpeechWait extends StatelessWidget {
     );
     final show = stage == 0
         ? const SizedBox(width: double.infinity)
-        : ExcludeSemantics(child: SizedBox(height: stage, child: Placed<ProgressData>(Place.speechWait, data, plain: (_, d) => Center(child: StillReel(d.value ?? 0, radius: d.height * .4)))));
+        : ExcludeSemantics(child: SizedBox(height: stage, child: Placed<ProgressData>(Place.speechWait, data, plain: (_, d) => Center(child: StillReel(d.value ?? 0, radius: d.height * .36)))));
 
     final parts = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (stuck != null)
@@ -166,9 +166,9 @@ class SpeechWait extends StatelessWidget {
   Widget _buttons(BuildContext context, double width, double Function(String, TextStyle, double) along, {required bool offer, required bool stuck}) {
     final c = context.c, n = app.narrator, s = n.speech;
     final first = stuck ? 'Try again' : 'Start now', other = stuck ? 'Choose a voice' : 'Tell me when it\'s ready';
-    double wide(String t, [double most = 1.3]) => along(t, T.labelL.copyWith(fontWeight: FontWeight.w700), most) + 52;
-    final both = wide(first) + 8 + wide(other) + (offer ? wide('Use Quick') + 8 : 0) <= width;
-    final most = both || !offer ? 1.3 : [1.3, 1.15].firstWhere((m) => wide(first, m) + wide('Use Quick', m) + 60 <= width, orElse: () => 1);
+    double wide(String t, [double most = 1.3, FontWeight? weight]) => along(t, T.labelL.copyWith(fontWeight: weight), most) + 50;
+    double needs(double most) => wide(first, most, FontWeight.w700) + (offer ? wide('Use Quick', most) + 8 : 0) + 8;
+    final both = needs(1.3) + wide(other) <= width, most = both ? 1.3 : [1.3, 1.15].firstWhere((m) => needs(m) + 44 <= width, orElse: () => 1);
     Future<void> tell() async {
       n.tellMe();
       if (app.live.canTell && !await app.live.askToTell()) {
