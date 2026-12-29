@@ -13,6 +13,7 @@ import 'package:window_manager/window_manager.dart';
 import 'data/settings.dart';
 import 'demo/demo.dart';
 import 'demo/frames.dart';
+import 'demo/wait.dart';
 import 'motion/stage.dart';
 import 'motion/style.dart';
 import 'platform/files.dart';
@@ -34,7 +35,9 @@ Future<void> main(List<String> args) async {
   final desktop = Platform.isLinux || Platform.isWindows;
   final given = [...args.where((a) => !a.startsWith('-'))];
   if (desktop && !demo && await handedOver(dir, given, _fromOutside)) exit(0);
-  app = App.open(dir);
+  final wait = demo && (Platform.environment['A4_GO'] ?? '').startsWith('wait') ? DemoWait.of(Platform.environment['A4_GO']!) : null;
+  app = App.open(dir, narrator: wait?.narrator);
+  demoWait = wait;
   if (demo) await seedDemo(app);
   if (desktop) await _window();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));

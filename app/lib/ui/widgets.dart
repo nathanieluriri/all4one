@@ -351,7 +351,8 @@ class TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c;
     return SizedBox(
-      height: 64,
+      // Two lines of large text need more.
+      height: max(64, sub == null ? 0 : (T.titleL.fontSize! * 1.3 + 16) * grow(context) + 2),
       child: Row(
         children: [
           SizedBox(width: root ? 20 : 4),

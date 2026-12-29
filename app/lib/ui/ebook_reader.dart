@@ -11,7 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../audio/sentences.dart';
 import '../audio/sound.dart';
-import '../buddy/buddy.dart' show Beat, speciesOf;
+import '../buddy/buddy.dart' show Beat, buddyOnReel, speciesOf;
 import '../data/fmt.dart';
 import '../data/library.dart';
 import '../data/models.dart';
@@ -80,7 +80,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
   late final _legs = Beat(this, (dt) {
     _walk(dt);
     final n = app.narrator;
-    return !n.playing && n.sentence == _spoken && _guide.resting && !_pager.moving;
+    return (!n.playing || n.waiting) && n.sentence == _spoken && _guide.resting && !_pager.moving;
   });
   final _guide = Guide();
   bool _aloud = false, _away = false, _auto = false, _starting = false;
@@ -366,7 +366,8 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     final n = app.narrator;
     if (_starting && n.item?.id != item.id) return;
     if (n.item?.id != item.id) return _setAloud(false);
-    if (n.problem ?? n.notice case final said? when said != _told) {
+    // The bar tells what went wrong with the voice.
+    if (n.notice case final said? when said != _told) {
       _told = said;
       n.notice = null;
       showNote(said);
@@ -394,7 +395,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     }
     _spoken = x;
     final set = app.settings;
-    if (!shown || !set.buddyOn || !buddyOpen(set.buddy)) return _guide.hide();
+    if (!shown || !set.buddyOn || !buddyOpen(set.buddy) || buddyOnReel) return _guide.hide();
     // It needs a moment to get to the next word, so it leaves early.
     const early = 170;
     final to = n.wordIn(early), at = to == null ? Run(n.section, x.from, x.from + 1) : Run(n.section, x.from + to.from, x.from + to.to);

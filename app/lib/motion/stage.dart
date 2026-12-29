@@ -290,6 +290,11 @@ class _FxOverlayState extends State<FxOverlay> with SingleTickerProviderStateMix
   }
 
   void _tick(Duration now) {
+    // Somebody else moves the clock now.
+    if (stage.manual) {
+      stage.running = false;
+      return _ticker.stop();
+    }
     // After a late frame the drawings go on from where they were instead of jumping ahead.
     final dt = min(.034, (now - _last).inMicroseconds / 1e6);
     _last = now;

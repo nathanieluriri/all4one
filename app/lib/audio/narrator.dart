@@ -275,6 +275,8 @@ class Narrator extends Sound {
     speech.aim(section, _at);
     await speech.known(why);
     if (round != _round) return;
+    // A wait for another place is over, also when this one has enough at once.
+    if (speech.waiting) speech.leaveWait();
     if (start && !speech.enough(why)) {
       waiting = true;
       words = const [];

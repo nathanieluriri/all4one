@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
@@ -77,11 +78,33 @@ class BuddySheet {
   int count(String kind) => _shots[kind]?.length ?? 0;
   Rect box(String kind) => _shots[kind]!.first.to;
 
-  void draw(Canvas c, String kind, double phase, {double alpha = 1, bool blend = false}) {
+  void draw(Canvas c, String kind, double phase, {double alpha = 1, bool blend = false}) => _melt(kind, phase, alpha, blend, (s, a) => c.drawImageRect(image, s.from, s.to, Paint()
+    ..filterQuality = FilterQuality.medium
+    ..color = Color.fromRGBO(0, 0, 0, a)));
+
+  late final _shader = ui.ImageShader(image, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage, filterQuality: FilterQuality.medium);
+
+  /// The same on round ground of radius [r], in sizes of the buddy: its feet follow the ground and its back half as much.
+  void bent(Canvas c, String kind, double phase, {required double r, double bend = 1, bool blend = false}) => _melt(kind, phase, 1, blend, (s, a) {
+        const n = 12;
+        final at = Float32List(n * 4 + 4), from = Float32List(n * 4 + 4), corners = Uint16List(n * 6);
+        for (var i = 0; i <= n; i++) {
+          final u = i / n, x = s.to.left + s.to.width * u, drop = bend * (r - sqrt(max(r * r * .1, r * r - x * x)));
+          at.setAll(i * 4, [x, s.to.top + drop * .5, x, s.to.bottom + drop]);
+          from.setAll(i * 4, [s.from.left + s.from.width * u, s.from.top, s.from.left + s.from.width * u, s.from.bottom]);
+          if (i < n) corners.setAll(i * 6, [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 2, i * 2 + 3]);
+        }
+        final mesh = ui.Vertices.raw(ui.VertexMode.triangles, at, textureCoordinates: from, indices: corners);
+        c.drawVertices(mesh, BlendMode.srcOver, Paint()
+          ..shader = _shader
+          ..color = Color.fromRGBO(0, 0, 0, a));
+        mesh.dispose();
+      });
+
+  /// Finds the pictures for [phase], one or two that melt into each other.
+  void _melt(String kind, double phase, double alpha, bool blend, void Function(_Shot s, double alpha) paint) {
     final l = _shots[kind]!, at = (phase % 1) * l.length, i = at.floor() % l.length;
-    void one(int i, double a) => c.drawImageRect(image, l[i].from, l[i].to, Paint()
-      ..filterQuality = FilterQuality.medium
-      ..color = Color.fromRGBO(0, 0, 0, a));
+    void one(int i, double a) => paint(l[i], a);
     final rest = at - i;
     final (shut, share) = _blinks[kind] ?? (-9, 0.0);
     // Eyes shut in an instant: that picture is never melted into the others.
@@ -147,6 +170,9 @@ class BuddyShelf extends ChangeNotifier {
 }
 
 final buddyShelf = BuddyShelf();
+
+/// The buddy is busy on the reel of the narration bar, so it can't be on the page as well.
+bool buddyOnReel = false;
 
 /// Moves a buddy after a target. It walks along a line, jumps to the next one,
 /// looks around when there is nothing to do and falls asleep after a while.

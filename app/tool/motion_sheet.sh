@@ -6,12 +6,13 @@
 #   tool/motion_sheet.sh fx   or   fx.burst,fx.puff         the drawing pieces alone
 #     -t dark,light,black   -r read,listen,danger,done   -w en,yo,ja (sound words)   -s calm,normal,wild
 #     -a 0,.1,.2 (moments)  -d 1.5 (pixels per point)    -n 7 (seed)                 -o out.png
+#     -b silk (which buddy, for a control that has one)
 cd "$(dirname "$0")/.." || exit 1
 export SHEET="$1"; shift
-while getopts t:r:w:s:a:d:n:o: k; do
+while getopts t:r:w:s:a:d:n:o:b: k; do
   case $k in
     t) export THEME="$OPTARG";; r) export ROLE="$OPTARG";; w) export WORDS="$OPTARG";; s) export STRENGTH="$OPTARG";;
-    a) export AT="$OPTARG";; d) export DPR="$OPTARG";; n) export SEED="$OPTARG";; o) export OUT="$(realpath -m "$OLDPWD/$OPTARG" 2>/dev/null)"; case $OPTARG in /*) export OUT="$OPTARG";; esac;;
+    a) export AT="$OPTARG";; d) export DPR="$OPTARG";; n) export SEED="$OPTARG";; b) export BUDDY="$OPTARG";; o) export OUT="$(realpath -m "$OLDPWD/$OPTARG" 2>/dev/null)"; case $OPTARG in /*) export OUT="$OPTARG";; esac;;
     *) exit 2;;
   esac
 done

@@ -627,4 +627,14 @@ void main() {
     expect(left(5500), ['ahead', 'far', 'heard', 'here', 'needed']);
     expect(left(0), ['ahead', 'far', 'here', 'needed'], reason: 'what lies ahead always stays');
   });
+
+  test('going on to the next sentence during the first wait reads as soon as a jump would, and nothing waits any more', () async {
+    narrator(8);
+    final b = await book(3, 12);
+    await n.start(b, s: 0, o: 0).timeout(const Duration(milliseconds: 1), onTimeout: () {});
+    await until(() => n.speech.waiting && n.speech.readyMs > minute, 'a minute');
+    unawaited(n.forward());
+    await until(() => n.playing && !n.waiting, 'reading');
+    expect(n.speech.waiting, isFalse, reason: 'the panel would stay over a book that is read');
+  });
 }

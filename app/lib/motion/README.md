@@ -136,7 +136,9 @@ For something that leaves a page or a list there is `Leaving(seconds:, here:, bu
 Placed(Place.fold, FoldData(...), plain: (context, d) => /* what the screen shows today */)
 ```
 
-`plain` is what stays when animations are off: it must do all that the control does. Text being read stays quiet: `QuietPage(hidden: menusAreOpen, child: ...)`. There only what is touched plays, inside its own box.
+`plain` is what stays when animations are off: it must do all that the control does. The wait before a book is read aloud (`Place.speechWait`, in `ui/speech_wait.dart`) is a stage of 60 to 152 points in height that fills its box. It is given `ProgressData`, so whatever shows a part can stand there. What it really gets is a `WaitData`: what is ready, how fast it is made, every sentence, the buddy, the finish (`over`, for `leave` seconds) and the fold (`open`, `home`). The panel round it has the numbers and buttons, and they stay readable whatever happens on the stage. `tool/reel_film.sh` films all of it on the real reading page.
+
+Text being read stays quiet: `QuietPage(hidden: menusAreOpen, child: ...)`. There only what is touched plays, inside its own box.
 
 ## Look at it
 

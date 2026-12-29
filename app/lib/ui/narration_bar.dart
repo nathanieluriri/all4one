@@ -1,4 +1,10 @@
+import 'dart:async';
+import 'dart:math';
+
+import '../audio/speech.dart' show Why;
 import '../data/fmt.dart' as f;
+import '../motion/manga/reel_draw.dart' show StillReel;
+import '../motion/style.dart' show Motion;
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
@@ -7,107 +13,253 @@ import 'speech_wait.dart';
 import 'voice_sheet.dart';
 import 'widgets.dart';
 
-/// Voice, speed and transport for an ebook that is read out.
-class NarrationBar extends StatelessWidget {
+/// Voice, speed and transport for an ebook that is read out. While the reader waits for speech it grows into
+/// [SpeechWait], and folds again when the reading begins.
+class NarrationBar extends StatefulWidget {
   const NarrationBar({super.key, required this.marked, required this.onMark, required this.onStop});
   final bool marked;
   final VoidCallback onMark, onStop;
 
+  /// Without the panel.
   static double height(BuildContext context) => 131 + (grow(context) - 1) * 40;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([app.narrator, app.narrator.speech, waitFolded]),
-        builder: (context, _) {
-          final c = context.c, n = app.narrator, speech = n.speech, big = speech.waiting && !waitFolded.value && SpeechWait.fits(context);
-          final state = n.problem != null
-              ? 'STOPPED'
-              : speech.waiting || speech.telling
-                  ? big
-                      ? 'GETTING READY'
-                      : 'GETTING READY · ${readyLine(speech).toUpperCase()}'
-                  : !n.playing
-                      ? 'PAUSED'
-                      : 'NARRATING · ON DEVICE';
-          return Container(
-            decoration: BoxDecoration(color: c.surface2, borderRadius: const BorderRadius.vertical(top: Radius.circular(20))),
-            clipBehavior: Clip.antiAlias,
-            padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (big)
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .86 - height(context) - MediaQuery.paddingOf(context).bottom),
-                  child: const SingleChildScrollView(padding: EdgeInsets.only(top: 12), child: SpeechWait()),
-                ),
-              SizedBox(
-              height: height(context),
-              child: Column(children: [
-                Bar(0, listen: speech.waiting ? speech.part : n.part.clamp(0, 1), height: big ? 0 : 3),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: Column(children: [
-                        const SizedBox(height: 12),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 20, right: 16),
-                          child: Row(children: [
-                            Expanded(
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(state, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelS.copyWith(color: c.listenText)),
-                                const SizedBox(height: 2),
-                                Text(n.problem ?? n.chapterTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
-                              ]),
-                            ),
-                            if (speech.waiting && !big) ...[
-                              if (speech.canStartNow) A4Chip('Start now', on: true, listen: true, onTap: n.startNow),
-                              if (SpeechWait.fits(context)) IconBtn(A4Icons.maximize, 'Show how far it is', () => waitFolded.value = false, size: 18, box: 40, color: c.text2),
-                            ],
-                            const SizedBox(width: 12),
-                            Tap(
-                              radius: 14,
-                              label: 'Voice, ${n.voice?.name ?? ''}',
-                              onTap: () => openSheet<void>(context, (_) => VoiceSheet(onStop: onStop), tall: true),
-                              child: Ink(
-                                height: 28,
-                                padding: const EdgeInsets.only(left: 10, right: 12),
-                                decoration: BoxDecoration(color: c.listenBox, borderRadius: BorderRadius.circular(14)),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  A4Icon2(A4Icons.headphones, c.onListenBox, size: 16),
-                                  const SizedBox(width: 6),
-                                  ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 96),
-                                    child: Text(n.voice?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelM.copyWith(color: c.onListenBox)),
-                                  ),
-                                ]),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            SpeedPill(n.speed, () => openSheet<void>(context, (_) => const NarrationSpeed()), small: true),
-                          ]),
-                        ),
-                        const Spacer(),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                            _Sleep(n.sleepLabel),
-                            IconBtn(A4Icons.skipBack, 'Last sentence', n.back, color: c.text),
-                            IconBtn(n.playing ? A4Icons.pause : A4Icons.play, n.playing ? 'Pause' : 'Read aloud', n.toggle, size: 26, box: 60, color: A4Colors.night.inverse, back: c.listen),
-                            IconBtn(A4Icons.skipForward, 'Next sentence', n.forward, color: c.text),
-                            IconBtn(A4Icons.bookmark, marked ? 'Take the bookmark off' : 'Bookmark this page', onMark, filled: marked, color: marked ? c.accent : c.text2),
-                          ]),
-                        ),
-                        const SizedBox(height: 12),
-                      ]),
-                    ),
-                  ),
-                ),
-              ]),
+  State<NarrationBar> createState() => _NarrationBarState();
+}
+
+class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderStateMixin {
+  late final _open = AnimationController(vsync: this, duration: const Duration(milliseconds: 380), reverseDuration: const Duration(milliseconds: 420))..addStatusListener(_moved);
+  late final _curve = CurvedAnimation(parent: _open, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInOutCubic.flipped);
+  late final _all = Listenable.merge([app.narrator, app.narrator.speech, waitFolded]);
+
+  /// The panel is there, or on its way out. [_over]: the wait ended well and the finish plays.
+  bool _shown = false, _over = false, _small = false, _waited = false;
+  (int, int) _had = (0, 1);
+  Timer? _hold, _soon;
+
+  @override
+  void initState() {
+    super.initState();
+    _all.addListener(_look);
+  }
+
+  bool _first = true;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_first) _look();
+    _first = false;
+  }
+
+  @override
+  void dispose() {
+    _all.removeListener(_look);
+    _hold?.cancel();
+    _soon?.cancel();
+    _curve.dispose();
+    _open.dispose();
+    super.dispose();
+  }
+
+  void _moved(AnimationStatus s) {
+    if (s == AnimationStatus.dismissed && _shown) setState(() => _shown = _over = false);
+  }
+
+  bool get _still {
+    final m = Motion.read(context);
+    return !m.on || m.reduced;
+  }
+
+  void _look() {
+    final n = app.narrator, s = n.speech, stuck = n.problem != null, want = s.waiting || stuck, began = want && !_waited;
+    if (s.waiting) _had = (s.readyMs, s.goalMs);
+    if (_waited && !want) {
+      _waited = false;
+      waitFolded.value = false;
+    }
+    _waited = want;
+    if (want && !waitFolded.value) {
+      if (_shown && !_over && _open.status != AnimationStatus.reverse) return;
+      // A wait that takes no longer than this would only make the page twitch.
+      final short = !stuck && (s.left ?? const Duration(minutes: 1)).inMilliseconds < 2500;
+      if (!short) return _show();
+      if (began) {
+        _soon?.cancel();
+        _soon = Timer(const Duration(milliseconds: 900), () => app.narrator.speech.waiting && !waitFolded.value ? _show() : null);
+      }
+      return;
+    }
+    _soon?.cancel();
+    if (!_shown || _over && !waitFolded.value) return;
+    // The reading runs, so this is only the end of the picture.
+    final look = Motion.read(context), leave = _still ? 0.0 : look.at(Place.speechWait)?.leave ?? 0;
+    if (!want && n.playing && s.readyMs > 0 && leave > 0) {
+      _small = _small || s.readyMs < _had.$2 - 3000 && !s.toTheEnd;
+      if (!_small) _had = (_had.$2, _had.$2);
+      setState(() => _over = true);
+      _hold = Timer(Duration(milliseconds: ((_small ? .7 : leave) * 1000).round()), _shut);
+    } else {
+      _shut();
+    }
+  }
+
+  void _show() {
+    _soon?.cancel();
+    _hold?.cancel();
+    void change() {
+      _shown = true;
+      _over = false;
+      _small = app.narrator.speech.why != Why.start;
+    }
+
+    _first ? change() : setState(change);
+    _still ? _open.value = 1 : _open.forward();
+  }
+
+  void _shut() {
+    _hold?.cancel();
+    if (_still) {
+      _open.value = 0;
+      setState(() => _shown = _over = false);
+    } else {
+      _open.reverse();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([_all, _curve]), builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
+    final c = context.c, n = app.narrator, speech = n.speech, fits = SpeechWait.fits(context), big = _shown && fits, v = big ? _curve.value : 0.0, waits = speech.waiting || speech.telling;
+    final state = n.problem != null
+        ? 'STOPPED'
+        : _over
+            ? 'READY'
+            : waits
+                ? big
+                    ? speech.why == Why.dry
+                        ? 'CATCHING UP'
+                        : 'GETTING READY'
+                    : 'GETTING READY · ${readyLine(speech).toUpperCase()}'
+                : !n.playing
+                    ? 'PAUSED'
+                    : 'NARRATING · ON DEVICE';
+    final size = MediaQuery.sizeOf(context), g = grow(context), all = min(720.0, size.width), line = max(40.0, 36 * g), head = 12 + line;
+    // The small reel shows how much lies ahead. It is where the big one comes from and goes to.
+    final reel = all / g >= 330, slot = reel ? 38 * (1 - v) : 0.0, narrow = all / g < 380;
+    // Folded, the time and the way to start come first.
+    final bare = speech.waiting && !big && all / g < 480;
+    final ahead = waits ? speech.part : (speech.readyMs / 600000).clamp(0.0, 1.0);
+    final header = Padding(
+      padding: EdgeInsets.only(left: 20, right: 16 - 8 * v),
+      child: Row(children: [
+        SizedBox(width: slot, height: 34, child: v == 0 && reel ? ExcludeSemantics(child: Align(alignment: Alignment.centerLeft, child: StillReel(ahead))) : null),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(state, maxLines: bare ? 2 : 1, overflow: TextOverflow.ellipsis, style: T.labelS.copyWith(color: n.problem == null ? c.listenText : c.error)),
+            if (!bare) const SizedBox(height: 2),
+            if (!bare) Text(!big && n.problem != null ? n.problem! : n.chapterTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
+          ]),
+        ),
+        if (speech.waiting && !big) ...[
+          if (speech.canStartNow) A4Chip('Start now', on: true, listen: true, onTap: n.startNow),
+          if (fits) IconBtn(A4Icons.maximize, 'Show how far it is', () => waitFolded.value = false, size: 18, box: 40, color: c.text2),
+        ],
+        if (!bare) SizedBox(width: narrow ? 8 : 12),
+        if (!bare) Tap(
+          radius: 14,
+          label: 'Voice, ${n.voice?.name ?? ''}',
+          onTap: () => openSheet<void>(context, (_) => VoiceSheet(onStop: widget.onStop), tall: true),
+          child: Ink(
+            height: 28,
+            padding: const EdgeInsets.only(left: 10, right: 12),
+            decoration: BoxDecoration(color: c.listenBox, borderRadius: BorderRadius.circular(14)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              A4Icon2(A4Icons.headphones, c.onListenBox, size: 16),
+              const SizedBox(width: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 96),
+                child: Text(n.voice?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelM.copyWith(color: c.onListenBox)),
               ),
             ]),
-          );
-        },
-      );
+          ),
+        ),
+        if (!bare && (!big || all / g >= 300)) ...[SizedBox(width: narrow ? 8 : 12), SpeedPill(n.speed, () => openSheet<void>(context, (_) => const NarrationSpeed()), small: true)],
+        if (big && v == 1 && !_over) IconBtn(A4Icons.chevronDown, 'Make this small', () => waitFolded.value = true, size: 22, box: 40, color: c.text2) else SizedBox(width: 40 * v),
+      ]),
+    );
+    final transport = SizedBox(
+      height: NarrationBar.height(context) - head,
+      child: Column(children: [
+        const Spacer(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            _Sleep(n.sleepLabel),
+            IconBtn(A4Icons.skipBack, 'Last sentence', n.back, color: c.text),
+            IconBtn(n.playing ? A4Icons.pause : A4Icons.play, n.playing ? 'Pause' : 'Read aloud', n.toggle, size: 26, box: 60, color: A4Colors.night.inverse, back: c.listen),
+            IconBtn(A4Icons.skipForward, 'Next sentence', n.forward, color: c.text),
+            IconBtn(A4Icons.bookmark, widget.marked ? 'Take the bookmark off' : 'Bookmark this page', widget.onMark, filled: widget.marked, color: widget.marked ? c.accent : c.text2),
+          ]),
+        ),
+        const SizedBox(height: 12),
+      ]),
+    );
+    return Container(
+      decoration: BoxDecoration(color: c.surface2, borderRadius: const BorderRadius.vertical(top: Radius.circular(20))),
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      child: Stack(children: [
+        if (v < 1)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 20,
+            child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(20)), child: Align(alignment: Alignment.topCenter, child: Bar(0, listen: speech.waiting ? speech.part : n.part.clamp(0, 1), height: 3 * (1 - v)))),
+          ),
+        Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(height: head, child: Padding(padding: const EdgeInsets.only(top: 12), child: header)),
+            if (big)
+              _Fold(
+                v,
+                child: SpeechWait(
+                  over: _over,
+                  small: _small,
+                  had: _over ? _had : null,
+                  open: _curve,
+                  home: reel ? Offset(20 + 15.4 - 14 * .033, -line / 2 + 1.4 - (SpeechWait.wide(context) ? 10 : 0)) : null,
+                  head: head,
+                  onStop: widget.onStop,
+                ),
+              ),
+            if (v < 1) _Fold(1 - v, child: transport),
+          ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Shows the upper part of [child], as much of it as [part] says. What stands out above it is not cut.
+class _Fold extends StatelessWidget {
+  const _Fold(this.part, {required this.child});
+  final double part;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => ClipRect(clipper: const _Below(), clipBehavior: part == 1 ? Clip.none : Clip.hardEdge, child: Align(alignment: Alignment.topCenter, heightFactor: part, child: child));
+}
+
+class _Below extends CustomClipper<Rect> {
+  const _Below();
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-99, -400, size.width + 99, size.height);
+  @override
+  bool shouldReclip(_Below old) => false;
 }
 
 /// Buttons that float above the voice's bar. With [over], the color of the page,
