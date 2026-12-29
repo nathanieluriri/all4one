@@ -23,7 +23,8 @@ rec = s.OfflineRecognizer.from_transducer(encoder=glob.glob(e+'encoder*.int8.onn
 ONES = 'zero one two three four five six seven eight nine'.split()
 def norm(t):
     t = t.lower().replace('mr.', 'mister').replace('1815', 'eighteen fifteen').replace(' m. ', ' m ').replace('21st', 'twenty first').replace('chapter 4', 'chapter four')
-    return re.sub(r"[^a-z' ]", ' ', t).split()
+    # A quote mark at the edge of a word is not a letter of it.
+    return [w for w in (w.strip("'") for w in re.sub(r"[^a-z' ]", ' ', t).split()) if w]
 def dist(a, b):
     p = list(range(len(b)+1))
     for i, x in enumerate(a, 1):

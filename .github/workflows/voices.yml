@@ -1,0 +1,59 @@
+name: voices
+
+# Makes the voice packs from the upstream archives and checks that they are the
+# ones the app knows. Only started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Put them on the public prerelease voices-1
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  packs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install onnx==1.24.0 numpy==2.6.0 protobuf==7.37.1
+      - run: app/tool/voices/build.sh "$RUNNER_TEMP/work" "$RUNNER_TEMP/out"
+      - name: Fetch the licence of Supertonic 3
+        run: |
+          to=$RUNNER_TEMP/out/LICENSE-Supertonic-3-OpenRAIL-M.txt
+          for who in Supertone supertone-oss-archive; do
+            curl -sSfL --retry 3 -o "$to" "https://huggingface.co/$who/supertonic-3/resolve/main/LICENSE" && break
+          done
+          # Never without the rules for its use.
+          grep -qi 'open *rail' "$to" && grep -qi 'use restrictions' "$to"
+          head -40 "$to"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voices
+          path: ${{ runner.temp }}/out
+          compression-level: 0
+          retention-days: 5
+
+  release:
+    needs: packs
+    if: ${{ inputs.upload }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: voices
+          path: out
+      - run: |
+          gh release view voices-1 > /dev/null 2>&1 || gh release create voices-1 --prerelease --latest=false --target "$GITHUB_SHA" --title "Voice packs" --notes-file app/tool/voices/RELEASE.md
+          gh release upload voices-1 out/* --clobber

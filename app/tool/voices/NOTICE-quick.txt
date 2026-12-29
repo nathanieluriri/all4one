@@ -1,0 +1,13 @@
+Quick, a voice pack for all4one
+
+model.onnx, voices.bin and tokens.txt are Kitten TTS nano 0.8 by KittenML
+(https://github.com/KittenML/KittenTTS), as prepared for sherpa-onnx
+(https://github.com/k2-fsa/sherpa-onnx, kitten-nano-en-v0_8-fp32).
+
+Changed: the weights in model.onnx are stored as 8-bit and 16-bit numbers and are
+turned back into 32-bit numbers when the model is loaded. Nothing else was changed.
+
+lexicon-us-en.txt is the English word list of Kokoro 82M's pack for sherpa-onnx
+(kokoro-multi-lang-v1_0), made from Misaki (https://github.com/hexgrad/misaki).
+
+All of it is under the Apache License 2.0. The text is in LICENSE.
