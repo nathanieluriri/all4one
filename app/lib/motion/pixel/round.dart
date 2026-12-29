@@ -241,7 +241,7 @@ class _PixelRoundState extends State<PixelRound> with FxControl, Pixels {
     final a = context.c, p = colors, dpr = stage.dpr, k = max(1, (dpr / 1.5).round()), px = k / dpr, w = size.width / px, h = size.height / px;
     final i = _now, up = _peek.x * _heat.x, who = tavernHead(i), tall = min(who * 1.0, 46 / px), show = (tall * up.clamp(0.0, 1.1)).round(), t = beat(_t);
     if (show > 1) {
-      final pose = _pose(i, t), mid = d.value == null ? w / 2 + (i - 3) * w * .11 : (i + .5) / guests * w, x = mid.clamp(48.0, w - 48) - 80;
+      final pose = _pose(i, t), mid = d.value == null ? w / 2 + (i - 3) * w * .11 : (i + .5) / guests * w, edge = min(48.0, w / 2), x = mid.clamp(edge, w - edge) - 80;
       pixels(c, Offset(x.roundToDouble(), -show * 1.0) * px, px, 160, show, (i, pose.key.isEmpty ? t : (pose.key, pose.shut), show, _since), (g) {
         g.c.translate(-seatLeft(i), who - tavernBar * 1.0);
         _tavern.one(g, i, pose);
