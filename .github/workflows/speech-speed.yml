@@ -1,0 +1,45 @@
+name: speech-speed
+
+on:
+  push:
+    paths: ['.github/workflows/speech-speed.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  race:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q sherpa-onnx==2.0.4 numpy onnx
+      - name: Fetch the voices
+        run: |
+          B=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+          get() { mkdir -p "m-$1" && curl -sfL "$B/$2.tar.bz2" | tar -xj -C "m-$1"; }
+          get kokoro-int8 kokoro-int8-multi-lang-v1_0 &
+          get kokoro-full kokoro-multi-lang-v1_0 &
+          get kitten-nano-int8 kitten-nano-en-v0_8-int8 &
+          get kitten-nano-full kitten-nano-en-v0_8-fp32 &
+          get supertonic sherpa-onnx-supertonic-3-tts-int8-2026-05-11 &
+          wait
+          R=$PWD/m-kokoro-full/kokoro-multi-lang-v1_0
+          mkdir -p m-kokoro-eight/k
+          for f in voices.bin tokens.txt lexicon-us-en.txt; do ln -s "$R/$f" "m-kokoro-eight/k/$f"; done
+          python docs/specs/tools/slim.py "$R/model.onnx" m-kokoro-eight/k/model.onnx int8
+      - name: Race
+        run: |
+          (sysctl -n machdep.cpu.brand_string hw.perflevel0.physicalcpu || lscpu | grep -E 'Model name|^CPU\(s\)') 2>/dev/null
+          for t in 4 2 1; do
+            for m in 'kokoro m-kokoro-int8' 'kokoro m-kokoro-full' 'kokoro m-kokoro-eight' 'kitten m-kitten-nano-int8' 'kitten m-kitten-nano-full'; do echo "$m $t"; done
+            echo "super m-supertonic $t 5"
+          done > runs.txt
+          python docs/specs/tools/race.py "$PWD" runs.txt 2>/dev/null | grep -E 'rtf|failed'
