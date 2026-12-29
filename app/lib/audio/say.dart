@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import '../data/roman.dart';
@@ -16,9 +17,10 @@ class Said {
 /// from its word list, then from their endings, then from spelling rules.
 class Lexicon {
   Lexicon(this._words, {this.british = false});
-  factory Lexicon.read(String path, {bool british = false}) {
+  factory Lexicon.read(String path, {bool british = false}) => Lexicon.parse(File(path).readAsStringSync(), british: british);
+  factory Lexicon.parse(String text, {bool british = false}) {
     final words = <String, String>{};
-    for (final l in File(path).readAsLinesSync()) {
+    for (final l in const LineSplitter().convert(text)) {
       final cut = l.indexOf(' ');
       if (cut > 0) words.putIfAbsent(l.substring(0, cut), () => l.substring(cut + 1).replaceAll(' ', ''));
     }

@@ -16,7 +16,7 @@ Future<bool> getNaturalVoices(BuildContext context) => needPack(context, Pack.vo
 /// Asks once how books should be read out. False when nothing can speak.
 Future<bool> readyVoice(BuildContext context) async {
   final has = await app.narrator.pickVoice();
-  if (has != null && (has.natural || app.settings.raw('voiceAsked') == true)) return true;
+  if (has != null && (has.made || app.settings.raw('voiceAsked') == true)) return true;
   if (!context.mounted) return false;
   if (has == null) return getNaturalVoices(context);
   final pick = await openSheet<String>(

@@ -349,7 +349,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
     } finally {
       _starting = false;
     }
-    _heard();
+    if (mounted) _heard();
   }
 
   Future<void> _hush() async {
@@ -359,7 +359,7 @@ class _EbookReaderState extends State<EbookReader> with WidgetsBindingObserver, 
 
   void _heard() {
     final n = app.narrator;
-    if (_starting) return;
+    if (_starting && n.item?.id != item.id) return;
     if (n.item?.id != item.id) return _setAloud(false);
     if (n.problem ?? n.notice case final said? when said != _told) {
       _told = said;

@@ -361,7 +361,7 @@ class _PdfReaderState extends State<PdfReader> with WidgetsBindingObserver, Sing
 
   void _heard() {
     final n = app.narrator;
-    if (_starting || !mounted || !_aloud) return;
+    if (!mounted || !_aloud || _starting && n.item?.id != item.id) return;
     if (n.item?.id != item.id) return _setAloud(false);
     if (n.problem ?? n.notice case final said? when said != _told) {
       _told = said;
