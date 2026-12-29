@@ -256,7 +256,7 @@ class SplashFilm {
       _pop += dt;
       if (_pop >= _lands && _sat < 0) {
         _sat = 0;
-        final at = Offset(cx, cy) + _buddy + const Offset(0, 8);
+        final at = Offset(cx, cy) + _buddy + Offset(0, buddy!.flies ? -12 : 8);
         _fx
           ..ring(at, rx: 30, ry: 8)
           ..puff(at - const Offset(18, 0), size: 8, n: 3)
@@ -475,7 +475,7 @@ class SplashFilm {
   void _sitter(Canvas c, Offset at, double z) {
     final sheet = buddyShelf.of(buddy!);
     if (sheet == null) return;
-    final k = clamp01(_pop / _lands), land = _sat >= 0, seat = at + Offset(Mark.top.dx * z, Mark.top.dy * z - 2) - Offset(cx, cy);
+    final k = clamp01(_pop / _lands), land = _sat >= 0, seat = at + Offset(Mark.top.dx * z, Mark.top.dy * z + (buddy!.flies ? 18 : -2)) - Offset(cx, cy);
     final fell = clamp01((k - .5) / .5), high = lerp(-6, -104, out(clamp01(k / .55)));
     _buddy = land ? seat : Offset(lerp(-14, seat.dx, k * k), lerp(high, seat.dy, fell * fell));
     final squash = land ? 1 - .28 * exp(-_sat * 9) * cos(_sat * 26) : 1.12, grown = 100 * lerp(.5, 1, clamp01(k * 2)) * (1 - home * 1.8);

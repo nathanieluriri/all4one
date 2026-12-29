@@ -290,7 +290,7 @@ jobs:
           flutter build apk --release --target-platform android-x64
           # The build throws out pictures it can't see in use.
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2" dump resources build/app/outputs/flutter-apk/app-release.apk > res.txt
-          for r in ic_back ic_forward ic_listening audio_service_play_arrow audio_service_pause; do grep -q "drawable/$r" res.txt || { echo "$r is missing"; exit 1; }; done
+          for r in ic_back ic_forward ic_listening ic_logo splash_night splash_day audio_service_play_arrow audio_service_pause; do grep -q "drawable/$r" res.txt || { echo "$r is missing"; exit 1; }; done
           adb install -r build/app/outputs/flutter-apk/app-release.apk
           adb push test/fixtures/tiny.epub test/fixtures/tiny.fb2 /sdcard/Download/
           adb logcat -c
@@ -299,6 +299,34 @@ jobs:
           adb exec-out screencap -p > shots/start.png
           adb logcat -d | grep -E 'AndroidRuntime|flutter' | tail -40 || true
           adb shell pidof com.nathanieluriri.all4one
+      - name: Film the first start and the second
+        run: |
+          app=com.nathanieluriri.all4one
+          sudo apt-get install -yqq ffmpeg python3-numpy python3-pil > /dev/null
+          # Windows open in one step, so that the splash lies still from its first frame. 0 would mean "less motion" to the app.
+          for k in window_animation_scale transition_animation_scale; do adb shell settings put global $k 0.01; done
+          adb shell am force-stop $app
+          adb shell pm clear $app
+          film() {
+            adb shell input keyevent HOME; sleep 3
+            adb shell screenrecord --bit-rate 16000000 --time-limit 9 /sdcard/start.mp4 & rec=$!
+            sleep 1.5
+            # What a tap on the icon sends.
+            adb shell am start -W --splashscreen-show-icon -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $app/.MainActivity | tee "shots/splash-$1.txt"
+            wait $rec; sleep 1
+            adb pull /sdcard/start.mp4 "shots/splash-$1.mp4"
+            mkdir -p "frames/$1"
+            ffmpeg -v error -i "shots/splash-$1.mp4" -vsync vfr -vf "mpdecimate=hi=200:lo=100:frac=0.01,scale=540:-1" "frames/$1/%03d.png"
+            ls "frames/$1" | wc -l
+            ffmpeg -v error -y -i "shots/splash-$1.mp4" -vf "fps=15,scale=180:-1,tile=15x9" -frames:v 1 "shots/splash-$1-sheet.png"
+            /usr/bin/python3 tool/splash_check.py "frames/$1" "shots/splash-$1-handover.png" || echo "::warning::The mark of the system and that of the app differ on the $1 start, see splash-$1-handover.png"
+            adb shell am force-stop $app
+          }
+          film first
+          film second
+          for k in window_animation_scale transition_animation_scale; do adb shell settings put global $k 1; done
+          adb shell am start -W -n $app/.MainActivity
+          sleep 8
       - name: Add a book with the phone's file picker, and from another app
         run: |
           adb shell input tap 540 1132

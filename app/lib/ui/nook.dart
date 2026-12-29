@@ -252,13 +252,13 @@ class _NookState extends State<Nook> with FxControl {
     final sheet = buddyShelf.of(kind) ?? await buddyShelf.need(kind), o = spot;
     if (sheet == null || !mounted || o == null) return;
     // On the ribbon, but small enough to keep its head on the screen.
-    final sits = _at(Mark.top) + Offset(0, 4 * _z), size = min(64 * max(1, _z), max(24, (o.dy + sits.dy - 2) / .86)).toDouble(), me = ++_pop;
+    final size = min(64 * max(1, _z), max(24, (o.dy + _at(Mark.top).dy - 2) / .86)).toDouble(), sits = _at(Mark.top) + Offset(0, 4 * _z + (kind.flies ? size * .2 : 0)), me = ++_pop;
     _out = stage.now;
     const life = 1.5;
     front.add(life, (c, k, t) {
       if (me != _pop) return;
       final up = clamp01(t / .34), down = clamp01((t - 1.22) / .28), sat = t - .34, air = up < 1 || down > 0, u = down > 0 ? 1 - down : up;
-      final high = 4 * u * (1 - u) * size * .3, grown = (down > 0 ? 1 - inn(down) : back(clamp01(t / .26)));
+      final high = 4 * u * (1 - u) * size * .14, grown = (down > 0 ? 1 - inn(down) : back(clamp01(t / .26)));
       if (grown < .05) return;
       final wob = air ? 1.0 : 1 - .26 * exp(-sat * 9) * cos(sat * 26), at2 = Offset.lerp(at, sits, out(u))! - Offset(0, high);
       c
@@ -269,7 +269,7 @@ class _NookState extends State<Nook> with FxControl {
     });
     after(.34, () {
       if (me != _pop) return;
-      front.ring(sits + const Offset(0, 1), rx: size * .3, ry: size * .08, w: 2.4);
+      front.ring(_at(Mark.top) + Offset(0, 5 * _z), rx: size * .3, ry: size * .08, w: 2.4);
       Haptic.beat();
     });
     after(1.3, () {
