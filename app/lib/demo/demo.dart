@@ -48,7 +48,7 @@ final _now = DateTime(2026, 10, 16, 9, 41);
 DemoWait? demoWait;
 
 Future<void> seedDemo(App app) async {
-  clock = () => _now;
+  if (Platform.environment['A4_CLOCK'] != 'runs') clock = () => _now;
   final lib = app.lib;
   if (lib.everything.isNotEmpty) return;
   final names = File('${app.dir}/chapters.txt');

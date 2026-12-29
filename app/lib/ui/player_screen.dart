@@ -1015,24 +1015,26 @@ class _SleepSheetState extends State<SleepSheet> {
   @override
   Widget build(BuildContext context) {
     if (Motion.of(context).at(Place.sleep) == null) return _plain(context);
-    final on = widget.value;
+    final on = widget.value, low = MediaQuery.sizeOf(context).height < 480;
+    final ring = Center(
+      child: Placed(
+        Place.sleep,
+        AmountData(_n.toDouble().clamp(5, 90), min: 5, max: 90, steps: 17, usual: 30, label: t('player.sleepTimer'), say: (v) => t('player.sleepAfter', {'n': _n < 5 || _n > 90 ? _n : v.round()}), onChanged: (v) => setState(() => _n = v.round()), onAsk: _own, role: FxRole.listen),
+        plain: (_, _) => const SizedBox(),
+      ),
+    );
+    final buttons = [
+      A4Button(t('sleep.start', {'n': _n}), () => _pick(Sleep.minutes(_n)), icon: low ? null : A4Icons.moon, look: Look.listen, expand: true),
+      if (widget.chapter) ...[const SizedBox(height: 8), A4Button(t('player.sleepChapter'), () => _pick(const Sleep.chapterEnd()), icon: on?.chapter ?? false ? A4Icons.check : null, look: Look.outline, expand: true)],
+      const SizedBox(height: 4),
+      A4Button(t(on == null ? 'common.cancel' : 'sleep.off'), () => on == null ? Navigator.pop(context) : _pick(null), look: Look.text, expand: true),
+    ];
     return ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
       Text(t('player.sleepTimer'), style: T.titleL.copyWith(color: context.c.text)),
       const SizedBox(height: 4),
       Text(t('sleep.sub'), style: T.bodyM.copyWith(color: context.c.text2)),
-      const SizedBox(height: 12),
-      Center(
-        child: Placed(
-          Place.sleep,
-          AmountData(_n.toDouble().clamp(5, 90), min: 5, max: 90, steps: 17, usual: 30, label: t('player.sleepTimer'), say: (v) => t('player.sleepAfter', {'n': _n < 5 || _n > 90 ? _n : v.round()}), onChanged: (v) => setState(() => _n = v.round()), onAsk: _own, role: FxRole.listen),
-          plain: (_, _) => const SizedBox(),
-        ),
-      ),
-      const SizedBox(height: 12),
-      A4Button(t('sleep.start', {'n': _n}), () => _pick(Sleep.minutes(_n)), icon: A4Icons.moon, look: Look.listen, expand: true),
-      if (widget.chapter) ...[const SizedBox(height: 8), A4Button(t('player.sleepChapter'), () => _pick(const Sleep.chapterEnd()), icon: on?.chapter ?? false ? A4Icons.check : null, look: Look.outline, expand: true)],
-      const SizedBox(height: 4),
-      A4Button(t(on == null ? 'common.cancel' : 'sleep.off'), () => on == null ? Navigator.pop(context) : _pick(null), look: Look.text, expand: true),
+      SizedBox(height: low ? 0 : 12),
+      if (low) Row(children: [Expanded(child: ring), const SizedBox(width: 8), Expanded(child: Column(children: buttons))]) else ...[ring, const SizedBox(height: 12), ...buttons],
     ]);
   }
 

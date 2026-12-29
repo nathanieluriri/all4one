@@ -75,27 +75,23 @@ class _SaySheetState extends State<_SaySheet> {
     return ListenableBuilder(
       listenable: Listenable.merge([_how, Samples.now]),
       builder: (context, _) {
-        final how = _how.text.trim(), on = Samples.now.value == 'say';
+        final how = _how.text.trim(), on = Samples.now.value == 'say', low = MediaQuery.sizeOf(context).height < 480, gap = SizedBox(height: low ? 10 : 16);
+        final hear = A4Button(t(on ? 'common.stop' : how.isEmpty ? 'say.hearNow' : 'say.hear'), () => _hear('say', how.isEmpty ? widget.word : how), icon: on ? A4Icons.pause : A4Icons.play, look: Look.listenTonal, expand: true);
+        final keep = A4Button(t('say.keep'), how.isEmpty ? null : _keep, look: Look.listen, expand: true);
         return ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
           Text(t('say.title'), style: T.titleL.copyWith(color: c.text)),
-          const SizedBox(height: 4),
-          Text(t('say.sub'), style: T.bodyM.copyWith(color: c.text2)),
-          const SizedBox(height: 16),
+          if (!low) ...[const SizedBox(height: 4), Text(t('say.sub'), style: T.bodyM.copyWith(color: c.text2)), gap],
           Text(widget.word, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.headline.copyWith(color: c.listenText)),
-          const SizedBox(height: 12),
+          SizedBox(height: low ? 6 : 12),
           Placed(
             Place.field,
             FieldData(_how, label: t('say.sounds'), hint: t('say.hint'), auto: true, onSubmit: (_) => _hear('say', how.isEmpty ? widget.word : how), role: FxRole.listen),
             plain: (context, d) => Field(controller: _how, label: d.label, hint: d.hint, auto: true, onSubmit: d.onSubmit),
           ),
-          const SizedBox(height: 16),
-          A4Button(t(on ? 'common.stop' : how.isEmpty ? 'say.hearNow' : 'say.hear'), () => _hear('say', how.isEmpty ? widget.word : how), icon: on ? A4Icons.pause : A4Icons.play, look: Look.listenTonal, expand: true),
-          if (widget.book != null) ...[
-            const SizedBox(height: 16),
-            Seg({false: t('say.thisBook'), true: t('say.allBooks')}, _every, (v) => setState(() => _every = v), listen: true),
-          ],
-          const SizedBox(height: 16),
-          A4Button(t('say.keep'), how.isEmpty ? null : _keep, look: Look.listen, expand: true),
+          if (!low) ...[gap, hear],
+          if (widget.book != null) ...[gap, Seg({false: t('say.thisBook'), true: t('say.allBooks')}, _every, (v) => setState(() => _every = v), listen: true)],
+          gap,
+          if (low) Row(children: [Expanded(flex: 3, child: hear), const SizedBox(width: 8), Expanded(flex: 2, child: keep)]) else keep,
           const SizedBox(height: 4),
           A4Button(t(_had == null ? 'common.notNow' : 'say.forget'), _forget, look: Look.text, expand: true),
         ]);

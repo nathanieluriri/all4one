@@ -68,9 +68,9 @@ class Dusk extends StatelessWidget {
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
                             A4Icon2(A4Icons.moon, c.listenText, size: 20),
                             const SizedBox(width: 10),
-                            Flexible(child: Text(t('dusk.soon'), maxLines: 2, style: T.labelL.copyWith(color: c.text))),
+                            Flexible(child: Text(t('dusk.soon'), maxLines: 2, style: T.labelL.copyWith(color: c.text), textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2))),
                             const SizedBox(width: 12),
-                            A4Theme(colors: c, child: Calm(child: A4Button(t('dusk.more', {'n': 10}), () => sound.addTime(10), look: Look.listen))),
+                            A4Theme(colors: c, child: Calm(child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: A4Button(t('dusk.more', {'n': 10}), () => sound.addTime(10), look: Look.listen)))),
                           ]),
                         ),
                       ),

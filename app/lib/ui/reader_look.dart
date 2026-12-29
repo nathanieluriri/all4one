@@ -117,11 +117,7 @@ class LookControls extends StatelessWidget {
             ),
             SizedBox(
               width: 44,
-              child: Text(
-                say(v),
-                textAlign: TextAlign.end,
-                style: T.timer.copyWith(color: c.text2),
-              ),
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(say(v), style: T.timer.copyWith(color: c.text2))),
             ),
           ],
         ),
