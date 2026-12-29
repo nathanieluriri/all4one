@@ -24,9 +24,11 @@ extension LookRole on Look {
   bool get loud => this == Look.filled || this == Look.listen;
 }
 
+/// [done] stands on it for a moment afterwards, like "Copied".
 class ButtonData {
-  const ButtonData(this.label, this.onTap, {this.icon, this.look = Look.filled, this.expand = false});
+  const ButtonData(this.label, this.onTap, {this.icon, this.look = Look.filled, this.expand = false, this.done});
   final String label;
+  final String? done;
   final VoidCallback? onTap;
   final IconPaths? icon;
   final Look look;
@@ -98,9 +100,14 @@ class TagsData {
 }
 
 /// A number between two others: sliders, dials, steppers. [onEnd] hears where the hand let go, [say] puts it in words.
+/// [usual] is where most people leave it, for a mark. With [loop] the first comes after the last, as on a clock.
+/// [onAsk]: the number itself was tapped, to type another one.
 class AmountData {
-  const AmountData(this.value, {required this.min, required this.max, required this.onChanged, this.onEnd, this.steps, this.label, this.say, this.role = FxRole.read});
+  const AmountData(this.value, {required this.min, required this.max, required this.onChanged, this.onEnd, this.steps, this.label, this.say, this.usual, this.loop = false, this.onAsk, this.role = FxRole.read});
   final double value, min, max;
+  final double? usual;
+  final bool loop;
+  final VoidCallback? onAsk;
   final ValueChanged<double>? onChanged, onEnd;
   final int? steps;
   final String? label;
@@ -113,6 +120,12 @@ class AmountData {
     var t = part.clamp(0.0, 1.0);
     if (steps != null) t = (t * steps!).round() / steps!;
     return min + t * (max - min);
+  }
+
+  /// The value [by] steps on from [from], always on a whole step.
+  double next(int by, [double? from]) {
+    final n = steps ?? 20, i = (((from ?? value) - min) / step).round() + by;
+    return max == min ? min : min + (loop ? i % (n + 1) : i.clamp(0, n)) * step;
   }
 
   String tell(double v) => say?.call(v) ?? '${max == min ? 0 : ((v - min) / (max - min) * 100).round()}%';
@@ -251,8 +264,11 @@ class FoldData {
   final FxRole role;
 }
 
+/// [onMove]: take the row at [from] out and put it in at [to], counted without it. [height] is that of a row, with the
+/// reader's text size in it.
 class SortData {
-  const SortData(this.rows, this.onMove, {this.height = 64});
+  const SortData(this.rows, this.onMove, {this.height = 64, this.role = FxRole.read});
+  final FxRole role;
   final List<({Object id, String label, Widget child})> rows;
   final void Function(int from, int to) onMove;
   final double height;
@@ -314,10 +330,15 @@ class RateData {
   final FxRole role;
 }
 
-/// Cards from the top down. [onThrow] hears which one went and whether it went to the right.
+/// Cards from the top down. [onThrow] hears which one went and whether it went to the right; a tap on the top card is
+/// the same as throwing it to the right. The list stays as it is meanwhile: the deck goes on by itself, or lies at [top]
+/// if that is given. [end] lies under the last card.
 class DeckData {
-  const DeckData(this.count, this.card, this.onThrow, {this.left, this.right, this.size = const Size(220, 300)});
+  const DeckData(this.count, this.card, this.onThrow, {this.left, this.right, this.size = const Size(220, 300), this.top, this.end, this.role = FxRole.read});
   final int count;
+  final int? top;
+  final Widget? end;
+  final FxRole role;
   final Widget Function(BuildContext context, int index) card;
   final void Function(int index, bool right) onThrow;
   final String? left, right;
