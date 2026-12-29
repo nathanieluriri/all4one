@@ -231,7 +231,7 @@ class Art {
   Future<void> load() async {
     ArtBook._busy++;
     try {
-      await book.open();
+      if (book._list == null) await book.open();
       if (_left) return;
       if (!_taken) _take();
       await Future.wait([for (final n in names) ?_plate(n)?.coming]);
