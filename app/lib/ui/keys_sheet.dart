@@ -39,14 +39,14 @@ class _Keys extends StatelessWidget {
         child: Row(children: [
           Expanded(flex: 5, child: Text(does, style: T.bodyM.copyWith(color: c.text))),
           const SizedBox(width: 12),
-          Flexible(
+          Expanded(
             flex: 6,
-            child: Container(
+            child: Align(alignment: Alignment.centerRight, child: Container(
               constraints: const BoxConstraints(minWidth: 32),
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 5),
               decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(7), boxShadow: [BoxShadow(color: c.lineStrong, offset: const Offset(0, 2))]),
               child: Text(key, textAlign: TextAlign.center, style: T.labelM.copyWith(color: c.text)),
-            ),
+            )),
           ),
         ]),
       ),

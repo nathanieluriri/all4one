@@ -18,7 +18,7 @@ import 'widgets.dart';
 String greeting(DateTime now) => t(switch (now.hour) { >= 5 && < 12 => 'home.morning', >= 12 && < 18 => 'home.afternoon', >= 18 && < 23 => 'home.evening', _ => 'home.night' });
 
 /// The book that was read or heard last and isn't at its end.
-Item? waiting() => (app.lib.titles.where((i) => i.progress > 0 && !i.finished && i.openedAt != null).toList()..sort((a, b) => b.openedAt!.compareTo(a.openedAt!))).firstOrNull;
+Item? waiting() => (app.lib.titles.where((i) => i.status == Status.reading && i.openedAt != null).toList()..sort((a, b) => b.openedAt!.compareTo(a.openedAt!))).firstOrNull;
 
 /// The first thing on the shelf: a greeting, and the book that waits, with the buddy on its edge.
 class HomeCard extends StatelessWidget {

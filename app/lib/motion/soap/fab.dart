@@ -181,7 +181,7 @@ class _BudsState extends State<_Buds> with FxControl, Soapy {
     ];
     final high = sizes.fold(0.0, (h, s) => h + s.height + _gap) + SoapFab._small + 6, up = hub.dy - pad.top - 10, low = size.height - pad.bottom - 10 - hub.dy, rise = up >= high || up >= low;
     // The first one is the nearest to the thumb. Where all of them don't fit, they begin further off.
-    var y = hub.dy + (rise ? min(-(SoapFab._small + 6 + _gap), high - up - SoapFab._small - 6) : max(SoapFab._small + 6 + _gap, low - high + SoapFab._small + 6)) * 1.0;
+    var y = hub.dy + (rise ? max(-(SoapFab._small + 6 + _gap), high - up - SoapFab._small - 6) : min(SoapFab._small + 6 + _gap, low - high + SoapFab._small + 6)) * 1.0;
     _spots = [
       for (final (i, s) in sizes.indexed)
         () {

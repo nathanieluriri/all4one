@@ -232,6 +232,7 @@ Future<void> seedDemo(App app) async {
   for (final i in lib.everything) {
     lib.store.putItem(i);
   }
+  lib.fresh.clear();
 }
 
 /// Shows a frame without playing any sound.

@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:flutter/physics.dart';
+
 import '../data/models.dart';
 import '../motion/style.dart';
 import '../theme/tokens.dart';
@@ -17,15 +19,15 @@ class Standing extends StatefulWidget {
   /// The book that is in the air, so that it isn't on the shelf as well.
   static final _away = ValueNotifier<String?>(null);
 
-  /// Where the cover of this book can be seen now, on the page of [route] if that is given.
-  static Rect? at(String id, {ModalRoute<Object?>? route}) {
+  /// The cover of this book that can be seen now, on the page of [route] if that is given. [under] something that lies
+  /// over all pages, their tickers are off.
+  static _StandingState? _find(String id, {ModalRoute<Object?>? route, bool under = false}) {
     for (final s in _all.reversed) {
       if (s.widget.id != id || !s.mounted) continue;
-      final page = ModalRoute.of(s.context), box = s.context.findRenderObject();
+      final page = ModalRoute.of(s.context);
       if (route == null ? !(page?.isCurrent ?? true) : page != route) continue;
-      if (box is! RenderBox || !box.hasSize || !TickerMode.valuesOf(s.context).enabled) continue;
-      final r = box.localToGlobal(Offset.zero) & box.size, screen = Offset.zero & MediaQuery.sizeOf(s.context), seen = r.intersect(screen);
-      if (seen.width > r.width * .5 && seen.height > r.height * .4) return r;
+      if (!under && !TickerMode.valuesOf(s.context).enabled || s.spot == null) continue;
+      return s;
     }
     return null;
   }
@@ -35,6 +37,14 @@ class Standing extends StatefulWidget {
 }
 
 class _StandingState extends State<Standing> {
+  /// Where it is, if enough of it is on the screen.
+  Rect? get spot {
+    final box = mounted ? context.findRenderObject() : null;
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    final r = box.localToGlobal(Offset.zero) & box.size, seen = r.intersect(Offset.zero & MediaQuery.sizeOf(context));
+    return seen.width > r.width * .5 && seen.height > r.height * .4 ? r : null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -59,15 +69,25 @@ bool _moves(BuildContext context) => switch (Motion.read(context)) { final l => 
 /// Opens a page of a book: its cover grows and swings open, and closes over the page on the way back. Without motion,
 /// or where the cover can't be seen, it comes like any other page.
 Route<V> bookRoute<V>(BuildContext context, Item item, WidgetBuilder page) {
-  final from = _moves(context) ? Standing.at(item.id) : null;
+  final from = _moves(context) ? Standing._find(item.id) : null;
   return from == null ? MaterialPageRoute<V>(builder: page) : _BookRoute<V>(item, from, page);
 }
 
 abstract class _Flying<V> extends PageRoute<V> {
-  _Flying(this.item, this.from, this.page, {super.settings});
+  _Flying(this.item, _StandingState shelf, this.page, {super.settings}) : _shelf = shelf, from = shelf.spot;
   final Item item;
   final WidgetBuilder page;
+  _StandingState? _shelf;
   Rect? from;
+
+  /// The shelf may have been put in another order meanwhile.
+  void _look() {
+    if (_shelf?.spot == null || _shelf?.widget.id != item.id) _shelf = Standing._find(item.id, under: true);
+    from = _shelf?.spot ?? (_shelf == null ? null : from);
+  }
+
+  @override
+  Simulation? createSimulation({required bool forward}) => _Steady(animation!.value, forward ? 1 : 0, (forward ? transitionDuration : reverseTransitionDuration).inMilliseconds / 1000);
 
   @override
   Color? get barrierColor => null;
@@ -83,18 +103,35 @@ abstract class _Flying<V> extends PageRoute<V> {
   void install() {
     super.install();
     animation!.addStatusListener((s) {
-      if (s == AnimationStatus.reverse) from = Standing.at(item.id) ?? _fallback;
+      if (s == AnimationStatus.reverse) _look();
       Standing._away.value = s.isAnimating ? item.id : null;
     });
   }
-
-  Rect? get _fallback => null;
 
   @override
   void dispose() {
     if (Standing._away.value == item.id) Standing._away.value = null;
     super.dispose();
   }
+}
+
+/// Goes on where it was after a late frame, so that opening a large book doesn't swallow the flight.
+class _Steady extends Simulation {
+  _Steady(this.from, this.to, this.length);
+  final double from, to, length;
+  double _last = 0, _gone = 0;
+
+  @override
+  double x(double time) {
+    _gone += (time - _last).clamp(0, .034);
+    _last = time;
+    return from + (to - from) * min(1, _gone / length);
+  }
+
+  @override
+  double dx(double time) => 0;
+  @override
+  bool isDone(double time) => _gone >= length;
 }
 
 class _BookRoute<V> extends _Flying<V> {
@@ -109,8 +146,9 @@ class _BookRoute<V> extends _Flying<V> {
   Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => AnimatedBuilder(
         animation: animation,
         builder: (context, child) {
-          final t = animation.value, home = from;
           if (animation.isCompleted) return child!;
+          if (animation.status == AnimationStatus.reverse) _look();
+          final t = animation.value, home = from;
           if (home == null) return Opacity(opacity: t, child: Transform.scale(scale: .94 + .06 * t, child: child));
           final full = Offset.zero & MediaQuery.sizeOf(context);
           final rect = Rect.lerp(home, full, Curves.easeInOutCubic.transform(t))!;
@@ -169,7 +207,7 @@ class _Lid extends StatelessWidget {
 
 /// The page about a book: its cover flies from the shelf to its place there, and back.
 Route<void> shelfRoute(BuildContext context, Item item, Widget page) {
-  final settings = RouteSettings(arguments: page.runtimeType), from = _moves(context) ? Standing.at(item.id) : null;
+  final settings = RouteSettings(arguments: page.runtimeType), from = _moves(context) ? Standing._find(item.id) : null;
   return from == null ? MaterialPageRoute<void>(settings: settings, builder: (_) => page) : _ShelfRoute(item, from, (_) => page, settings: settings);
 }
 
@@ -189,7 +227,7 @@ class _ShelfRoute extends _Flying<void> {
         builder: (context, child) {
           if (animation.isCompleted) return child!;
           final t = animation.value, home = from, box = context.findRenderObject(), base = box is RenderBox && box.hasSize ? box.localToGlobal(Offset.zero) : Offset.zero;
-          final to = Standing.at(item.id, route: this) ?? _to;
+          final to = Standing._find(item.id, route: this)?.spot ?? _to;
           _to = to;
           final rect = home == null || to == null ? home : Rect.lerp(home, to, Curves.easeInOutCubic.transform(t));
           return Stack(children: [
