@@ -12,6 +12,7 @@ import 'package:all4one/data/importer.dart';
 import 'package:all4one/data/library.dart';
 import 'package:all4one/data/models.dart';
 import 'package:all4one/data/settings.dart';
+import 'package:all4one/platform/work.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart' hide Matcher;
 import 'package:media_kit/media_kit.dart' show MediaKit;
@@ -155,13 +156,83 @@ void main() {
       await m.shutDown();
     });
 
+    test('a Stop while the sound is read is not lost, and lasts until somebody asks again', () async {
+      install(Pack.ears);
+      final ears = _Ears(), sound = [Completer<void>()], ends = <bool>[];
+      final m = Matcher(lib, packs, dir.path, listen: (_) async => ears, decode: (_, _, {required startMs, required lengthMs}) => sound.last.future)..onEnd = (_, _, ok) => ends.add(ok);
+      final book = audiobook(2), first = m.ask(book, null, 0);
+      expect(m.now(book)?.what, 'Turning speech into text');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      Work.jobs.single.stop();
+      expect(m.now(book), isNull, reason: 'it is gone from the screen at once');
+      sound.single.complete();
+      expect(await first, isFalse);
+      expect(ears.jobs, 0);
+      expect(m.failed(book, 0), isFalse);
+      expect(ends, isEmpty);
+      expect((m.off(book), await m.ask(book, null, 1)), (true, false), reason: 'the next chapter does not begin by itself');
+      m.on(book);
+      expect(await m.ask(book, null, 0), isTrue);
+      expect(ends, [true]);
+      await m.shutDown();
+    });
+
+    test('neither is a jump to another chapter', () async {
+      install(Pack.ears);
+      final ears = _Ears(), sound = Completer<void>(), heard = <int>[];
+      final m = Matcher(lib, packs, dir.path, listen: (_) async => ears, decode: (_, _, {required startMs, required lengthMs}) {
+        heard.add(startMs ~/ 60000);
+        return heard.length == 1 ? sound.future : Future.value();
+      });
+      final book = audiobook(4), first = m.ask(book, null, 0);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final jump = m.ask(book, null, 2);
+      sound.complete();
+      expect((await first, await jump), (false, true));
+      expect(heard.take(2), [0, 2]);
+      expect(m.hasChapter(book, 0), isFalse);
+      await m.shutDown();
+    });
+
+    test('a transcription that was asked for begins when the recogniser arrives, after a restart too', () async {
+      final book = audiobook(3);
+      Matcher make() => Matcher(lib, packs, dir.path, listen: (_) async => _Ears(), decode: (_, _, {required startMs, required lengthMs}) async {});
+      final gone = make()..wish(book, 1);
+      expect(gone.now(book), isNull);
+      await gone.shutDown();
+      final m = make(), done = Completer<int>();
+      m.onEnd = (_, n, _) => done.complete(n);
+      install(Pack.ears);
+      await packs.remove(Pack.voices);
+      expect(await done.future.timeout(const Duration(seconds: 5)), 1);
+      expect(m.hasChapter(book, 1), isTrue);
+      await m.shutDown();
+    });
+
+    test('punctuation says how far it is', () async {
+      final book = audiobook(2), seen = <double>[];
+      store.setWords('a', 0, 'heard', ['hello', 0, 100]);
+      install(Pack.points);
+      final m = Matcher(lib, packs, dir.path, point: (_, data, onPart) async {
+        onPart(.5);
+        return ['Hello.', data[1], data[2]];
+      });
+      m.addListener(() {
+        if (m.now(book) case final b?) seen.add(b.part);
+      });
+      expect(await m.polish(book, 0), isTrue);
+      expect(seen, containsAllInOrder([0, .5]));
+      expect(m.now(book), isNull);
+      await m.shutDown();
+    });
+
     test('plain transcripts get their punctuation as soon as the pack is there', () async {
       final book = audiobook(3);
       for (var n = 0; n < 2; n++) {
         store.setWords('a', n, 'heard', ['hello', 0, 100]);
       }
       store.setWords('a', 2, 'match', [0, 0]);
-      final m = Matcher(lib, packs, dir.path, point: (_, data) async => ['Hello.', data[1], data[2]]);
+      final m = Matcher(lib, packs, dir.path, point: (_, data, _) async => ['Hello.', data[1], data[2]]);
       await m.polishAll();
       expect(m.plain(book, 0), isTrue, reason: 'there is no pack yet');
       install(Pack.points);

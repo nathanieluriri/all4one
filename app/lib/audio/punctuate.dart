@@ -9,7 +9,17 @@ import 'give_back.dart';
 
 /// Puts capital letters and stops into words that were heard, so they can be cut
 /// into lines that make sense. [data] holds each word with its two times.
-Future<List<Object?>> punctuate(String dir, List<dynamic> data) => Isolate.run(() {
+Future<List<Object?>> punctuate(String dir, List<dynamic> data, void Function(double part) onPart) async {
+  final port = ReceivePort()..listen((v) => onPart(v as double));
+  try {
+    return await _away(dir, data, port.sendPort);
+  } finally {
+    port.close();
+  }
+}
+
+// On its own, so that nothing of the caller goes along.
+Future<List<Object?>> _away(String dir, List<dynamic> data, SendPort tell) => Isolate.run(() {
       sherpa.initBindings();
       final model = sherpa.OnlinePunctuation(
         config: sherpa.OnlinePunctuationConfig(
@@ -47,7 +57,7 @@ Future<List<Object?>> punctuate(String dir, List<dynamic> data) => Isolate.run((
             if (RegExp(r"^i('|$)").hasMatch(w)) w = 'I${w.substring(1)}';
             out.addAll([w, from(i), to(i)]);
           }
-          a = b;
+          tell.send((a = b) / n);
         }
         // One word is hardly ever a whole sentence when the next follows at once.
         const alone = {'yes', 'no', 'oh', 'ah', 'well', 'hush', 'look', 'stop', 'listen', 'hello', 'goodbye', 'amen', 'nothing', 'never', 'indeed'};

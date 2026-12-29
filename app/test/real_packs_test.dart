@@ -49,7 +49,7 @@ void main() {
     await need(Pack.points);
     debugPrint('steps: ${steps.map((s) => s.name).join(', ')}');
     final words = _heard.split(' ');
-    final said = await punctuate(packs.dir(Pack.points), [for (final (i, w) in words.indexed) ...[w, i * 300, i * 300 + 250]]);
+    final said = await punctuate(packs.dir(Pack.points), [for (final (i, w) in words.indexed) ...[w, i * 300, i * 300 + 250]], (_) {});
     final text = [for (var i = 0; i < said.length; i += 3) said[i]].join(' ');
     debugPrint('before: $_heard\nafter:  $text');
     expect(said.length, words.length * 3);

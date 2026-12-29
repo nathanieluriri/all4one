@@ -18,11 +18,17 @@ import 'packs.dart';
 import 'punctuate.dart';
 import 'sentences.dart';
 
+/// What is done for a book right now, and how far it is.
+typedef Busy = ({String what, int chapter, double part});
+
 class _Job {
-  _Job(this.audio, this.pair, this.chapter);
+  _Job(this.audio, this.pair, this.chapter, this.asked);
   final Item audio;
   final Pairing? pair;
   final int chapter;
+
+  /// Whether the reader wants this one, and it isn't only done ahead.
+  final bool asked;
   final done = Completer<bool>();
   double part = 0;
   bool stop = false;
@@ -44,9 +50,15 @@ class Matcher extends ChangeNotifier {
   /// Stays a while after the last chapter, since the next one often follows.
   final Kept<Ears> ears;
   final Future<void> Function(String from, String out, {required int startMs, required int lengthMs}) decode;
-  final Future<List<Object?>> Function(String dir, List<dynamic> data) point;
+  final Future<List<Object?>> Function(String dir, List<dynamic> data, void Function(double part) onPart) point;
+
+  /// Hears about each chapter that the reader waited for, unless a Stop ended it.
+  void Function(Item audio, int chapter, bool ok)? onEnd;
   final _queue = <_Job>[];
   final _failed = <String>{};
+
+  /// Books that the reader stopped the work for. They wait until it is asked for again.
+  final _off = <String>{};
   _Job? _now;
 
   bool wants(Item audio) => audio.extra['hear'] == true;
@@ -54,22 +66,59 @@ class Matcher extends ChangeNotifier {
   bool hasChapter(Item audio, int n) => lib.store.wordSource(audio.id, n) != null;
   int doneIn(Item audio) => lib.store.wordChapters(audio.id);
 
-  String? busy(Item audio, int n) {
+  /// What is done for [audio], in any of its chapters.
+  Busy? now(Item audio) {
     final job = _now;
-    if (job == null || job.key != '${audio.id}/$n') return null;
-    return '${job.verb} · ${(job.part * 100).round()}%';
+    if (job != null && !job.stop && job.audio.id == audio.id && !_polishing.containsKey(job.key)) return (what: job.verb, chapter: job.chapter, part: job.part);
+    for (final e in _pointing.entries) {
+      final at = e.key.lastIndexOf('/');
+      if (e.key.substring(0, at) == audio.id) return (what: 'Adding capitals and full stops', chapter: int.parse(e.key.substring(at + 1)), part: e.value);
+    }
+    return null;
   }
 
-  String lineFor(Item audio, int n) {
-    if (busy(audio, n) case final b?) return b.toLowerCase();
-    return 'text ready';
+  String? busy(Item audio, int n) => switch (now(audio)) { final b? when b.chapter == n => '${b.what} · ${(b.part * 100).floor()}%', _ => null };
+
+  bool off(Item audio) => _off.contains(audio.id);
+
+  /// Stops the work for [audio] until [on].
+  void rest(Item audio) {
+    _off.add(audio.id);
+    _pointing.removeWhere((k, _) => k.startsWith('${audio.id}/'));
+    stop(audio);
+    notifyListeners();
+  }
+
+  /// Takes back a Stop or a failure.
+  void on(Item audio) {
+    _off.remove(audio.id);
+    _failed.removeWhere((k) => k.startsWith('${audio.id}/'));
+  }
+
+  static const _wish = 'hearWish';
+
+  /// Works on chapter [n] as soon as the recogniser is here, even after a restart.
+  void wish(Item audio, int n) {
+    on(audio);
+    lib.settings.note(_wish, '${audio.id}/$n');
+    _grant();
+  }
+
+  void _grant() {
+    final said = lib.settings.raw(_wish) as String?;
+    if (said == null || !packs.ready(Pack.ears)) return;
+    lib.settings.note(_wish, null);
+    final at = said.lastIndexOf('/'), audio = lib[said.substring(0, at)], n = int.parse(said.substring(at + 1));
+    if (audio == null || n >= lib.store.chapters(audio.id).length) return;
+    final text = lib[audio.pair];
+    unawaited(ask(audio, text == null ? null : Pairing(lib, text, audio), n));
   }
 
   bool failed(Item audio, int n) => _failed.contains('${audio.id}/$n');
 
   /// Works on one chapter, then on the one after it. True when words were saved.
   Future<bool> ask(Item audio, Pairing? pair, int n, {bool ahead = true}) async {
-    if (!packs.ready(Pack.ears) || hasChapter(audio, n) || failed(audio, n)) {
+    if (!packs.ready(Pack.ears) || off(audio) || hasChapter(audio, n) || failed(audio, n)) {
       if (ahead && packs.ready(Pack.ears) && hasChapter(audio, n) && n + 1 < lib.store.chapters(audio.id).length) unawaited(ask(audio, pair, n + 1, ahead: false));
       return false;
     }
@@ -77,7 +126,7 @@ class Matcher extends ChangeNotifier {
     if (_now?.key == key) return _now!.done.future;
     final old = _queue.where((j) => j.key == key).firstOrNull;
     if (old != null) return old.done.future;
-    final job = _Job(audio, pair, n);
+    final job = _Job(audio, pair, n, ahead);
     if (ahead) {
       for (final j in _queue) {
         j.done.complete(false);
@@ -117,6 +166,7 @@ class Matcher extends ChangeNotifier {
     }
     _queue.clear();
     _halt();
+    notifyListeners();
   }
 
   bool _working = false;
@@ -125,7 +175,11 @@ class Matcher extends ChangeNotifier {
     _working = true;
     final first = _now = _queue.removeAt(0);
     await Work.run(first.verb, (progress) async {
-      void tell() => progress(_now?.part);
+      void tell() {
+        final job = _now, b = job == null ? null : now(job.audio);
+        if (b != null) progress(b.part, '${job!.audio.title}, chapter ${b.chapter + 1}');
+      }
+
       addListener(tell);
       try {
         for (var job = first; ; job = _queue.removeAt(0)) {
@@ -142,6 +196,7 @@ class Matcher extends ChangeNotifier {
           _now = _on = null;
           job.done.complete(ok);
           notifyListeners();
+          if (job.asked && !job.stop) onEnd?.call(job.audio, job.chapter, ok);
           // Whoever waited for this chapter now asks for the next one.
           await Future<void>.delayed(Duration.zero);
           if (_queue.isEmpty || progress.stopped) break;
@@ -150,7 +205,10 @@ class Matcher extends ChangeNotifier {
         _working = false;
         removeListener(tell);
       }
-    }, onStop: (_) => stopAll());
+    }, about: first.audio, onStop: (late) {
+      if (!late) _off.addAll([for (final j in [?_now, ..._queue]) j.audio.id]);
+      stopAll();
+    });
     if (_queue.isNotEmpty && !_working) unawaited(_work());
   }
 
@@ -168,6 +226,7 @@ class Matcher extends ChangeNotifier {
           if (long < 300) continue;
           if (job.stop) return false;
           await decode(lib.path(job.audio, t.file), wav, startMs: at - t.startMs, lengthMs: long);
+          if (job.stop) return false;
           final words = await ears.hear(wav, (d) {
             job.part = ((at - ch.a) + long * d) / max(1, ch.b - ch.a);
             notifyListeners();
@@ -195,16 +254,23 @@ class Matcher extends ChangeNotifier {
   bool plain(Item audio, int n) => lib.store.wordSource(audio.id, n) == 'heard';
 
   final _polishing = <String, Future<bool>>{};
+  final _pointing = <String, double>{};
 
   Future<bool> polish(Item audio, int n) => _polishing['${audio.id}/$n'] ??= _polish(audio.id, n).whenComplete(() {
         _polishing.remove('${audio.id}/$n');
       });
 
   Future<bool> _polish(String id, int n) async {
-    final row = lib.store.words(id, n);
+    final row = lib.store.words(id, n), key = '$id/$n';
     if (row == null || row.$1 != 'heard' || !packs.ready(Pack.points)) return false;
     try {
-      final said = await point(packs.dir(Pack.points), row.$2);
+      _pointing[key] = 0;
+      notifyListeners();
+      final said = await point(packs.dir(Pack.points), row.$2, (v) {
+        if (!_pointing.containsKey(key)) return;
+        _pointing[key] = v;
+        notifyListeners();
+      });
       // The book may be gone by now.
       if (lib.store.wordSource(id, n) != 'heard') return false;
       lib.store.setWords(id, n, 'told', said);
@@ -212,11 +278,19 @@ class Matcher extends ChangeNotifier {
     } on Object catch (e) {
       debugPrint('punctuate: $e');
       return false;
+    } finally {
+      _pointing.remove(key);
+      notifyListeners();
     }
   }
 
-  bool _pointed = false;
+  bool _pointed = false, _coming = false;
   void _packs() {
+    final coming = packs.progress(Pack.ears) != null;
+    // Stopped by the reader, so what waited for it isn't wanted either.
+    if (_coming && !coming && !packs.ready(Pack.ears) && packs.error(Pack.ears) == null) lib.settings.note(_wish, null);
+    _coming = coming;
+    _grant();
     final has = packs.ready(Pack.points);
     if (has && !_pointed) unawaited(polishAll());
     _pointed = has;
@@ -229,10 +303,17 @@ class Matcher extends ChangeNotifier {
     await Work.run('Adding punctuation', (progress) async {
       for (final (i, (audio, n)) in plain.indexed) {
         if (progress.stopped) return;
-        progress(i / plain.length);
-        if (await polish(audio, n)) notifyListeners();
+        if (off(audio)) continue;
+        void tell() => progress((i + (_pointing['${audio.id}/$n'] ?? 0)) / plain.length, '${audio.title}, chapter ${n + 1}');
+        tell();
+        addListener(tell);
+        try {
+          await polish(audio, n);
+        } finally {
+          removeListener(tell);
+        }
       }
-    });
+    }, about: plain.first.$1);
   }
 
   /// Gives the memory of the recogniser back when it has nothing to do.
