@@ -33,6 +33,10 @@ void main() {
 
   setUpAll(() {
     if (_skip != null) return;
+    // Quick from upstream takes its word list out of the app. The binding answers every download with an error,
+    // unless it is told to leave them alone.
+    TestWidgetsFlutterBinding.ensureInitialized();
+    HttpOverrides.global = null;
     dir = Directory.systemTemp.createTempSync('a4real');
     // The app has this library beside it. A test has to be shown where it is.
     final list = (jsonDecode(File('.dart_tool/package_config.json').readAsStringSync()) as Map)['packages'] as List;
