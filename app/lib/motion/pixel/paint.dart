@@ -314,7 +314,7 @@ class PixelWord {
         Paint()
           ..filterQuality = FilterQuality.none
           ..isAntiAlias = false
-          ..colorFilter = ColorFilter.matrix([0, 0, 0, 0, (a >> 16 & 255) * 1.0, 0, 0, 0, 0, (a >> 8 & 255) * 1.0, 0, 0, 0, 0, (a & 255) * 1.0, 0, 0, 0, 40, -40 * .49 * 255]));
+          ..colorFilter = ColorFilter.matrix([0, 0, 0, 0, (a >> 16 & 255) * 1.0, 0, 0, 0, 0, (a >> 8 & 255) * 1.0, 0, 0, 0, 0, (a & 255) * 1.0, 0, 0, 0, 255, -255 * .51 * 255]));
   }
 
   void dispose() => _image.dispose();
