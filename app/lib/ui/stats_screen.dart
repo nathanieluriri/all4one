@@ -54,11 +54,16 @@ class Card$ extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.symmetric(horizontal: 12, vertical: pad),
     decoration: BoxDecoration(color: context.c.surface2, borderRadius: BorderRadius.circular(16)),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [for (final w in children) Expanded(child: w)],
-    ),
+    // Four in a row leave no room for large text.
+    child: children.length > 3 && grow(context) > 1.25 && MediaQuery.sizeOf(context).width < 480
+        ? Column(children: [for (var i = 0; i < children.length; i += 2) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 14), child: _line(children.skip(i).take(2)))])
+        : _line(children),
   );
+
+  static Widget _line(Iterable<Widget> all) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [for (final w in all) Expanded(child: w)],
+      );
 }
 
 class Dot extends StatelessWidget {

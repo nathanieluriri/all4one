@@ -7,6 +7,7 @@ import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/open_library.dart';
 import '../motion/data.dart';
+import '../motion/fx.dart' show FxRole;
 import '../motion/haptics.dart';
 import '../motion/style.dart';
 import '../platform/files.dart';
@@ -390,8 +391,8 @@ class _ItemScreenState extends State<ItemScreen> {
             decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
             child: Row(
               children: [
-                A4Icon2(A4Icons.globe, c.accent),
-                const SizedBox(width: 10),
+                SizedBox.square(dimension: 40, child: Center(child: _looking ? Placed(Place.shortWait, const ProgressData(null, height: 40, role: FxRole.read), plain: (_, _) => const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4))) : A4Icon2(A4Icons.globe, c.accent))),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -412,11 +413,11 @@ class _ItemScreenState extends State<ItemScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Wrap(
               spacing: 8,
-              runSpacing: 8,
               children: [
                 for (final tag in i.tags)
                   A4Chip(
                     tag,
+                    roomy: true,
                     onTap: () {
                       app.settings.set('libraryFilter', ['t:$tag']);
                       shellNav.currentState?.popUntil((r) => r.isFirst);
@@ -482,7 +483,7 @@ class _ItemScreenState extends State<ItemScreen> {
         child: Placed(
           Place.shelves,
           TagsData([for (final tab in list) Option(tab.title)], {for (final (n, tab) in list.indexed) if (tab.items.contains(i.id)) n}, put),
-          plain: (context, d) => Wrap(spacing: 8, runSpacing: 8, children: [for (final (n, o) in d.options.indexed) A4Chip(o.label, on: d.picked.contains(n), onTap: () => d.onTap(n))]),
+          plain: (context, d) => Wrap(spacing: 8, children: [for (final (n, o) in d.options.indexed) A4Chip(o.label, roomy: true, on: d.picked.contains(n), onTap: () => d.onTap(n))]),
         ),
       ),
     ]);

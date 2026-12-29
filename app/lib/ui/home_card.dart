@@ -83,8 +83,8 @@ class HomeCard extends StatelessWidget {
                     ]),
                   ]),
                 ),
-                const SizedBox(width: 12),
-                Container(
+                if (grow(context) < 1.3 || wide) const SizedBox(width: 12),
+                if (grow(context) < 1.3 || wide) Container(
                   width: 44,
                   height: 44,
                   alignment: Alignment.center,

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 
 import '../data/models.dart';
@@ -16,20 +17,26 @@ class Standing extends StatefulWidget {
 
   static final _all = <_StandingState>[];
 
-  /// The book that is in the air, so that it isn't on the shelf as well.
-  static final _away = ValueNotifier<String?>(null);
+  /// The book that is in the air, so that it isn't on the shelf or on the page of its route as well.
+  static final _away = ValueNotifier<_Flying<Object?>?>(null);
+
+  /// Where the last finger came down: of two covers of one book, the one it meant sets off.
+  static Offset? _finger;
+  static bool _hears = false;
 
   /// The cover of this book that can be seen now, on the page of [route] if that is given. [under] something that lies
   /// over all pages, their tickers are off.
   static _StandingState? _find(String id, {ModalRoute<Object?>? route, bool under = false}) {
+    _StandingState? best;
+    double far(_StandingState s) => _finger == null ? 0 : (s.spot!.center - _finger!).distance;
     for (final s in _all.reversed) {
       if (s.widget.id != id || !s.mounted) continue;
       final page = ModalRoute.of(s.context);
       if (route == null ? !(page?.isCurrent ?? true) : page != route) continue;
       if (!under && !TickerMode.valuesOf(s.context).enabled || s.spot == null) continue;
-      return s;
+      if (best == null || far(s) < far(best)) best = s;
     }
-    return null;
+    return best;
   }
 
   @override
@@ -49,6 +56,9 @@ class _StandingState extends State<Standing> {
   void initState() {
     super.initState();
     Standing._all.add(this);
+    if (Standing._hears) return;
+    Standing._hears = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute((e) => e is PointerDownEvent ? Standing._finger = e.position : null);
   }
 
   @override
@@ -60,7 +70,7 @@ class _StandingState extends State<Standing> {
   @override
   Widget build(BuildContext context) {
     TickerMode.valuesOf(context);
-    return ValueListenableBuilder(valueListenable: Standing._away, builder: (context, away, child) => Visibility.maintain(visible: away != widget.id, child: child!), child: widget.child);
+    return ValueListenableBuilder(valueListenable: Standing._away, builder: (context, away, child) => Visibility.maintain(visible: away == null || away.item.id != widget.id || away._shelf != this && ModalRoute.of(context) != away, child: child!), child: widget.child);
   }
 }
 
@@ -104,13 +114,13 @@ abstract class _Flying<V> extends PageRoute<V> {
     super.install();
     animation!.addStatusListener((s) {
       if (s == AnimationStatus.reverse) _look();
-      Standing._away.value = s.isAnimating ? item.id : null;
+      Standing._away.value = s.isAnimating ? this : null;
     });
   }
 
   @override
   void dispose() {
-    if (Standing._away.value == item.id) Standing._away.value = null;
+    if (Standing._away.value == this) Standing._away.value = null;
     super.dispose();
   }
 }

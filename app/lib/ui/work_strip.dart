@@ -7,6 +7,7 @@ import '../data/fmt.dart';
 import '../data/lang.dart';
 import '../data/importer.dart';
 import '../data/models.dart';
+import '../motion/control.dart' show Leaving;
 import '../motion/data.dart' show ProgressData;
 import '../motion/style.dart';
 import '../platform/work.dart';
@@ -150,7 +151,9 @@ class _WorkStripState extends State<WorkStrip> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [if (widget.roomy) const _Many(), _strip(context)]);
+
+  Widget _strip(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // Under a page that covers it, it has no new size yet.
@@ -169,7 +172,6 @@ class _WorkStripState extends State<WorkStrip> {
       color: c.surface2,
       padding: EdgeInsets.only(bottom: widget.safe ? MediaQuery.paddingOf(context).bottom : 0),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (widget.roomy) const _Many(),
         Bar(0, listen: part, height: 3, label: one?.what ?? t('library.work.together')),
         one != null
             ? RunningLine(one, onTap: () => showRunning(one))
@@ -201,19 +203,23 @@ class _Many extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
         valueListenable: app.importer.state,
         builder: (context, now, _) {
-          final skin = Motion.of(context).at(Place.import);
-          return now == null || now.total < 10 || skin == null
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                  child: Center(
-                    heightFactor: 1,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 520),
-                      child: Placed(Place.import, ProgressData(now.done / now.total, label: t('import.adding'), done: t('import.allHere'), height: 142), plain: (_, _) => const SizedBox()),
-                    ),
-                  ),
-                );
+          final look = Motion.of(context), skin = look.at(Place.import);
+          return Leaving(
+            // They still raise their cups on it.
+            seconds: skin == null || look.reduced ? 0 : skin.leave,
+            here: skin != null && (now?.total ?? 0) >= 10,
+            builder: (context, leaving) => Container(
+              color: context.c.surface2,
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              child: Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Placed(Place.import, ProgressData(leaving.value ? 1 : now!.done / now.total, label: t('import.adding'), done: t('import.allHere'), height: 142), plain: (_, _) => const SizedBox()),
+                ),
+              ),
+            ),
+          );
         },
       );
 }

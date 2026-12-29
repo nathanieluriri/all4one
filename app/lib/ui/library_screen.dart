@@ -343,7 +343,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
   Widget _grid(List<Item> all, ShelfTab? tab, {bool first = false}) {
     final filter = app.settings.libraryFilter;
     final list = sorted(all.where((i) => fits(i, filter)), app.settings.librarySort);
-    final tip = tab?.kind == TabKind.unsorted && !app.settings.hideUnsortedTip && all.isNotEmpty && _picked.isEmpty;
+    final tip = tab?.kind == TabKind.unsorted && !app.settings.hideUnsortedTip && all.isNotEmpty;
     if (all.isEmpty) {
       return Empty(
         A4Icons.libraryBig,
@@ -365,7 +365,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
       onTap: _tap,
       onHold: _hold,
       key: PageStorageKey(tab?.id ?? 'all'),
-      head: tip ? _UnsortedTip(onClose: () => app.settings.set('hideUnsortedTip', true)) : first && _picked.isEmpty && filter.isEmpty ? const HomeCard() : null,
+      head: tip ? _UnsortedTip(onClose: () => app.settings.set('hideUnsortedTip', true)) : first && filter.isEmpty ? IgnorePointer(ignoring: _picked.isNotEmpty, child: const HomeCard()) : null,
       coming: tab == null || tab.auto,
     );
   }
@@ -575,7 +575,7 @@ class _FilterSheetState extends State<FilterSheet> {
           filter.contains(k) ? filter.remove(k) : filter.add(k);
           setState(() => s.set('libraryFilter', filter.isEmpty ? null : filter.toList()));
         }),
-        plain: (context, d) => Wrap(spacing: 8, runSpacing: 8, children: [for (final (n, o) in d.options.indexed) A4Chip(o.label, on: d.picked.contains(n), onTap: () => d.onTap(n))]),
+        plain: (context, d) => Wrap(spacing: 8, children: [for (final (n, o) in d.options.indexed) A4Chip(o.label, roomy: true, on: d.picked.contains(n), onTap: () => d.onTap(n))]),
       ),
     );
     return ListView(
@@ -588,8 +588,7 @@ class _FilterSheetState extends State<FilterSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Wrap(
             spacing: 8,
-            runSpacing: 8,
-            children: [for (final e in sorts.entries) A4Chip(e.value, on: s.librarySort == e.key, onTap: () => setState(() => s.set('librarySort', e.key)))],
+            children: [for (final e in sorts.entries) A4Chip(e.value, roomy: true, on: s.librarySort == e.key, onTap: () => setState(() => s.set('librarySort', e.key)))],
           ),
         ),
         label(t('library.filter.show')),

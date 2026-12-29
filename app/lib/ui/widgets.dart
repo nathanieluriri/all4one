@@ -184,10 +184,12 @@ class A4Switch extends StatelessWidget {
 }
 
 class A4Chip extends StatelessWidget {
-  const A4Chip(this.label, {super.key, this.onTap, this.onRemove, this.on = false, this.color, this.listen = false});
+  const A4Chip(this.label, {super.key, this.onTap, this.onRemove, this.on = false, this.color, this.listen = false, this.roomy = false});
   final String label;
   final VoidCallback? onTap, onRemove;
-  final bool on, listen;
+
+  /// With [roomy] a finger may miss it by 8.
+  final bool on, listen, roomy;
   final Color? color;
 
   @override
@@ -198,7 +200,7 @@ class A4Chip extends StatelessWidget {
       radius: 8,
       onTap: onTap,
       selected: onTap == null ? null : on,
-      child: Ink(
+      child: Padding(padding: EdgeInsets.symmetric(vertical: roomy ? 8 : 0), child: Ink(
         height: 32,
         padding: EdgeInsets.only(left: 14, right: onRemove == null ? 14 : 4),
         decoration: BoxDecoration(color: on ? (listen ? c.listenBox : c.accentBox) : c.surface2, borderRadius: BorderRadius.circular(8)),
@@ -216,7 +218,7 @@ class A4Chip extends StatelessWidget {
             if (onRemove != null) IconBtn(A4Icons.x, t('library.removeOne', {'name': label}), onRemove, size: 14, box: 28, color: ink),
           ],
         ),
-      ),
+      )),
     );
   }
 }
