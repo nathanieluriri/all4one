@@ -130,6 +130,7 @@ class App {
   Future<void> close() async {
     await Future.wait([narrator.shutDown(), matcher.shutDown()]);
     await player.shutDown();
+    await lib.remove(lib.going);
     await sync.run().timeout(const Duration(seconds: 4), onTimeout: () {});
     store.close();
   }

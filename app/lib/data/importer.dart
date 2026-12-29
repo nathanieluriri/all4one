@@ -447,6 +447,8 @@ class Importer {
 
   void _details(Item item, BookMeta m) {
     var author = m.author ?? '', title = m.title ?? '';
+    // Plain files have no title of their own, only the name we gave the copy.
+    if (title == 'book' && const {'txt', 'md', 'docx'}.contains(item.fmt)) title = '';
     if (title.isEmpty) {
       title = _title(item.title);
       final cut = title.split(' - ');

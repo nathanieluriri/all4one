@@ -2,6 +2,7 @@ import '../data/fmt.dart';
 import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/stats.dart';
+import '../motion/style.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -53,11 +54,16 @@ class Card$ extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.symmetric(horizontal: 12, vertical: pad),
     decoration: BoxDecoration(color: context.c.surface2, borderRadius: BorderRadius.circular(16)),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [for (final w in children) Expanded(child: w)],
-    ),
+    // Four in a row leave no room for large text.
+    child: children.length > 3 && grow(context) > 1.25 && MediaQuery.sizeOf(context).width < 480
+        ? Column(children: [for (var i = 0; i < children.length; i += 2) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 14), child: _line(children.skip(i).take(2)))])
+        : _line(children),
   );
+
+  static Widget _line(Iterable<Widget> all) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [for (final w in all) Expanded(child: w)],
+      );
 }
 
 class Dot extends StatelessWidget {
@@ -79,12 +85,43 @@ class Dot extends StatelessWidget {
   );
 }
 
-class StatsScreen extends StatelessWidget {
+class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
+  @override
+  State<StatsScreen> createState() => _StatsScreenState();
+}
+
+class _StatsScreenState extends State<StatsScreen> with SingleTickerProviderStateMixin {
+  /// The first time they are seen on a day the numbers count up.
+  late final _count = AnimationController(vsync: this, duration: const Duration(milliseconds: 900), value: 1);
+  double get _k => Curves.easeOutCubic.transform(_count.value);
+  int _n(int v) => (v * _k).round();
+
+  @override
+  void initState() {
+    super.initState();
+    shellTab.addListener(_seen);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _seen());
+  }
+
+  @override
+  void dispose() {
+    shellTab.removeListener(_seen);
+    _count.dispose();
+    super.dispose();
+  }
+
+  void _seen() {
+    if (!mounted || shellTab.value != 2) return;
+    final day = date(clock(), 'y-MM-dd'), look = Motion.read(context);
+    if (app.settings.raw('statsSeen') == day) return;
+    app.settings.note('statsSeen', day);
+    if (look.on && !look.reduced) _count.forward(from: 0);
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: app.lib,
+    listenable: Listenable.merge([app.lib, _count]),
     builder: (context, _) {
       final s = Stats(app.lib);
       final wide = MediaQuery.sizeOf(context).width >= 1000;
@@ -126,13 +163,13 @@ class StatsScreen extends StatelessWidget {
     return _section(t('stats.overview'), [
       Card$([
         Figure(
-          '${app.lib.titles.length}',
+          '${_n(app.lib.titles.length)}',
           t('stats.inLibrary'),
           big: true,
           icon: A4Icon(A4Icons.libraryBig, size: 22, color: c.accent, rest: c.icon),
         ),
-        Figure(span(s.total), t('stats.allTime'), big: true, icon: A4Icon(A4Icons.clock, size: 22, color: c.icon)),
-        Figure(t('stats.days', {'n': s.streak}), t('stats.streak'), big: true, icon: A4Icon(A4Icons.flame, size: 22, color: c.accent)),
+        Figure(span(_n(s.total)), t('stats.allTime'), big: true, icon: A4Icon(A4Icons.clock, size: 22, color: c.icon)),
+        Figure(t('stats.days', {'n': _n(s.daysThisWeek)}), t('stats.thisWeek'), big: true, icon: A4Icon(A4Icons.calendarDays, size: 22, color: c.accent, rest: c.icon)),
       ]),
     ]);
   }
@@ -143,12 +180,14 @@ class StatsScreen extends StatelessWidget {
     final most = s.days.fold(1, (n, d) => d.total > n ? d.total : n);
     return _section(t('stats.week'), [
       Card$([
-        Figure(span(read + listen), t('stats.total')),
-        Figure(span(read), t('common.reading')),
-        Figure(span(listen), t('common.listening')),
-        Figure(span((read + listen) ~/ 7), t('stats.average')),
+        Figure(span(_n(read + listen)), t('stats.total')),
+        Figure(span(_n(read)), t('common.reading')),
+        Figure(span(_n(listen)), t('common.listening')),
+        Figure(span(_n((read + listen) ~/ 7)), t('stats.average')),
       ], pad: 16),
       const SizedBox(height: 14),
+      Text(s.daysThisWeek == 0 ? t('stats.kind.none') : s.daysThisWeek == 7 ? t('stats.kind.all') : t('stats.kind', {'n': s.daysThisWeek}), style: T.titleM.copyWith(color: c.text)),
+      const SizedBox(height: 10),
       Wrap(spacing: 16, children: [Dot(c.accent, t('common.reading')), Dot(c.listen, t('common.listening'))]),
       const SizedBox(height: 14),
       for (final (i, d) in s.days.indexed)
@@ -166,7 +205,7 @@ class StatsScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Bar(d.read / most, listen: d.listen / most),
+                Bar(d.read / most * _k, listen: d.listen / most * _k),
               ],
             ),
           ),
@@ -197,7 +236,7 @@ class StatsScreen extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              half(t('stats.todayCaps'), span(day.total), Text('${t('stats.timeReading', {'time': span(day.read)})}\n${t('stats.timeListening', {'time': span(day.listen)})}', style: T.bodyS.copyWith(color: c.text2))),
+              half(t('stats.todayCaps'), span(_n(day.total)), Text('${t('stats.timeReading', {'time': span(day.read)})}\n${t('stats.timeListening', {'time': span(day.listen)})}', style: T.bodyS.copyWith(color: c.text2))),
               Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: 20), color: c.line),
               half(
                 t('stats.lastSession'),
@@ -275,7 +314,7 @@ class StatsScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Bar(f.audio ? 0 : f.seconds / s.total, listen: f.audio ? f.seconds / s.total : 0, height: 6),
+                Bar(f.audio ? 0 : f.seconds / s.total * _k, listen: f.audio ? f.seconds / s.total * _k : 0, height: 6),
               ],
             ),
           ),
@@ -349,9 +388,9 @@ class StatsScreen extends StatelessWidget {
     final all = app.lib.titles.toList();
     return _section(t('stats.library'), [
       Card$([
-        Figure('${all.where((i) => i.status == Status.reading).length}', t('common.inProgress')),
-        Figure('${all.where((i) => i.finished).length}', t('common.finished')),
-        Figure('${all.where((i) => i.status == Status.want).length}', t('common.notStarted')),
+        Figure('${_n(all.where((i) => i.status == Status.reading).length)}', t('common.inProgress')),
+        Figure('${_n(all.where((i) => i.finished).length)}', t('common.finished')),
+        Figure('${_n(all.where((i) => i.status == Status.want).length)}', t('common.notStarted')),
       ]),
       if (s.finishedThisMonth > 0)
         Padding(
@@ -365,9 +404,9 @@ class StatsScreen extends StatelessWidget {
     final all = app.lib.allSaved.toList();
     return _section(t('stats.saved'), [
       Card$([
-        Figure('${all.where((s) => s.kind == MarkKind.highlight).length}', t('common.highlights')),
-        Figure('${all.where((s) => s.note.isNotEmpty).length}', t('common.notes')),
-        Figure('${all.where((s) => s.kind == MarkKind.bookmark).length}', t('common.bookmarks')),
+        Figure('${_n(all.where((s) => s.kind == MarkKind.highlight).length)}', t('common.highlights')),
+        Figure('${_n(all.where((s) => s.note.isNotEmpty).length)}', t('common.notes')),
+        Figure('${_n(all.where((s) => s.kind == MarkKind.bookmark).length)}', t('common.bookmarks')),
       ]),
       const SizedBox(height: 14),
       Text(

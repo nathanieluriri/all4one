@@ -31,6 +31,11 @@ class Library extends ChangeNotifier {
     }
     sessions = store.sessions();
     if (settings.deviceId.isEmpty) settings.set('deviceId', newId());
+    // Deleted in the last run, which ended before they were gone.
+    if (settings.raw('going') case final List<dynamic> ids) {
+      _going.addAll(ids.cast<String>());
+      unawaited(remove([..._going]));
+    }
   }
 
   bool _held = false;
@@ -58,11 +63,20 @@ class Library extends ChangeNotifier {
   late List<ShelfTab> tabs;
   late List<Session> sessions;
 
-  Item? operator [](String? id) => _items[id];
-  Iterable<Item> get everything => _items.values;
+  /// Books that can still be brought back. Nobody sees them meanwhile.
+  final _going = <String>{};
+
+  /// Books that came in lately, until they were seen landing on the shelf.
+  final fresh = <String, Stopwatch>{};
+
+  /// Told when the reader came to the end of a book, or said so.
+  void Function(Item)? onFinished;
+
+  Item? operator [](String? id) => _going.contains(id) ? null : _items[id];
+  Iterable<Item> get everything => _going.isEmpty ? _items.values : _items.values.where((i) => !_going.contains(i.id));
 
   /// One entry per title: a linked audiobook shows up as part of its ebook.
-  Iterable<Item> get titles => _items.values.where((i) => !(i.isAudio && i.pair != null && _items.containsKey(i.pair)));
+  Iterable<Item> get titles => everything.where((i) => !(i.isAudio && i.pair != null && _items.containsKey(i.pair)));
 
   String path(Item i, [String? name]) => p.join(root, i.id, name ?? i.file);
   String? coverPath(Item i) => i.cover == null ? null : p.join(root, i.id, i.cover);
@@ -86,6 +100,7 @@ class Library extends ChangeNotifier {
       if (tracks.isNotEmpty) store.setTracks(i.id, tracks);
     });
     _items[i.id] = i;
+    fresh[i.id] = Stopwatch()..start();
     if (i.isAudio) _sort(i, 'listening');
     notifyListeners();
   }
@@ -98,6 +113,22 @@ class Library extends ChangeNotifier {
     t.items.add(i.id);
     store.setTabs(tabs);
   }
+
+  /// Takes books off the shelf. They are gone for real once [remove] is called, or when the app starts again.
+  void hide(Iterable<String> ids) {
+    _going.addAll(ids);
+    settings.note('going', [..._going]);
+    notifyListeners();
+  }
+
+  void unhide(Iterable<String> ids) {
+    _going.removeAll(ids);
+    settings.note('going', _going.isEmpty ? null : [..._going]);
+    notifyListeners();
+  }
+
+  /// The books that were hidden and not brought back.
+  Set<String> get going => {..._going};
 
   Future<void> remove(Iterable<String> ids) async {
     for (final id in ids.toList()) {
@@ -115,6 +146,10 @@ class Library extends ChangeNotifier {
       store.dropItem(id);
       final dir = Directory(p.join(root, id));
       if (dir.existsSync()) await dir.delete(recursive: true);
+    }
+    if (_going.isNotEmpty) {
+      _going.removeWhere((id) => !_items.containsKey(id));
+      settings.note('going', _going.isEmpty ? null : [..._going]);
     }
     notifyListeners();
   }
@@ -197,8 +232,9 @@ class Library extends ChangeNotifier {
       ..movedAt = now
       ..openedAt = now
       ..startedAt ??= now;
+    final before = i.finished;
     if (i.progress >= 0.995) {
-      if (i.status != Status.finished) i.finishedAt = now;
+      if (!before) i.finishedAt = now;
       i.status = Status.finished;
     } else {
       i.status = Status.reading;
@@ -206,11 +242,13 @@ class Library extends ChangeNotifier {
     if (settings.incognito) i.openedAt = opened;
     store.putItem(i);
     if (!quiet) notifyListeners();
+    if (i.finished && !before) onFinished?.call(titleOf(i));
   }
 
   void setStatus(Iterable<Item> list, Status s) {
     store.write(() {
       for (final i in list) {
+        if (s == Status.finished && !i.finished && i.progress > 0) i.extra['was'] = [i.progress, i.unit];
         i.status = s;
         if (s == Status.finished) {
           i
@@ -229,6 +267,18 @@ class Library extends ChangeNotifier {
       }
     });
     notifyListeners();
+  }
+
+  /// Takes "finished" back: the book is where it was before.
+  void unfinish(Item i) {
+    final was = i.extra.remove('was') as List?;
+    if (was == null) return setStatus([i], Status.want);
+    i
+      ..progress = (was[0] as num).toDouble()
+      ..unit = was[1] as int
+      ..status = Status.reading
+      ..finishedAt = null;
+    save(i);
   }
 
   // Highlights, notes, bookmarks

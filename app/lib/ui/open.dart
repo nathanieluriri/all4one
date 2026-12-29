@@ -6,6 +6,8 @@ import '../data/models.dart';
 import 'app.dart';
 import 'comic_reader.dart';
 import 'ebook_reader.dart';
+import 'flight.dart';
+import 'party.dart';
 import 'pdf_reader.dart';
 import 'player_screen.dart';
 import 'sync_screen.dart';
@@ -21,20 +23,24 @@ Future<void> openBook(BuildContext context, Item item, {Map<String, dynamic>? pl
   app.lib.save(item);
   if (item.isAudio) return openPlayer(context, item, at: place?['ms'] as int?);
   await Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute<void>(
-      builder: (_) => switch (item.kind) {
+    bookRoute<void>(
+      context,
+      app.lib.titleOf(item),
+      (_) => switch (item.kind) {
         Kind.comic => ComicReader(item: item, page: place?['page'] as int?),
         Kind.pdf => PdfReader(item: item, place: place, narrate: narrate),
         _ => EbookReader(item: item, place: place, narrate: narrate),
       },
     ),
   );
+  party();
 }
 
 Future<void> openPlayer(BuildContext context, Item item, {int? at, bool play = true}) async {
   app.use(app.player);
   unawaited(app.player.open(item, at: at, play: play));
   await _slideUp(context, const PlayerScreen());
+  party();
 }
 
 Future<void> _slideUp(BuildContext context, Widget page) => Navigator.of(context, rootNavigator: true).push(
@@ -49,6 +55,9 @@ Future<void> _slideUp(BuildContext context, Widget page) => Navigator.of(context
 );
 
 Future<void> openSound(BuildContext context, Sound sound, {bool along = false}) async {
-  if (sound is Player) return _slideUp(context, PlayerScreen(along: along));
+  if (sound is Player) {
+    await _slideUp(context, PlayerScreen(along: along));
+    return party();
+  }
   if (sound.item case final i?) await openBook(context, i, place: const {'here': true});
 }

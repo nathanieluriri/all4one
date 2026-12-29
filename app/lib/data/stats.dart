@@ -39,6 +39,7 @@ class Stats {
     for (final i in lib.everything) {
       (formats[i.fmt] ??= FormatStat(i.fmt)).files++;
     }
+    daysThisWeek = days.where((d) => active.contains(d.day)).length;
     var d = active.contains(today) ? today : DateTime(today.year, today.month, today.day - 1);
     while (active.contains(d)) {
       streak++;
@@ -51,7 +52,7 @@ class Stats {
   }
 
   final Library lib;
-  int read = 0, listen = 0, streak = 0, finishedThisMonth = 0;
+  int read = 0, listen = 0, streak = 0, finishedThisMonth = 0, daysThisWeek = 0;
   late final List<DayStat> days;
   final formats = <String, FormatStat>{};
   final books = <String, int>{};
