@@ -261,6 +261,16 @@ mixin Pixels<W extends StatefulWidget> on FxControl<W> {
   /// The time in steps of the [rate] at which the picture is drawn, for its key and for all that moves in it.
   double beat(double t, [double rate = 30]) => (t * rate + .001).floor() / rate;
 
+  /// Moves what is drawn after it by less than a device pixel, so that every art pixel covers whole ones.
+  /// [size] is that of the painter, which stands in the middle of its control.
+  void snap(Canvas c, Size size) {
+    final dpr = stage.dpr, all = box;
+    if (all == null) return;
+    final at = spot! + Offset(all.width - size.width, all.height - size.height) / 2;
+    double by(double v) => ((v * dpr).round() - v * dpr) / dpr;
+    c.translate(by(at.dx), by(at.dy));
+  }
+
   /// Shows [w] by [h] art pixels of [px] points at [at]. [draw] paints them smooth in the colours of the original, and
   /// is only asked when [key] is another one than last time. [as] tells several pictures of one control apart. With
   /// [crush] false the colours stay as they are painted.
@@ -287,11 +297,11 @@ mixin Pixels<W extends StatefulWidget> on FxControl<W> {
   }
 
   /// [text] in letters of whole art pixels, see [PixelWord]. The last ones are kept.
-  PixelWord word(String text, {double size = 12, FontWeight weight = FontWeight.w700, bool caps = false}) {
-    final key = (text, size, weight, caps), old = _words.remove(key);
+  PixelWord word(String text, {double size = 13, bool caps = false}) {
+    final key = (text, size, caps), old = _words.remove(key);
     if (old != null) return _words[key] = old;
     if (_words.length > 11) _words.remove(_words.keys.first)!.dispose();
-    return _words[key] = PixelWord(text, size: size, weight: weight, caps: caps);
+    return _words[key] = PixelWord(text, size: size, caps: caps);
   }
 }
 
@@ -302,10 +312,19 @@ final nearest = Paint()
   ..isAntiAlias = false;
 
 /// Reddit Sans drawn small. Each letter begins on a whole pixel and its soft edges are cut off, so the same letter always
-/// looks the same. About 11 is the least that can be read with marks over and under the letters.
+/// looks the same.
 class PixelWord {
-  PixelWord(String text, {double size = 12, FontWeight weight = FontWeight.w700, bool caps = false}) {
-    final style = TextStyle(fontFamily: 'Reddit Sans', fontFamilyFallback: const ['Atkinson Hyperlegible', 'Literata', ...T.letters], fontWeight: weight, fontSize: size, height: 1.5, color: const Color(0xFFFFFFFF));
+  /// The only sizes where every hole stays open, every mark stands free and all stems are as thick as each other, with
+  /// the weight that each needs for it.
+  static final cuts = {13.0: FontWeight.w600, 16.0: FontWeight.w500, 19.0: FontWeight.w600, 21.0: FontWeight.w700, 24.0: FontWeight.w600};
+
+  /// The one of [cuts] that is nearest to [size].
+  static double cut(double size, {double most = 24}) => cuts.keys.where((s) => s <= most).reduce((a, b) => (b - size).abs() < (a - size).abs() ? b : a);
+  static TextStyle style(double size) => TextStyle(fontFamily: 'Reddit Sans', fontFamilyFallback: const ['Atkinson Hyperlegible', 'Literata', ...T.letters], fontWeight: cuts[size], fontSize: size, height: 1.5, color: const Color(0xFFFFFFFF));
+
+  PixelWord(String text, {double size = 13, bool caps = false}) {
+    assert(cuts.containsKey(size), 'ask PixelWord.cut for a size');
+    final style = PixelWord.style(size);
     final letters = <(TextPainter, double)>[];
     var x = 0.0;
     for (final ch in (caps ? text.toUpperCase() : text).characters) {
@@ -339,7 +358,7 @@ class PixelWord {
         Paint()
           ..filterQuality = FilterQuality.none
           ..isAntiAlias = false
-          ..colorFilter = ColorFilter.matrix([0, 0, 0, 0, (a >> 16 & 255) * 1.0, 0, 0, 0, 0, (a >> 8 & 255) * 1.0, 0, 0, 0, 0, (a & 255) * 1.0, 0, 0, 0, 255, -255 * .51 * 255]));
+          ..colorFilter = ColorFilter.matrix([0, 0, 0, 0, (a >> 16 & 255) * 1.0, 0, 0, 0, 0, (a >> 8 & 255) * 1.0, 0, 0, 0, 0, (a & 255) * 1.0, 0, 0, 0, 255, -255 * .55 * 255]));
   }
 
   void dispose() => _image.dispose();

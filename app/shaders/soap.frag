@@ -50,7 +50,7 @@ float bell(float x) { return exp(-x * x); }
 // The reflection of a studio window on the curved film.
 float window(vec2 n, vec2 l) {
   float r = length(n);
-  return smoothstep(.40, .56, r) * smoothstep(.95, .82, r) * smoothstep(.56, .84, dot(n, l) / max(r, 1e-3));
+  return smoothstep(.34, .62, r) * smoothstep(.97, .80, r) * smoothstep(.40, .92, dot(n, l) / max(r, 1e-3));
 }
 
 void main() {
@@ -74,6 +74,9 @@ void main() {
       w /= max(1., length(w));
       vec4 mm = vec4(low, a.yz, max(a.x / low, .1));
       vec2 kk = s.zw;
+      // Its own slope, without a jump on its middle line, before it is mixed with that of another.
+      float deep = clamp(1. + e / low, 0., 1.);
+      w = mix(w, n * deep, smoothstep(1. - mm.w, 1., deep));
       float soft = min(18., low * .8), f = e / soft - dot(n, vec2(.05, .30)), j = clamp(.5 + f - shade, 0., 1.);
       shade = mix(f, shade, j) - .5 * j * (1. - j);
 
@@ -134,7 +137,7 @@ void main() {
 
   // Surface normal: a pillow inside, the true edge direction at the rim.
   float bead = exp(-max(gone, 0.) * .30), rho = clamp(1. + d / m.x, 0., 1.);
-  vec2 n = mix(v, g * rho, smoothstep(1. - m.w, 1., rho)) - away * bead * .9;
+  vec2 n = mix(v, g * rho, smoothstep(max(.55, 1. - m.w), 1., rho)) - away * bead * .9;
 
   // The film flows: it is turned and wound up, then one noise pushes the next along its level lines.
   vec2 q = p - uFlow.xy;

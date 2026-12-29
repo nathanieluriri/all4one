@@ -38,6 +38,7 @@ class _Plan {
   final int w, x0, x1, top;
   final List<String> says, done;
   late final int line, h;
+  Size get box => Size((w + 4) * px, (h + 8) * px);
   late final sky = Sky(w, h);
   late final rows = capsuleRows(w + 4, h + 4), hole = capsuleRows(w + 4, h + 4, inset: 2);
 }
@@ -163,11 +164,12 @@ class _PixelRavenState extends State<PixelRaven> with FxControl, Pixels {
     // A short word stands on the hill beside the branch, a longer one below it.
     if (fits(d.label) && fits(done)) return _Plan(px, w, [d.label], [done], face, 54, w - 41, 25);
     final room = (w - 37 - 16).toDouble();
-    return _Plan(px, w, wrapped(d.label, face, room), wrapped(done, face, room), face, 11, w - 41, 32);
+    return _Plan(px, w, wrapped(d.label, face, room, most: 4), wrapped(done, face, room, most: 4), face, 11, w - 41, 32);
   }
 
   void _paint(Canvas c, _Plan p, A4Colors a) {
     final px = p.px, w = p.w, h = p.h, settled = _sent && _since > .3, down = _down || settled, sky = p.sky;
+    snap(c, p.box);
     c.scale(px);
     capsule(c, p.rows, settled ? const Color(0xFF665A86) : const Color(0xFF26221C), shade: a.dark ? const Color(0xFF3A2D52) : const Color(0xFF14100E), down: down);
     c.translate(0, down ? 4 : 0);
@@ -217,7 +219,7 @@ class _PixelRavenState extends State<PixelRaven> with FxControl, Pixels {
                     onDown: (_) => _press(true),
                     onCancel: () => _press(false),
                     onUp: _go,
-                    child: staged(CustomPaint(size: Size((p.w + 4) * p.px, (p.h + 8) * p.px), painter: FxPainter((c, _) => _paint(c, p, a), frame))),
+                    child: staged(CustomPaint(size: p.box, painter: FxPainter((c, _) => _paint(c, p, a), frame))),
                   ),
                 ),
               ),

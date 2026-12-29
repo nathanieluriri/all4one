@@ -169,6 +169,10 @@ class FxStage {
   /// Goes up each time the clock stops, so that a pause can be told from a quick repeat.
   int rests = 0;
 
+  /// The seconds that really went by before this frame, also where `dt` was cut short. What is held counts these: a slow
+  /// device must not make anybody hold longer.
+  double passed = 0;
+
   /// Set while pictures or tests call [advance] themselves.
   bool manual = false;
 
@@ -260,7 +264,8 @@ class FxStage {
   }
 
   /// Moves everything on and answers whether it has to be called again.
-  bool advance(double dt) {
+  bool advance(double dt, {double? passed}) {
+    this.passed = passed ?? dt;
     now += dt;
     final due = [for (final e in _later) if (e.at <= now) e]..sort((a, b) => a.at.compareTo(b.at));
     _later = [for (final e in _later) if (e.at > now) e];
@@ -368,9 +373,9 @@ class _FxOverlayState extends State<FxOverlay> with SingleTickerProviderStateMix
       return _ticker.stop();
     }
     // After a late frame the drawings go on from where they were instead of jumping ahead.
-    final dt = min(.034, (now - _last).inMicroseconds / 1e6);
+    final passed = (now - _last).inMicroseconds / 1e6;
     _last = now;
-    if (stage.advance(dt)) return;
+    if (stage.advance(min(.034, passed), passed: passed)) return;
     stage
       ..running = false
       ..rests += 1;

@@ -48,6 +48,7 @@ class _Plan {
   final List<String> lines;
   final bool below;
   late final int line, h;
+  Size get box => Size((w + 4) * px, (h + 4) * px);
 }
 
 class _PixelSageState extends State<PixelSage> with FxControl, Pixels {
@@ -160,6 +161,7 @@ class _PixelSageState extends State<PixelSage> with FxControl, Pixels {
 
   void _paint(Canvas c, _Plan p) {
     final w = p.w, h = p.h, old = _turn < .5 && _from != null, dark = _turn < 1 && (old || _act != Doing.failed) ? 1 - (_turn * 2 - 1).abs() : 0.0, still = !lively || _still;
+    snap(c, p.box);
     c.scale(p.px);
     void put(Rect r, int color) => c.drawRect(r, flat(Color(color))..isAntiAlias = false);
     // A plain frame, because it is no button.
@@ -217,7 +219,7 @@ class _PixelSageState extends State<PixelSage> with FxControl, Pixels {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, room) {
         final p = _lay(context, room.maxWidth.isFinite ? room.maxWidth : 306), part = d.part == null ? null : '${(clamp01(d.part!) * 100).floor()}%';
         _wide = p.w + 4;
-        final face = SizedBox(width: (p.w + 4) * p.px, height: (p.h + 4) * p.px, child: CustomPaint(painter: FxPainter((c, _) => _paint(c, p), frame)));
+        final face = SizedBox.fromSize(size: p.box, child: CustomPaint(painter: FxPainter((c, _) => _paint(c, p), frame)));
         return Center(
           widthFactor: 1,
           heightFactor: 1,

@@ -15,7 +15,7 @@ final soapHoldButton = Control(
     (toy) => HoldData(t('motion.film.holdClear'), () => toy.count++, icon: A4Icons.history, done: t('motion.film.cleared'), role: toy.role),
     acts: [...tap(.05, hold: .55), ...tap(1.2, hold: 1.4)],
     shots: const [0, .2, .4, .6, .7, .95, 1.5, 1.8, 2.1, 2.35, 2.45, 2.5, 2.56, 2.65, 2.85, 3.4],
-    size: const Size(300, 300),
+    size: const Size(300, 460),
   ),
 );
 
@@ -55,7 +55,7 @@ class _SoapHoldButtonState extends State<SoapHoldButton> with FxControl, Soapy {
     _t += dt;
     final was = _charge;
     if (_held) {
-      _charge = min(1, _charge + dt / max(.2, d.seconds * (_alone ? 2 : 1)));
+      _charge = min(1, _charge + stage.passed / max(.2, d.seconds * (_alone ? 2 : 1)));
       if ((was * 8).floor() != (_charge * 8).floor()) Haptic.tick();
       flow += dt * (.4 + _charge * 1.4);
       if (_charge > .68) _ball.hit(1.1 * _charge * dt * 14, _t * 5);
@@ -80,7 +80,8 @@ class _SoapHoldButtonState extends State<SoapHoldButton> with FxControl, Soapy {
   double get _most {
     final y = spot?.dy ?? 300, h = box?.height ?? 54, up = y - stage.safe.top, low = stage.size.height - stage.safe.bottom - y - h;
     _down = up < 120 && low > up;
-    return min(60.0, max(20.0, ((_down ? low : up) - 14) / 2.15)) * (.55 + .45 * stage.strength.size) * min(1, ((box?.width ?? 200) - 20) / 120);
+    // With room for it, it gets wider than the button.
+    return min(((box?.width ?? 200) * .53).clamp(40, 116) * (.6 + .4 * stage.strength.size), max(20, ((_down ? low : up) - 14) / 1.95));
   }
 
   /// Where it is and how large when [p] of the time is over.
@@ -272,7 +273,7 @@ class _SoapHoldButtonState extends State<SoapHoldButton> with FxControl, Soapy {
             maintainState: true,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (done || _done && d.done == null) ...[RepaintBoundary(child: CustomPaint(size: const Size(20, 16), painter: _Tick(this, color))), const SizedBox(width: 9)] else if (d.icon != null) ...[A4Icon(d.icon!, size: 20, color: color), const SizedBox(width: 9)],
-              Flexible(child: Text(say, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: T.titleM.copyWith(color: color, fontWeight: FontWeight.w700))),
+              Flexible(child: Text(say, maxLines: 4, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: T.titleM.copyWith(color: color, fontWeight: FontWeight.w700))),
             ]),
           ),
       ]),

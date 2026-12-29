@@ -100,7 +100,7 @@ class _PixelHoardState extends State<PixelHoard> with FxControl, Pixels {
       _sulk = 0;
     }
     if (_held) {
-      _h = min(1, _h + dt / max(.2, d.seconds * (_alone ? 2 : 1)));
+      _h = min(1, _h + stage.passed / max(.2, d.seconds * (_alone ? 2 : 1)));
       if ((was * 8).floor() != (_h * 8).floor()) Haptic.tick();
       if (_again && _h >= .16) {
         _again = false;
@@ -248,6 +248,7 @@ class _PixelHoardState extends State<PixelHoard> with FxControl, Pixels {
   }
 
   void _paint(Canvas c, _Plan p, A4Colors a) {
+    snap(c, p.box);
     final px = p.px, shake = _done && _ta < .16 && lively ? Offset(((_ta * 60).floor().isOdd ? 1 : -1) * stage.strength.size, 2) : Offset.zero;
     c
       ..save()
@@ -255,9 +256,9 @@ class _PixelHoardState extends State<PixelHoard> with FxControl, Pixels {
       ..translate(shake.dx, shake.dy);
     c.drawImage(small(p.w, p.h + 6, ('paper', p.titles.isEmpty, p.button), (s) => paper(s, p.w, p.h, dark: a.dark, sealed: p.titles.isNotEmpty), as: 'paper', crush: false), Offset.zero, nearest);
     for (final (i, t) in p.titles.indexed) {
-      word(t, size: p.size).draw(c, Offset(p.tx.toDouble(), 7.0 + i * p.line - p.size * .1), const Color(0xFF26221C));
+      word(t, size: p.size).draw(c, Offset(p.tx.toDouble(), 7.0 + i * p.line - (p.size * .1).roundToDouble()), const Color(0xFF26221C));
     }
-    if (p.more != null) word(p.more!, size: p.size).draw(c, Offset(p.tx.toDouble(), 7.0 + p.titles.length * p.line - p.size * .1), const Color(0xFF6A5232));
+    if (p.more != null) word(p.more!, size: p.size).draw(c, Offset(p.tx.toDouble(), 7.0 + p.titles.length * p.line - (p.size * .1).roundToDouble()), const Color(0xFF6A5232));
     if (_grown > 0) {
       _scorch(c, p);
     } else if (_held) {

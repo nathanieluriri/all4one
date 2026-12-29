@@ -296,7 +296,16 @@ class _SoapSliderState extends State<SoapSlider> with FxControl, Soapy {
       onDecrease: on ? () => _nudge(-1) : null,
       child: FocusableActionDetector(
         enabled: on,
-        shortcuts: const {SingleActivator(LogicalKeyboardKey.arrowRight): _Nudge(1), SingleActivator(LogicalKeyboardKey.arrowLeft): _Nudge(-1)},
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.arrowRight): _Nudge(1),
+          SingleActivator(LogicalKeyboardKey.arrowUp): _Nudge(1),
+          SingleActivator(LogicalKeyboardKey.arrowLeft): _Nudge(-1),
+          SingleActivator(LogicalKeyboardKey.arrowDown): _Nudge(-1),
+          SingleActivator(LogicalKeyboardKey.pageUp): _Nudge(3),
+          SingleActivator(LogicalKeyboardKey.pageDown): _Nudge(-3),
+          SingleActivator(LogicalKeyboardKey.home): _Nudge(-9999),
+          SingleActivator(LogicalKeyboardKey.end): _Nudge(9999),
+        },
         actions: {_Nudge: CallbackAction<_Nudge>(onInvoke: (i) => _nudge(i.by))},
         mouseCursor: on ? SystemMouseCursors.click : MouseCursor.defer,
         onShowFocusHighlight: (v) => setState(() => _ring = v),
