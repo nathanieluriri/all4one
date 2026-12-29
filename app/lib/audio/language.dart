@@ -1,3 +1,4 @@
+import '../data/lang.dart';
 /// The languages that Worldwide speaks.
 const worldLanguages = {
   'en', 'ko', 'ja', 'ar', 'bg', 'cs', 'da', 'de', 'el', 'es', 'et', 'fi', 'fr', 'hi', 'hr', 'hu', 'id', 'it', 'lt', 'lv', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi', //
@@ -13,7 +14,8 @@ const _names = {
   'la': ('Latin', 'lat'), 'no': ('Norwegian', 'nor nob nno nb nn'), 'ca': ('Catalan', 'cat'), 'th': ('Thai', 'tha'), 'sr': ('Serbian', 'srp'), 'eo': ('Esperanto', 'epo'), 'ga': ('Irish', 'gle'), 'cy': ('Welsh', 'cym wel'), //
 };
 
-String languageName(String code) => _names[code]?.$1 ?? code;
+/// In the language of the app.
+String languageName(String code) => _names.containsKey(code) ? t('voice.language.$code') : code;
 
 /// The short code of what a book says its language is, like "en-GB", "fre" or
 /// "German". Null when it says nothing useful.

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show IconBtn;
 import '../kit.dart';
 import '../manga/small.dart' show freshWord;
@@ -16,7 +17,7 @@ final cartoonTooltip = Control(
     acts: tap(.05, hold: .75),
     shots: const [0, .56, .6, .64, .68, .74, .82, .95, 1.2, 1.6, 2.33, 2.37, 2.41],
     size: const Size(260, 230),
-    show: (context, toy) => IconBtn(A4Icons.bookmark, 'Bookmark this page', () {}, box: 48),
+    show: (context, toy) => IconBtn(A4Icons.bookmark, t('common.markPage'), () {}, box: 48),
   ),
 );
 

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart' show InputDecoration, TextField, TextSelectionTheme, TextSelectionThemeData;
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 import 'parts.dart';
@@ -13,7 +14,7 @@ final cockpitInput = Control(
   words: ['katakata', 'ryokai'],
   skins: [Skin<FieldData>(CockpitInput.new)],
   film: Film(
-    (toy) => FieldData(toy.text, hint: 'Name this phone', onSubmit: (_) => toy.count++, role: toy.role),
+    (toy) => FieldData(toy.text, hint: t('motion.film.namePhone'), onSubmit: (_) => toy.count++, role: toy.role),
     acts: [...tap(.05, x: .3, hold: .05), for (final (i, l) in 'Raven-7'.split('').indexed) (.5 + i * .14, (f) => f.type(l)), (1.9, (f) => f.enter())],
     shots: const [0, .13, .2, .4, .56, .7, 1, 1.5, 1.94, 2.02, 2.2, 2.45, 2.8, 3.3, 4.4],
     size: const Size(364, 190),

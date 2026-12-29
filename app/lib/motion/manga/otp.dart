@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, TextInputType;
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show InputDecoration, TextField;
 import '../kit.dart';
 
@@ -12,7 +13,7 @@ final mangaOtp = Control(
   words: ['ka', 'bachi', 'don'],
   skins: [Skin<PinData>(MangaOtp.new)],
   film: Film(
-    (toy) => PinData(toy.text.text, state: PinState.values[toy.index], label: 'Your PIN', onChanged: (v) {
+    (toy) => PinData(toy.text.text, state: PinState.values[toy.index], label: t('settings.privacy.pin'), onChanged: (v) {
       toy.text.text = v;
       toy.index = v == '4720' ? 2 : 0;
     }),

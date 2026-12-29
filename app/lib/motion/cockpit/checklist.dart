@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -9,8 +10,8 @@ final cockpitChecklist = Control(
   words: ['kachi', 'don'],
   skins: [Skin<StepsData>((d) => onlyPanel(CockpitChecklist(d)))],
   film: Film(
-    (toy) => StepsData(const ['Download the voice', 'Unpack it', 'Try the first sentence', 'Ready to read'], toy.count, role: toy.role),
-    acts: [for (final (i, t) in const [.1, .9, 1.7, 2.7].indexed) (t, (f) => f.toy.count = i + 1)],
+    (toy) => StepsData([t('motion.film.step1'), t('motion.film.step2'), t('motion.film.step3'), t('motion.film.step4')], toy.count, role: toy.role),
+    acts: [for (final (i, at) in const [.1, .9, 1.7, 2.7].indexed) (at, (f) => f.toy.count = i + 1)],
     pose: (toy) => toy.count = 2,
     shots: const [0, .12, .2, .32, .6, .96, 1.2, 1.8, 2.4, 2.72, 2.81, 2.92, 3.02, 3.3, 3.8, 4.5, 5.2],
     size: const Size(484, 330),

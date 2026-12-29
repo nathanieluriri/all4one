@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 
 import '../buddy/buddy.dart';
 import '../data/fmt.dart' as f;
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart' show Item;
 import '../data/settings.dart';
@@ -80,9 +81,9 @@ class Live {
     final hidden = settings.pinHash != null;
     await _call<void>('ready', {
       'id': book.id,
-      'title': hidden ? 'Your book is ready' : '${lib.titleOf(book).title} is ready',
-      'text': 'Tap to go on where you were',
-      'channel': 'Ready to listen',
+      'title': hidden ? t('live.readyHidden') : t('live.ready', {'book': lib.titleOf(book).title}),
+      'text': t('live.readyText'),
+      'channel': t('live.channel.ready'),
       'picture': hidden ? null : await artwork(lib.titleOf(book)),
       'colour': 0xFFF5A524.toSigned(32),
     });
@@ -91,7 +92,7 @@ class Live {
   /// One notification that something is ready or didn't work out. [text] is about a book.
   Future<void> tell(String title, String text) async {
     if (!canTell) return;
-    await _call<void>('ready', {'title': title, 'text': settings.pinHash != null ? '' : text, 'channel': 'Ready to listen', 'colour': 0xFFF5A524.toSigned(32)});
+    await _call<void>('ready', {'title': title, 'text': settings.pinHash != null ? '' : text, 'channel': t('live.channel.ready'), 'colour': 0xFFF5A524.toSigned(32)});
   }
 
   Species? get _buddy => settings.buddyOn ? speciesOf(settings.buddy) : null;
@@ -201,9 +202,9 @@ class Live {
     } else {
       parts.add(1000);
     }
-    final where = s is Player ? 'Chapter ${s.chapterIndex + 1} of ${s.chapters.length}' : s.line.isEmpty ? 'Reading to you' : s.line;
-    final title = s.heading, text = '$where · ${minutes < 2 ? 'a minute' : f.span(minutes * 60)} left';
-    final key = '$title|$text|${at ~/ 4}|${_buddy?.name}';
+    final where = s is Player ? t('live.chapter', {'n': s.chapterIndex + 1, 'all': s.chapters.length}) : s.line.isEmpty ? t('live.reading') : s.line;
+    final title = s.heading, text = '$where · ${minutes < 2 ? t('live.leftMinute') : t('live.left', {'time': f.span(minutes * 60)})}';
+    final key = '${Lang.code}|$title|$text|${at ~/ 4}|${_buddy?.name}';
     // Android drops the updates of an app that sends too many.
     final now = DateTime.now(), same = '$title|$where|${_buddy?.name}';
     if (_up && (key == _shown || same == _where && now.difference(_sent).inSeconds < 5)) return;
@@ -213,7 +214,7 @@ class Live {
     _up = true;
     final buddy = await _walker(), cover = await artwork(book);
     if (!_up) return;
-    await _call<void>('show', {'title': title, 'text': text, 'short': '$minutes min', 'parts': parts, 'at': at, 'buddy': buddy, 'cover': cover, 'colour': 0xFFF5A524.toSigned(32)});
+    await _call<void>('show', {'title': title, 'text': text, 'short': t('live.short', {'n': minutes}), 'channel': t('live.channel.walk'), 'parts': parts, 'at': at, 'buddy': buddy, 'cover': cover, 'colour': 0xFFF5A524.toSigned(32)});
   }
 
   Future<void> hide() async {
@@ -234,10 +235,11 @@ class Live {
     await _call<void>('nudge', {
       'minute': minute,
       'done': done,
-      'title': who == null ? 'Time to read' : '$who saved your place',
-      'text': book == null ? 'A few pages keep the habit going.' : '${book.title} · ${f.percent(book.progress)} read. A few pages keep the habit going.',
+      'title': who == null ? t('live.nudge.title') : t('live.nudge.buddy', {'buddy': who}),
+      'text': book == null ? t('live.nudge.text') : t('live.nudge.book', {'book': book.title, 'percent': f.percent(book.progress)}),
       'picture': book == null ? null : await banner(book),
       'icon': await _walker(),
+      'channel': t('live.channel.nudge'),
     });
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -12,7 +13,7 @@ final cockpitDial = Control(
   words: ['kachi', 'gogo', 'don'],
   skins: [Skin<AmountData>((d) => onlyPanel(CockpitDial(d)))],
   film: Film(
-    (toy) => AmountData(.5 + toy.value * 2.5, min: .5, max: 3, steps: 50, usual: 1, label: 'Speed', say: (v) => '${v.toStringAsFixed((v * 10 - (v * 10).round()).abs() < .01 ? 1 : 2)}x', onChanged: (v) => toy.value = (v - .5) / 2.5, role: toy.role),
+    (toy) => AmountData(.5 + toy.value * 2.5, min: .5, max: 3, steps: 50, usual: 1, label: t('motion.film.speed'), say: (v) => '${v.toStringAsFixed((v * 10 - (v * 10).round()).abs() < .01 ? 1 : 2)}x', onChanged: (v) => toy.value = (v - .5) / 2.5, role: toy.role),
     start: (toy) => toy.value = .2,
     pose: (toy) => toy.value = .4,
     acts: [..._turn(.1, 1.1, -160, -30), ..._turn(1.6, .9, -30, 24), ..._turn(4.6, .5, 24, -120)],

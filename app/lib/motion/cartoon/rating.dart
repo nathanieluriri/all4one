@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -11,7 +12,7 @@ final cartoonRating = Control(
   words: ['pon'],
   skins: [Skin<RateData>(CartoonRating.new)],
   film: Film(
-    (toy) => RateData(toy.index, (n) => toy.index = n, label: 'Stars', role: toy.role),
+    (toy) => RateData(toy.index, (n) => toy.index = n, label: t('motion.stars'), role: toy.role),
     start: (toy) => toy.index = 1,
     pose: (toy) => toy.index = 3,
     acts: [...tap(.05, x: .9, hold: .1), ...tap(2.4, x: .3, hold: .08)],
@@ -188,7 +189,7 @@ class _CartoonRatingState extends State<CartoonRating> with FxControl, Painted {
             onEnter: on ? (_) => _hold(n) : null,
             onExit: on ? (_) => _hold(0) : null,
             child: Touch(
-              label: n == 1 ? '1 star' : '$n stars', selected: d.stars == n, radius: 20, //
+              label: t('motion.starsOf', {'n': n}), selected: d.stars == n, radius: 20, //
               onTap: on ? () => _pick(n == d.stars ? 0 : n) : null,
               onDown: (_) => _hold(n), onUp: (_) => _hold(0), onCancel: () => _hold(0),
               child: SizedBox(width: _cell, height: _high * u),
@@ -220,8 +221,8 @@ class _CartoonRatingState extends State<CartoonRating> with FxControl, Painted {
       return Semantics(
         container: true,
         explicitChildNodes: true,
-        label: d.label ?? 'Stars',
-        value: '${d.stars} of 5',
+        label: d.label ?? t('motion.stars'),
+        value: t('motion.ofFive', {'n': d.stars}),
         // On something narrower than five fingers it gets smaller as a whole.
         child: FittedBox(
           fit: BoxFit.scaleDown,

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 import 'parts.dart';
@@ -12,8 +13,8 @@ final cockpitAlert = Control(
   skins: [Skin<AlarmData>(CockpitAlert.new)],
   film: Film(
     (toy) => toy.count == 0
-        ? AlarmData('Storage nearly full', 'About 200 MB are left on this device.', action: 'Free some space', onAction: () {}, close: () => toy.count++, role: toy.role)
-        : AlarmData('This file is damaged', 'Dracula stops in chapter 9. The rest of it can’t be read.', action: 'Choose another file', onAction: () {}, close: () => toy.count++),
+        ? AlarmData(t('motion.film.nearlyFull'), t('motion.film.nearlyFullBody'), action: t('wait.freeSpace'), onAction: () {}, close: () => toy.count++, role: toy.role)
+        : AlarmData(t('motion.film.damaged'), t('motion.film.damagedBody'), action: t('motion.film.anotherFile'), onAction: () {}, close: () => toy.count++),
     acts: [...tap(1.45, x: .55, y: .465, hold: .1), ...tap(4.6, x: .55, y: .465, hold: .1)],
     shots: const [0, .12, .3, .8, 1.52, 1.6, 1.68, 1.85, 2.15, 2.6, 3, 3.3, 4.4, 4.8, 5.1, 5.3],
     size: const Size(364, 350),
@@ -175,7 +176,7 @@ class _CockpitAlertState extends State<CockpitAlert> with FxControl, Painted, Cl
   void _okay(Canvas c, Rect r) {
     if (_bar > .02) lit(c, r, Color.lerp(const Color(0xFFFFFFFF), role.light, _bar)!, round: .3);
     final s = r.height * .24, x = r.center.dx, y = r.center.dy;
-    letter(c, 'OK', Offset(x + s * 1.5, y) & Size.zero, size: r.height * .5, room: Size(r.width * .4, r.height), color: const Color(0xFF2B2622), style: Deck.sign, least: 4);
+    letter(c, t('motion.ok'), Offset(x + s * 1.5, y) & Size.zero, size: r.height * .5, room: Size(r.width * .4, r.height), color: const Color(0xFF2B2622), style: Deck.sign, least: 4);
     c.drawPath(
         Path()
           ..moveTo(x - s * 3.4, y)
@@ -274,7 +275,7 @@ class _CockpitAlertState extends State<CockpitAlert> with FxControl, Painted, Cl
               top: bar,
               height: max(44, panel.height * .27),
               child: Touch(
-                label: 'Close',
+                label: t('common.close'),
                 radius: 10,
                 ring: const Color(0xFFFFFFFF),
                 onTap: _close,

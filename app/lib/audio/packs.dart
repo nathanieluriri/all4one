@@ -10,13 +10,14 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/fmt.dart' as fmt;
+import '../data/lang.dart';
 import '../formats/unpack.dart';
 import '../platform/work.dart';
 
 /// A model that is downloaded once and then works offline.
 class Pack {
-  const Pack(this.id, this.name, this.url, this.bytes, this.sum, this.files, {this.others = const []});
-  final String id, name, url;
+  const Pack(this.id, this._name, this.url, this.bytes, this.sum, this.files, {this.others = const []});
+  final String id, _name, url;
   final int bytes;
 
   /// The SHA-256 of the download.
@@ -29,44 +30,47 @@ class Pack {
   /// may hold another build of the same voices.
   final List<Pack> others;
 
+  String get name => _own('name') ?? _name;
+
   /// In the middle of a sentence.
-  String get what => name.endsWith('voices') ? name : name.toLowerCase();
+  String get what => _own('mid') ?? _name;
 
   /// By itself, as in "Quick is ready".
-  String get brief => name.replaceFirst(' voices', '');
+  String get brief => _own('brief') ?? _name.replaceFirst(' voices', '');
+  String? _own(String form) => _name.startsWith('voice.') ? t('$_name.$form') : null;
 
   static const _from = 'https://github.com/k2-fsa/sherpa-onnx/releases/download', _ours = 'https://github.com/nathanieluriri/all4one/releases/download/voices-1';
 
   /// Kitten nano 0.8. The copy upstream is the same model, not made smaller, and
   /// has no word list: the app brings one.
-  static const quick = Pack('kitten', 'Quick voices', '$_ours/quick.tar.bz2', 19305606, 'c44da086d67179c3e4fb3acc4a6cce3a9d0106a8fca093ed655ad83fdc0fa16b',
+  static const quick = Pack('kitten', 'voice.pack.quick', '$_ours/quick.tar.bz2', 19305606, 'c44da086d67179c3e4fb3acc4a6cce3a9d0106a8fca093ed655ad83fdc0fa16b',
       ['model.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'LICENSE', 'NOTICE.txt'],
       others: [
-        Pack('kitten', 'Quick voices', '$_from/tts-models/kitten-nano-en-v0_8-fp32.tar.bz2', 63815222, '16092117bfe591ddcd58d078e1454603b8e1caea46f85653b2c2efae76bd883e', ['model.fp32.onnx', 'voices.bin', 'tokens.txt', 'LICENSE']),
+        Pack('kitten', 'voice.pack.quick', '$_from/tts-models/kitten-nano-en-v0_8-fp32.tar.bz2', 63815222, '16092117bfe591ddcd58d078e1454603b8e1caea46f85653b2c2efae76bd883e', ['model.fp32.onnx', 'voices.bin', 'tokens.txt', 'LICENSE']),
       ]);
 
   static const _kokoro = 'kokoro-int8-multi-lang-v1_0.tar.bz2', _kokoroSum = '986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7';
   static const _kokoroFiles = ['model.int8.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE'];
 
   /// Kokoro 82M with every English voice, reduced to 8-bit numbers.
-  static const naturalPhone = Pack('kokoro', 'Natural voices', '$_from/tts-models/$_kokoro', 132371493, _kokoroSum, _kokoroFiles);
+  static const naturalPhone = Pack('kokoro', 'voice.pack.natural', '$_from/tts-models/$_kokoro', 132371493, _kokoroSum, _kokoroFiles);
 
   /// The same, about twice as fast on a computer, for more memory.
-  static const naturalComputer = Pack('kokoro', 'Natural voices', '$_ours/natural.tar.bz2', 112089886, 'c86b1b689429433838c250543c0b84d6bcb37761d4bd39824bf6892df9e5f8c9',
+  static const naturalComputer = Pack('kokoro', 'voice.pack.natural', '$_ours/natural.tar.bz2', 112089886, 'c86b1b689429433838c250543c0b84d6bcb37761d4bd39824bf6892df9e5f8c9',
       ['model.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE', 'NOTICE.txt'],
       others: [naturalPhone]);
   static final voices = Platform.isAndroid ? naturalPhone : naturalComputer;
 
   /// Supertonic 3, which speaks 31 languages.
-  static const world = Pack('supertonic', 'Worldwide voices', '$_from/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2', 128774318, '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427',
+  static const world = Pack('supertonic', 'voice.pack.world', '$_from/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2', 128774318, '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427',
       ['duration_predictor.int8.onnx', 'text_encoder.int8.onnx', 'vector_estimator.int8.onnx', 'vocoder.int8.onnx', 'tts.json', 'unicode_indexer.bin', 'voice.bin']);
 
   /// A small English speech recogniser that also says when each word was said.
-  static const ears = Pack('zipformer-en', 'Word matching', '$_from/asr-models/sherpa-onnx-zipformer-small-en-2023-06-26.tar.bz2', 112232184, 'c8bff1091c26c49731cddbcd60ef18061142ea11523df1b73bf1b14451b9c15e',
+  static const ears = Pack('zipformer-en', 'voice.pack.ears', '$_from/asr-models/sherpa-onnx-zipformer-small-en-2023-06-26.tar.bz2', 112232184, 'c8bff1091c26c49731cddbcd60ef18061142ea11523df1b73bf1b14451b9c15e',
       ['encoder-epoch-99-avg-1.int8.onnx', 'decoder-epoch-99-avg-1.int8.onnx', 'joiner-epoch-99-avg-1.int8.onnx', 'tokens.txt']);
 
   /// Adds capital letters and punctuation to what the recogniser heard.
-  static const points = Pack('punct-en', 'Punctuation', '$_from/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2', 30667839, '9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d',
+  static const points = Pack('punct-en', 'voice.pack.points', '$_from/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2', 30667839, '9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d',
       ['model.int8.onnx', 'bpe.vocab']);
 
   static final all = [quick, voices, world, ears, points];
@@ -109,7 +113,7 @@ class PackStore extends ChangeNotifier {
   void Function(Pack k, bool ok)? onEnd;
 
   final _state = <String, PackState>{};
-  final _errors = <String, (String, bool)>{};
+  final _errors = <String, (String Function(), bool)>{};
   final _cancelled = <String>{}, _late = <String>{}, _nudged = <String>{};
   final _ready = <String>{};
   final _begun = <String, Stopwatch>{};
@@ -221,7 +225,7 @@ class PackStore extends ChangeNotifier {
   static bool _lacks(int status) => status == HttpStatus.notFound || status == HttpStatus.gone;
 
   PackState? progress(Pack k) => _state[k.id];
-  String? error(Pack k) => _errors[k.id]?.$1;
+  String? error(Pack k) => _errors[k.id]?.$1();
 
   /// Whether another try may well end better than the last one.
   bool worthRetry(Pack k) => _errors[k.id]?.$2 ?? false;
@@ -324,7 +328,7 @@ class PackStore extends ChangeNotifier {
     notifyListeners();
     var ok = false;
     try {
-      return ok = await Work.run('Getting ${k.what}', (progress) async {
+      return ok = await Work.run(() => t('voice.pack.getting', {'pack': k.what}), (progress) async {
         void tell() {
           if (_state[k.id] case final s?) progress(s.whole, packLine(offer(k), s));
         }
@@ -351,7 +355,7 @@ class PackStore extends ChangeNotifier {
   Future<bool> _get(Pack k) async {
     final want = _want(k), places = _places(k);
     var place = _gone[k.id] ?? 0;
-    (String, bool) Function()? say;
+    (String Function(), bool) Function()? say;
     String? left;
     try {
       await Directory(root).create(recursive: true);
@@ -389,20 +393,20 @@ class PackStore extends ChangeNotifier {
       left = '0';
       if (_late.contains(k.id)) {
         left = '1';
-        say = () => ('Android stopped the download after a long time. It goes on when you open the app.', true);
+        say = () => (() => t('voice.pack.late'), true);
       }
     } on _Damaged {
       _gone.remove(k.id);
-      say = () => ('The file arrived damaged, two times. Another network may help.', true);
+      say = () => (() => t('voice.pack.damaged'), true);
     } on _Missing {
       _gone.remove(k.id);
-      say = () => ('The file isn\'t there any more. A newer version of all4one may know where to find it.', false);
+      say = () => (() => t('voice.pack.missing'), false);
     } on _Full catch (e) {
       say = () => (_full(e.need, e.size), false);
     } on FileSystemException catch (e) {
       debugPrint('pack ${k.id}: $e');
       final full = const {28, 112, 122}.contains(e.osError?.errorCode), size = offer(k).bytes;
-      say = () => full ? (_full(size * 3, size), false) : ('The file couldn\'t be saved on this device.', true);
+      say = () => full ? (_full(size * 3, size), false) : (() => t('voice.pack.notSaved'), true);
     } finally {
       await _drop(_new(k));
       try {
@@ -437,7 +441,7 @@ class PackStore extends ChangeNotifier {
   String? refuse(List<Pack> all) {
     final need = needs(all), room = free(root);
     if (room == null || room + _sum(_spare({for (final k in all) k.id})) >= need) return null;
-    return _full(need, [for (final k in all) if (!ready(k)) offer(k).bytes].fold(0, (a, b) => a + b));
+    return _full(need, [for (final k in all) if (!ready(k)) offer(k).bytes].fold(0, (a, b) => a + b))();
   }
 
   /// Sees to it that [need] bytes fit. What was kept of other downloads goes first.
@@ -451,10 +455,9 @@ class PackStore extends ChangeNotifier {
     }
   }
 
-  String _full(int need, int size) {
+  String Function() _full(int need, int size) {
     final room = free(root), short = room == null || room >= need ? null : need - room;
-    return 'There isn\'t enough space. It needs ${fmt.bytes(need)} free: the download is ${fmt.bytes(size)}, and grows when it is put in place. '
-        '${short == null ? 'Free some space' : 'There is ${fmt.bytes(room!)}, so free ${fmt.bytes(short)} more'}, then try again.';
+    return () => t(short == null ? 'voice.pack.full' : 'voice.pack.fullBy', {'need': fmt.bytes(need), 'size': fmt.bytes(size), 'room': fmt.bytes(room ?? 0), 'more': fmt.bytes(short ?? 0)});
   }
 
   void _stopped(Pack k) {
@@ -665,26 +668,21 @@ Future<Map<String, String>> sumsOf(String dir, List<String> names) => Isolate.ru
     });
 
 /// "14.6 MB of 29.2 MB"
-String gotOf(int got, int all) => '${fmt.bytes(got, fine: true)} of ${fmt.bytes(all, fine: true)}';
+String gotOf(int got, int all) => t('voice.pack.gotOf', {'got': fmt.bytes(got, fine: true), 'all': fmt.bytes(all, fine: true)});
 
 /// What a download is doing, in a few words.
 String packLine(Pack k, PackState s) {
   final got = gotOf((k.bytes * s.part).round(), k.bytes), all = '${(s.whole * 100).floor()}%';
   return switch (s.step) {
-    PackStep.starting => s.again ? 'It arrived damaged, getting it again' : 'Starting',
+    PackStep.starting => t(s.again ? 'voice.pack.again' : 'voice.pack.starting'),
     PackStep.waiting => '${holdLines[s.hold]!}${s.part > 0 && s.hold != Hold.signIn ? ' · $got' : ''}',
-    PackStep.downloading => '${s.again ? 'It arrived damaged, getting it again · ' : ''}$got',
-    PackStep.checking => 'Making sure it arrived whole · $all',
-    PackStep.unpacking => 'Putting it in place · $all',
+    PackStep.downloading => [if (s.again) t('voice.pack.again'), got].join(' · '),
+    PackStep.checking => '${t('voice.pack.checking')} · $all',
+    PackStep.unpacking => '${t('voice.pack.placing')} · $all',
   };
 }
 
-const holdLines = {
-  Hold.lost: 'Waiting for the connection',
-  Hold.off: 'Waiting for a network',
-  Hold.busy: 'The server is busy, trying again soon',
-  Hold.signIn: 'This network may want you to sign in first. Open any web page, then come back.',
-};
+Map<Hold, String> get holdLines => {for (final h in Hold.values) h: t('voice.pack.hold.${h.name}')};
 
 class _Damaged implements Exception {
   _Damaged(this.why);

@@ -3,20 +3,29 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart' show InputDecoration, TextField;
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
+
+String _story() => t('motion.film.story');
+
+/// Puts [now] into the field. With [slip] its second letter is there twice.
+void _write(Finger f, Characters now, {bool slip = false}) {
+  final head = '${now.take(2)}${slip ? now.skip(1).take(1) : ''}';
+  f.toy.text.value = slip ? TextEditingValue(text: '$head${now.skip(2)}', selection: TextSelection.collapsed(offset: head.length)) : TextEditingValue(text: '$now', selection: TextSelection.collapsed(offset: '$now'.length));
+}
 
 final cartoonInput = Control(
   Style.cartoon,
   'input',
   skins: [Skin<FieldData>(CartoonInput.new)],
   film: Film(
-    (toy) => FieldData(toy.text, hint: 'Type something', role: toy.role),
+    (toy) => FieldData(toy.text, hint: t('motion.film.type'), role: toy.role),
     acts: [
       ...tap(.05, x: .6, hold: .05),
-      for (final (i, l) in 'Once upon'.split('').indexed) (.6 + i * .13, (f) => f.type(l)),
-      for (var i = 0; i < 3; i++) (2.6 + i * .14, (f) => f.toy.text.value = TextEditingValue(text: 'Once upon'.substring(0, 8 - i), selection: TextSelection.collapsed(offset: 8 - i))),
-      (3.3, (f) => f.toy.text.selection = const TextSelection.collapsed(offset: 2)), (3.6, (f) => f.toy.text.value = const TextEditingValue(text: 'Onnce u', selection: TextSelection.collapsed(offset: 3))),
+      ...typing(.6, 9, _story),
+      for (var i = 0; i < 3; i++) (2.6 + i * .14, (f) => _write(f, _story().characters.skipLast(1 + i))),
+      (3.3, (f) => f.toy.text.selection = const TextSelection.collapsed(offset: 2)), (3.6, (f) => _write(f, _story().characters.skipLast(3), slip: true)),
     ],
     shots: const [0, .14, .2, .3, .64, .72, 1, 1.4, 1.9, 2.4, 2.64, 2.9, 3.36, 3.5, 3.66, 3.9, 5],
     size: const Size(300, 170),

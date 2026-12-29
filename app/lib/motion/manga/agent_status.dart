@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaAgentStatus = Control(
@@ -9,8 +10,8 @@ final mangaAgentStatus = Control(
   skins: [Skin<WorkData>(MangaAgentStatus.new)],
   film: Film(
     (toy) {
-      const says = ['Ready', 'Thinking', 'Looking it up', 'Reading', 'Writing it down', 'Which chapter?', 'Done', 'That went wrong'];
-      return WorkData(Work.values[toy.index], says[toy.index], part: toy.index == 3 ? toy.value : null, role: toy.role);
+      final now = Work.values[toy.index];
+      return WorkData(now, t('motion.film.agent.${now.name}'), part: toy.index == 3 ? toy.value : null, role: toy.role);
     },
     acts: [
       for (final (i, t) in const [.05, 1.15, 2.05, 3.05, 3.95, 4.75, 5.75].indexed) (t, (f) => f.toy.index = i + 1),

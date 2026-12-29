@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart' show InputDecoration, TextField;
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaInput = Control(
@@ -10,8 +11,8 @@ final mangaInput = Control(
   'input',
   skins: [Skin<FieldData>(MangaInput.new)],
   film: Film(
-    (toy) => FieldData(toy.text, hint: 'Type something', role: toy.role),
-    acts: [...tap(.05, x: .6, hold: .05), for (final (i, l) in 'reading'.split('').indexed) (.55 + i * .13, (f) => f.type(l))],
+    (toy) => FieldData(toy.text, hint: t('motion.film.type'), role: toy.role),
+    acts: [...tap(.05, x: .6, hold: .05), ...typing(.55, 7, () => t('motion.film.typed'))],
     shots: const [0, .12, .16, .22, .3, .45, .58, .7, .9, 1.1, 1.4, 1.9],
     size: const Size(290, 150),
     width: 240,

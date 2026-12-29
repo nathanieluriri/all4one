@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaDial = Control(
@@ -11,7 +12,7 @@ final mangaDial = Control(
   words: ['byun', 'buon', 'dododo'],
   skins: [Skin<AmountData>(MangaDial.new)],
   film: Film(
-    (toy) => AmountData(.5 + toy.value * 2.5, min: .5, max: 3, steps: 50, usual: 1, label: 'Speed', say: (v) => '${v.toStringAsFixed((v * 10 - (v * 10).round()).abs() < .01 ? 1 : 2)}x', onChanged: (v) => toy.value = (v - .5) / 2.5, role: toy.role),
+    (toy) => AmountData(.5 + toy.value * 2.5, min: .5, max: 3, steps: 50, usual: 1, label: t('motion.film.speed'), say: (v) => '${v.toStringAsFixed((v * 10 - (v * 10).round()).abs() < .01 ? 1 : 2)}x', onChanged: (v) => toy.value = (v - .5) / 2.5, role: toy.role),
     start: (toy) => toy.value = .2,
     acts: [...tap(.05, x: .62, y: .141, hold: .07), ...tap(.85, x: .806, y: .296, hold: .07), ...drag(1.6, .22, (.806, .296), (.811, .758))],
     shots: const [0, .08, .12, .2, .9, .96, 1.05, 1.3, 1.76, 1.82, 1.9, 2.02, 2.2, 3.6],

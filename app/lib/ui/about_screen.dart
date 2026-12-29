@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../data/lang.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'nook.dart';
@@ -14,19 +15,19 @@ class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
   @override
   Widget build(BuildContext context) => SettingsPage(
-    'About',
+    t('about.title'),
     (context, _) => [
       const SizedBox(height: 20),
       const Center(child: Nook(scale: .55)),
       const SizedBox(height: 4),
       Text(
-        'Version $appVersion',
+        t('about.version', {'version': appVersion}),
         textAlign: TextAlign.center,
         style: T.bodyS.copyWith(color: context.c.text2),
       ),
       const SizedBox(height: 28),
-      const A4Row('Every book you own, in one place', icon: A4Icons.libraryBig, sub: 'Books, comics, papers and audiobooks. Files stay on this device.'),
-      A4Row('Licences', icon: A4Icons.fileText, sub: 'Fonts, icons and the open-source parts inside', chevron: true, onTap: () => goTo(const LicencesScreen())),
+      A4Row(t('about.line'), icon: A4Icons.libraryBig, sub: t('about.lineSub')),
+      A4Row(t('about.licences'), icon: A4Icons.fileText, sub: t('about.licencesSub'), chevron: true, onTap: () => goTo(const LicencesScreen())),
     ],
   );
 }
@@ -77,7 +78,7 @@ class _LicencesScreenState extends State<LicencesScreen> {
   Widget build(BuildContext context) => FutureBuilder(
     future: _list,
     builder: (context, f) => A4Page(
-      bar: const TopBar('Licences'),
+      bar: TopBar(t('about.licences')),
       children: [
         for (final (name, text) in f.data ?? const <(String, String)>[])
           A4Row(
@@ -133,36 +134,36 @@ class HelpScreen extends StatelessWidget {
       ),
     );
     return A4Page(
-      bar: const TopBar('Help'),
+      bar: TopBar(t('about.help')),
       children: [
         qa(
-          'How do I add books?',
-          desk ? 'Drop files or folders anywhere in the window, or use Add files. They are copied, so the originals stay where they are.' : 'Tap + in Library, or the three dots for a whole folder. You can also share a file to all4one, or open it with all4one from your files app.',
+          t('about.add'),
+          t(desk ? 'about.addAnswer.wide' : 'about.addAnswer.phone'),
         ),
-        qa('Why won\'t a book open?', 'Books bought from Kindle, Audible or Adobe stores are locked. Only files without DRM can be opened here.'),
+        qa(t('about.locked'), t('about.lockedAnswer')),
         qa(
-          'How do I read and listen in the same book?',
-          'Add the ebook and the audiobook. When title and author match they are linked for you. Otherwise hold the book in Library, open its page, tap the three dots there and choose Link an audiobook.',
+          t('about.both'),
+          t('about.bothAnswer'),
         ),
-        qa('How do I put books in a tab?', '${desk ? 'Right-click or long-press' : 'Long-press'} a book, pick more if you like, then use the folder button.'),
-        qa('How do I save a sentence?', 'Select it while you read, then pick a colour. Add a note, look a word up or copy it from the same bar.'),
-        qa('Where are my notes?', 'Tap Saved while you read, or the three dots on the page about the book. Export saves them as Markdown or CSV.'),
+        qa(t('about.tabs'), t(desk ? 'about.tabsAnswer.wide' : 'about.tabsAnswer.phone')),
+        qa(t('about.save'), t('about.saveAnswer')),
+        qa(t('about.notes'), t('about.notesAnswer')),
         if (desk) ...[
-          const Heading('KEYS'),
-          key('Right, Space, Page Down', 'Next page'),
-          key('Left, Page Up', 'Previous page'),
-          key('Home, End', 'Start or end of the book'),
-          key('T', 'Contents'),
-          key('B', 'Bookmark this page'),
-          key('Ctrl + F', 'Search'),
-          key('Ctrl + plus or minus', 'Bigger or smaller text'),
-          key('F11', 'Full screen'),
-          key('Space in the player', 'Play or pause'),
-          key('Left, Right in the player', 'Skip back or forward'),
-          key('Up, Down in the player', 'Faster or slower'),
-          key('Ctrl + O', 'Add files'),
-          key('Ctrl + 1 to 4', 'Library, History, Stats, More'),
-          key('Esc', 'Back'),
+          Heading(t('about.keys.heading')),
+          key(t('about.keys.next'), t('about.keys.nextDoes')),
+          key(t('about.keys.back'), t('about.keys.backDoes')),
+          key(t('about.keys.ends'), t('about.keys.endsDoes')),
+          key('T', t('about.keys.contentsDoes')),
+          key('B', t('common.markPage')),
+          key(t('about.keys.search'), t('about.keys.searchDoes')),
+          key(t('about.keys.size'), t('about.keys.sizeDoes')),
+          key('F11', t('about.keys.fullDoes')),
+          key(t('about.keys.play'), t('about.keys.playDoes')),
+          key(t('about.keys.skip'), t('about.keys.skipDoes')),
+          key(t('about.keys.speed'), t('about.keys.speedDoes')),
+          key(t('about.keys.open'), t('settings.library.addFiles')),
+          key(t('about.keys.pages'), t('about.keys.pagesDoes')),
+          key(t('about.keys.esc'), t('common.back')),
         ],
       ],
     );

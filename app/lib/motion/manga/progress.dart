@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaProgress = Control(
@@ -8,7 +9,7 @@ final mangaProgress = Control(
   words: ['gogo', 'don'],
   skins: [Skin<ProgressData>(MangaProgress.new)],
   film: Film(
-    (toy) => ProgressData(toy.value, label: 'Making speech', done: 'Ready', height: 30, role: toy.role == FxRole.read ? FxRole.read : toy.role),
+    (toy) => ProgressData(toy.value, label: t('motion.film.speech'), done: t('motion.film.ready'), height: 30, role: toy.role == FxRole.read ? FxRole.read : toy.role),
     acts: run(0, 6, 0, 1),
     pose: (toy) => toy.value = .62,
     shots: const [.6, 1.6, 2.8, 4.2, 5.6, 6.35, 6.5, 6.7, 7, 7.6],

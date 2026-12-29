@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import '../manga/beside.dart' show Beside;
 import '../routes.dart';
@@ -354,17 +355,17 @@ class _Page extends StatelessWidget {
     void open(Offset at) {
       final box = context.findRenderObject()! as RenderBox, over = Navigator.of(context, rootNavigator: true).overlay!.context.findRenderObject()!;
       Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: soapMenu, from: box.localToGlobal(at, ancestor: over) & Size.zero, role: role, items: [
-        MenuItem('Contents', A4Icons.list, () {}),
-        MenuItem('Search', A4Icons.search, () {}),
-        MenuItem('Appearance', A4Icons.sun, () {}),
-        MenuItem('Listen from here', A4Icons.headphones, () {}),
-        MenuItem('Bookmark', A4Icons.bookmark, () {}),
+        MenuItem(t('motion.film.contents'), A4Icons.list, () {}),
+        MenuItem(t('motion.film.find'), A4Icons.search, () {}),
+        MenuItem(t('settings.appearance.title'), A4Icons.sun, () {}),
+        MenuItem(t('narration.fromHere'), A4Icons.headphones, () {}),
+        MenuItem(t('motion.film.bookmark'), A4Icons.bookmark, () {}),
       ]));
     }
 
     return Semantics(
       button: true,
-      label: 'Quick menu',
+      label: t('motion.place.readerMenu'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapUp: (e) => open(e.localPosition),

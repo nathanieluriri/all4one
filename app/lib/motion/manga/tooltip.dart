@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show IconBtn;
 import '../kit.dart';
 import 'small.dart';
@@ -15,7 +16,7 @@ final mangaTooltip = Control(
     acts: tap(.05, hold: .75),
     shots: const [0, .58, .62, .66, .72, .82, 1, 1.3, 2.33, 2.4],
     size: const Size(300, 300),
-    show: (context, toy) => IconBtn(A4Icons.bookmark, 'Bookmark this page', () {}, box: 48),
+    show: (context, toy) => IconBtn(A4Icons.bookmark, t('common.markPage'), () {}, box: 48),
   ),
 );
 

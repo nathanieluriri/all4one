@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
-import '../audio/speech.dart' show Why;
+import '../audio/speech.dart' show Speech, Why;
 import '../data/fmt.dart' as f;
+import '../data/lang.dart';
 import '../motion/manga/reel_draw.dart' show StillReel;
 import '../motion/stage.dart' show Calm;
 import '../motion/style.dart' show Motion;
@@ -151,20 +152,16 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
     _measure();
     final c = context.c, n = app.narrator, speech = n.speech, fits = SpeechWait.fits(context), big = _shown && fits, v = big ? _curve.value : 0.0, waits = speech.waiting || speech.telling;
     final state = n.problem != null
-        ? 'STOPPED'
+        ? t('narration.state.stopped')
         : _over
-            ? _early ? 'STARTING' : 'READY'
+            ? t(_early ? 'narration.state.starting' : 'narration.state.ready')
             : waits
                 ? big
-                    ? speech.why == Why.dry
-                        ? 'CATCHING UP'
-                        : 'GETTING READY'
+                    ? t(speech.why == Why.dry ? 'narration.state.catchingUp' : 'narration.state.getting')
                     : speech.waiting
-                        ? 'GETTING READY · ${readyLine(speech).toUpperCase()}'
-                        : 'GETTING READY'
-                : !n.playing
-                    ? 'PAUSED'
-                    : 'NARRATING · ON DEVICE';
+                        ? _howFar(speech)
+                        : t('narration.state.getting')
+                : t(n.playing ? 'narration.state.narrating' : 'narration.state.paused');
     final size = MediaQuery.sizeOf(context), g = grow(context), all = min(720.0, size.width), high = max(40.0, 36 * g);
     // On its side a phone has no room for two lines here.
     final low = SpeechWait.low(context), one = big && low && g > 1.1, line = one ? high + (max(40.0, 22 * g) - high) * v : high, head = 12 + line;
@@ -190,13 +187,13 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
           ]),
         ),
         if (speech.waiting && !big) ...[
-          if (speech.canStartNow) Calm(child: A4Chip('Start now', on: true, listen: true, onTap: n.startNow)),
-          if (fits) IconBtn(A4Icons.maximize, 'Show how far it is', () => waitFolded.value = false, size: 18, box: 40, color: c.text2),
+          if (speech.canStartNow) Calm(child: A4Chip(t('wait.startNow'), on: true, listen: true, onTap: n.startNow)),
+          if (fits) IconBtn(A4Icons.maximize, t('narration.show'), () => waitFolded.value = false, size: 18, box: 40, color: c.text2),
         ],
         if (!bare) SizedBox(width: narrow ? 8 : 12),
         if (!bare) Tap(
           radius: 14,
-          label: 'Voice, ${n.voice?.name ?? ''}',
+          label: t('narration.voice', {'voice': n.voice?.name ?? ''}),
           onTap: () => openSheet<void>(context, (_) => VoiceSheet(onStop: widget.onStop), tall: true),
           child: Ink(
             height: 28,
@@ -213,7 +210,7 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
           ),
         ),
         if (!bare && (!big || all / g >= 300)) ...[SizedBox(width: narrow ? 8 : 12), SpeedPill(n.speed, () => openSheet<void>(context, (_) => const NarrationSpeed()), small: true)],
-        if (big && v == 1 && !_over) IconBtn(A4Icons.chevronDown, 'Make this small', () => waitFolded.value = true, size: 22, box: 40, color: c.text2) else SizedBox(width: 40 * v),
+        if (big && v == 1 && !_over) IconBtn(A4Icons.chevronDown, t('narration.fold'), () => waitFolded.value = true, size: 22, box: 40, color: c.text2) else SizedBox(width: 40 * v),
       ]),
     );
     final transport = SizedBox(
@@ -224,10 +221,10 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             _Sleep(n.sleepLabel),
-            IconBtn(A4Icons.skipBack, 'Last sentence', n.back, color: c.text),
-            IconBtn(n.playing ? A4Icons.pause : A4Icons.play, n.playing ? 'Pause' : 'Read aloud', n.toggle, size: 26, box: 60, color: A4Colors.night.inverse, back: c.listen),
-            IconBtn(A4Icons.skipForward, 'Next sentence', n.forward, color: c.text),
-            IconBtn(A4Icons.bookmark, widget.marked ? 'Take the bookmark off' : 'Bookmark this page', widget.onMark, filled: widget.marked, color: widget.marked ? c.accent : c.text2),
+            IconBtn(A4Icons.skipBack, t('narration.back'), n.back, color: c.text),
+            IconBtn(n.playing ? A4Icons.pause : A4Icons.play, t(n.playing ? 'common.pause' : 'narration.readAloud'), n.toggle, size: 26, box: 60, color: A4Colors.night.inverse, back: c.listen),
+            IconBtn(A4Icons.skipForward, t('narration.next'), n.forward, color: c.text),
+            IconBtn(A4Icons.bookmark, t(widget.marked ? 'common.unmarkPage' : 'common.markPage'), widget.onMark, filled: widget.marked, color: widget.marked ? c.accent : c.text2),
           ]),
         ),
         const SizedBox(height: 12),
@@ -280,6 +277,11 @@ class _NarrationBarState extends State<NarrationBar> with SingleTickerProviderSt
   }
 }
 
+String _howFar(Speech s) {
+  final whole = s.goalMs % 60000 == 0, ready = f.timer(min(s.readyMs, s.goalMs));
+  return whole ? t('narration.state.gettingOf', {'ready': ready, 'n': s.goalMs ~/ 60000}) : t('narration.state.gettingShort', {'ready': ready, 'goal': f.timer(s.goalMs)});
+}
+
 /// Shows the upper part of [child], as much of it as [part] says. What stands out above it is not cut.
 class _Fold extends StatelessWidget {
   const _Fold(this.part, {required this.child});
@@ -328,8 +330,8 @@ class VoiceAway extends StatelessWidget {
         listenable: app.narrator,
         builder: (context, _) => Calm(
           child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-            A4Button('Back to the voice', onBack, icon: A4Icons.headphones, look: Look.listen),
-            if (!app.narrator.holds) A4Button('Listen from here', onHere, icon: A4Icons.play, look: Look.listenTonal),
+            A4Button(t('narration.backToVoice'), onBack, icon: A4Icons.headphones, look: Look.listen),
+            if (!app.narrator.holds) A4Button(t('narration.fromHere'), onHere, icon: A4Icons.play, look: Look.listenTonal),
           ]),
         ),
       );
@@ -341,7 +343,7 @@ class _Sleep extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconBtn(
         A4Icons.timer,
-        label == null ? 'Sleep timer' : 'Sleep timer, $label',
+        label == null ? t('narration.sleep.title') : t('narration.sleep.now', {'left': label!}),
         () => openSheet<void>(context, (_) => SleepSheet(value: app.narrator.sleep, onPick: app.narrator.setSleep)),
         color: label == null ? context.c.text2 : context.c.listenText,
       );
@@ -355,10 +357,10 @@ class NarrationSpeed extends StatelessWidget {
         builder: (context, _) {
           final n = app.narrator;
           return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-            SheetTitle('Speed', trailing: Text(f.speed(n.speed), style: T.titleL.copyWith(color: context.c.listenText))),
+            SheetTitle(t('narration.speed'), trailing: Text(f.speed(n.speed), style: T.titleL.copyWith(color: context.c.listenText))),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: A4Slider(value: n.speed, min: .5, max: 2.5, steps: 40, listen: true, label: 'Speed', say: f.speed, onChanged: n.setSpeed),
+              child: A4Slider(value: n.speed, min: .5, max: 2.5, steps: 40, listen: true, label: t('narration.speed'), say: f.speed, onChanged: n.setSpeed),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),

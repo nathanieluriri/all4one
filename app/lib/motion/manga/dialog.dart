@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show A4Button;
 import '../kit.dart';
 import '../routes.dart';
@@ -16,7 +17,7 @@ final Control mangaDialog = Control(
     acts: [...tap(.05, hold: .05), ...tap(1.6, x: 1.32, y: 1.72, hold: .05)],
     shots: const [0, .12, .17, .21, .24, .28, .34, .42, .55, .9, 1.68, 1.74, 1.82, 1.94, 2.06],
     size: const Size(400, 400),
-    show: (context, toy) => Opener('Delete a book', (context, _) => Navigator.of(context, rootNavigator: true).push(SkinDialogRoute<void>(context: context, skin: mangaDialog, role: toy.role, card: (_) => A4Theme(colors: context.c, child: const _Sample())))),
+    show: (context, toy) => Opener(t('motion.film.deleteBook'), (context, _) => Navigator.of(context, rootNavigator: true).push(SkinDialogRoute<void>(context: context, skin: mangaDialog, role: toy.role, card: (_) => A4Theme(colors: context.c, child: const _Sample())))),
   ),
 );
 
@@ -26,14 +27,14 @@ class _Sample extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 12, 12),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Delete Frankenstein?', style: T.titleL.copyWith(color: context.c.text)),
+          Text(t('motion.film.deleteAsk'), style: T.titleL.copyWith(color: context.c.text)),
           const SizedBox(height: 12),
-          Text('The copy in this app goes. Your own file stays where it was.', style: T.bodyM.copyWith(color: context.c.text2)),
+          Text(t('motion.film.deleteBody'), style: T.bodyM.copyWith(color: context.c.text2)),
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerRight,
             child: Wrap(children: [
-              for (final s in const ['Cancel', 'Delete']) A4Button(s, () => Navigator.pop(context), look: s == 'Delete' ? Look.danger : Look.text),
+              for (final (s, look) in const [('cancel', Look.text), ('delete', Look.danger)]) A4Button(t('common.$s'), () => Navigator.pop(context), look: look),
             ]),
           ),
         ]),

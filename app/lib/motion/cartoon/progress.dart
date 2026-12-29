@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -9,7 +10,7 @@ final cartoonProgress = Control(
   words: ['phew'],
   skins: [Skin<ProgressData>(CartoonProgress.new)],
   film: Film(
-    (toy) => ProgressData(toy.value, label: 'Making speech', note: toy.value < 1 ? 'Two books to go' : null, done: 'Ready', height: 30, role: toy.role),
+    (toy) => ProgressData(toy.value, label: t('motion.film.speech'), note: toy.value < 1 ? t('motion.film.twoToGo') : null, done: t('motion.film.ready'), height: 30, role: toy.role),
     acts: run(0, 3.4, 0, 1),
     pose: (toy) => toy.value = .62,
     shots: const [0, .5, 1, 1.8, 2.6, 3.2, 3.5, 3.58, 3.68, 3.8, 4.1, 4.7, 5, 6],

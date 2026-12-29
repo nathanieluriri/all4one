@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
 import '../reader/document.dart';
@@ -11,6 +12,8 @@ import 'voices.dart';
 /// Who reads a book. [offerWorld] when Worldwide would read it properly and isn't
 /// here, and [note] when the voice doesn't speak the language of the book.
 typedef Choice = ({Voice? voice, String lang, bool offerWorld, String? note});
+
+String wrongLanguage(Voice v, String lang) => t('voice.wrongLanguage', {'voice': v.name, 'language': languageName(lang)});
 
 /// Decides which voice reads what.
 class VoiceChoice {
@@ -63,7 +66,7 @@ class VoiceChoice {
       voice: own,
       lang: lang,
       offerWorld: spoken,
-      note: own == null || spoken ? null : '${own.name} doesn\'t speak ${languageName(lang)}, so some words will sound wrong.',
+      note: own == null || spoken ? null : wrongLanguage(own, lang),
     );
   }
 

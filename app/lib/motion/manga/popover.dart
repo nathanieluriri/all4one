@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import '../routes.dart';
 import 'beside.dart';
@@ -19,7 +20,7 @@ final Control mangaPopover = Control(
     most: 100,
     show: (context, toy) => Align(
       alignment: const Alignment(0, -.5),
-      child: Opener('Actions', (context, from) => Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: mangaPopover, from: from, role: toy.role, items: [MenuItem('Bookmark', A4Icons.bookmark, () {}), MenuItem('Share a quote', A4Icons.share, () {}), MenuItem('Sleep timer', A4Icons.moon, () {})]))),
+      child: Opener(t('motion.film.actions'), (context, from) => Navigator.of(context, rootNavigator: true).push(SkinMenuRoute(context: context, skin: mangaPopover, from: from, role: toy.role, items: [MenuItem(t('motion.film.bookmark'), A4Icons.bookmark, () {}), MenuItem(t('motion.film.share'), A4Icons.share, () {}), MenuItem(t('narration.sleep.title'), A4Icons.moon, () {})]))),
     ),
   ),
 );

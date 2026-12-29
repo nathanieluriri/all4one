@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'small.dart';
 
@@ -8,7 +9,7 @@ final mangaTabs = Control(
   'tabs',
   skins: [Skin<ChoiceData>(MangaTabs.new)],
   film: Film(
-    (toy) => ChoiceData(const [Option('Library', icon: A4Icons.libraryBig), Option('History', icon: A4Icons.history), Option('Stats', icon: A4Icons.chartLine), Option('More', icon: A4Icons.ellipsis)], toy.index, (i) => toy.index = i, role: toy.role),
+    (toy) => ChoiceData([Option(t('motion.film.library'), icon: A4Icons.libraryBig), Option(t('motion.film.history'), icon: A4Icons.history), Option(t('motion.film.stats'), icon: A4Icons.chartLine), Option(t('motion.film.more'), icon: A4Icons.ellipsis)], toy.index, (i) => toy.index = i, role: toy.role),
     acts: tap(.05, x: .62, hold: .07),
     shots: const [0, .14, .18, .22, .27, .33, .4, .5, .7, 1.1],
     size: const Size(330, 170),

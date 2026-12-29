@@ -5,6 +5,7 @@ import 'dart:math';
 import '../audio/speech.dart';
 import '../audio/voices.dart';
 import '../data/fmt.dart' as f;
+import '../data/lang.dart';
 import '../motion/data.dart' show ProgressData, WaitData;
 import '../motion/fx.dart';
 import '../motion/manga/progress.dart' show StormCloud;
@@ -25,35 +26,42 @@ final waitFolded = ValueNotifier(false);
 final _bold = T.titleS.copyWith(fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()]), _soft = _bold.copyWith(fontWeight: FontWeight.w500);
 
 /// "6:40 of 10 min ready"
-String readyLine(Speech s) => '${f.timer(min(s.readyMs, s.goalMs))}${_ofGoal(s.goalMs)}';
-String _ofGoal(int goal) => ' of ${goal % 60000 == 0 ? '${goal ~/ 60000} min' : f.timer(goal)} ready';
+String readyLine(Speech s) => t('wait.ready', {'ready': f.timer(min(s.readyMs, s.goalMs)), 'goal': _goal(s.goalMs)});
+String _goal(int goal) => goal % 60000 == 0 ? t('voice.time.bare.minutes', {'n': goal ~/ 60000}) : f.timer(goal);
 
-String leftLine(Speech s) {
-  if (s.fitting != null) return '';
-  final l = s.left;
-  return l == null ? 'Warming up' : '${about(l)} left';
+/// What stands before and after the time in that line. [short] leaves the last word out.
+(String, String) _ofGoal(int goal, {bool short = false}) {
+  final all = t(short ? 'wait.readyShort' : 'wait.ready', {'goal': _goal(goal)}).split('{ready}');
+  return (all.first, all.last);
 }
 
-/// Every form that line can take in one wait, so that the numbers beside it never have to make room for a longer one.
-const _lefts = ['Warming up', 'a few seconds left', 'about 50 s left', 'about a minute left', 'about 1½ min left', 'Starting'];
+/// How many words there is room for beside the numbers.
+enum _Room { all, brief, least }
 
-/// What a voice that is slower than the reading says before the wait.
-String? slowLine(Speech s) {
+String _left(Duration? d, [_Room room = _Room.all]) {
+  if (d == null) return room == _Room.least ? '' : t('wait.warmingUp');
+  if (room == _Room.all) return t('wait.left', {'time': about(d)});
+  return room == _Room.least || soon(d) ? about(d, Say.short) : t('wait.left', {'time': about(d, Say.short)});
+}
+
+/// The longest forms that line can take in one wait, so that the numbers beside it never have to make room for one of them.
+List<String> _lefts(_Room room) => [for (final s in const [null, 3, 50, 60, 90]) _left(s == null ? null : Duration(seconds: s), room), if (room != _Room.least) t('wait.starting')];
+
+/// What a voice that is slower than the reading says before the wait. With [quick] also that Quick never stops.
+String? slowLine(Speech s, {bool quick = false}) {
   final lasts = s.lasts(s.goalMs);
   if (lasts == null || s.toTheEnd) return null;
-  return '${s.voice?.name ?? 'This voice'} gets ready slower than it reads. After this wait you can listen for ${about(lasts)}, then it has to wait again.';
+  return t(quick ? 'wait.slowQuick' : 'wait.slow', {'voice': s.voice?.name ?? t('wait.thisVoice'), 'time': about(lasts)});
 }
 
 bool _offersQuick(Speech s) => slowLine(s) != null && s.voice?.engine != Engine.quick && !(s.rateOf(Engine.quick) != null && s.rateOf(Engine.quick)! < s.speed);
 
-/// The same for where one line has to be enough, the longest first.
+/// The same for where one line has to be enough, the one with the most words first.
 List<String> slowLines(Speech s) {
-  final lasts = s.lasts(s.goalMs), name = s.voice?.name ?? 'This voice';
+  final lasts = s.lasts(s.goalMs);
   if (lasts == null || s.toTheEnd || s.fitting != null) return const [];
-  final long = about(lasts).replaceFirst('about ', '');
-  return _offersQuick(s)
-      ? ['$name is slow here and stops again after $long. Quick never stops.', '$name is slow here. Quick never stops.', 'Slow here. Quick never stops.', 'Quick is faster']
-      : ['$name is slow here. After this wait it reads for $long, then waits again.', '$name is slow here and stops again after $long.', 'It stops again after $long', '$name is slow here'];
+  final of = {'voice': s.voice?.name ?? t('wait.thisVoice'), 'time': about(lasts, Say.bare)};
+  return [for (final k in _offersQuick(s) ? const ['quickStops', 'quickSlow', 'quickShort', 'quickFaster'] : const ['waitsAgain', 'stopsAgain', 'stopsShort', 'slow']) t('wait.line.$k', of)];
 }
 
 double _along(BuildContext context, String text, TextStyle style, [double most = 9]) =>
@@ -110,7 +118,7 @@ class _SpeechWaitState extends State<SpeechWait> {
     final c = context.c, n = app.narrator, s = n.speech, set = app.settings, stuck = n.problem, over = widget.over, early = over && widget.early;
     final low = SpeechWait.low(context), wide = SpeechWait.wide(context);
     final slow = over || stuck != null || s.fitting != null ? null : slowLine(s), offer = slow != null && _offersQuick(s);
-    final slowText = low ? null : offer ? '$slow Quick never stops.' : slow;
+    final slowText = low ? null : offer ? slowLine(s, quick: true) : slow;
     final (ready, goal) = widget.had ?? (s.readyMs, s.goalMs);
 
     // How much room there is, and what has to go when it is too little.
@@ -120,12 +128,16 @@ class _SpeechWaitState extends State<SpeechWait> {
     double lines(String text, TextStyle style, double width) => (TextPainter(text: TextSpan(text: text, style: font.merge(style)), textDirection: TextDirection.ltr, textScaler: scaler)..layout(maxWidth: width)).height;
     double along(String text, TextStyle style, [double most = 9]) => _along(context, text, font.merge(style), most);
 
-    final first = s.fitting == null ? null : 'Fitting the voice to this $device';
-    final of = _ofGoal(goal), numbers = along(f.timer(goal), _bold) + along(of, _soft), shorter = along(' ready', _soft);
-    final lefts = first == null ? _lefts : const [''];
-    double widest(String Function(String) say) => lefts.map((l) => along(say(l), T.bodyM.copyWith(fontWeight: FontWeight.w500))).reduce(max) + 14;
-    final main = first == null ? numbers : along(first, _bold);
-    var oneRow = main + widest((l) => l) <= column, bare = main > column, words = _same;
+    var first = s.fitting == null ? null : tHere('voice.fitting');
+    if (first != null && along(first, _bold) * .85 > column) first = t('voice.fittingShort');
+    double numbers({bool short = false}) {
+      final (before, after) = _ofGoal(goal, short: short);
+      return along(before, _soft) + along(f.timer(goal), _bold) + along(after, _soft);
+    }
+
+    double widest(_Room room) => (first == null ? _lefts(room) : const ['']).map((l) => along(l, T.bodyM.copyWith(fontWeight: FontWeight.w500))).reduce(max) + 14;
+    final main = first == null ? numbers() : along(first, _bold);
+    var oneRow = main + widest(_Room.all) <= column, bare = main > column, words = _Room.all;
     final room = size.height - pad.top - 94 - pad.bottom - widget.head - 4 * scaler.scale(set.readerSize) * max(2, set.readerLine);
     final tight = !wide && room < 250 && slow != null;
     final slowStyle = tight ? T.bodyS : T.bodyM;
@@ -139,9 +151,9 @@ class _SpeechWaitState extends State<SpeechWait> {
     // Fewer words for the numbers, if that gets them onto one line.
     void brief() {
       if (oneRow || !told) return;
-      for (final (less, say) in [(false, _brief), (true, _same), (true, _brief), (false, _briefest), (true, _briefest)]) {
-        if (main - (less ? shorter : 0) + widest(say) > column) continue;
-        (oneRow, bare, words) = (true, less, say);
+      for (final (less, room) in const [(false, _Room.brief), (true, _Room.all), (true, _Room.brief), (false, _Room.least), (true, _Room.least)]) {
+        if ((less ? numbers(short: true) : main) + widest(room) > column) continue;
+        (oneRow, bare, words) = (true, less, room);
         return;
       }
     }
@@ -155,7 +167,7 @@ class _SpeechWaitState extends State<SpeechWait> {
       stage = min(stage, room - fixed());
       if (stage < 60) stage = 0;
     }
-    final left = words(early ? 'Starting' : over ? 'Ready' : leftLine(s));
+    final left = over ? (early ? (words == _Room.least ? '' : t('wait.starting')) : t('wait.done')) : _left(s.left, words);
 
     final buddy = set.buddyOn && buddyOpen(set.buddy) ? set.buddy : null;
     final data = WaitData(
@@ -164,7 +176,7 @@ class _SpeechWaitState extends State<SpeechWait> {
       goal: goal / 1000,
       rate: s.rate,
       made: s.count,
-      coming: s.coming.isEmpty && !s.toTheEnd ? _trying : s.coming,
+      coming: s.coming.isEmpty && !s.toTheEnd ? [for (final k in _trying) t('wait.trying.$k')] : s.coming,
       buddy: buddy,
       over: over,
       small: widget.small || early,
@@ -181,7 +193,7 @@ class _SpeechWaitState extends State<SpeechWait> {
       if (stuck != null)
         Semantics(liveRegion: true, child: Text(stuck, style: T.titleM.copyWith(color: c.text)))
       else
-        _Told(ExcludeSemantics(child: _Progress(key: _numbers, part: data.value!, ready: ready, goal: goal, least: s.canStartNow ? min(ready, soonest) : 0, first: first, of: bare ? of.replaceFirst(' ready', '') : of, left: told ? left : null, oneRow: oneRow, over: over))),
+        _Told(ExcludeSemantics(child: _Progress(key: _numbers, part: data.value!, ready: ready, goal: goal, least: s.canStartNow ? min(ready, soonest) : 0, first: first, around: _ofGoal(goal, short: bare), left: told ? left : null, oneRow: oneRow, over: over))),
       if (tip) ...[const SizedBox(height: 4), _Tips(key: _tips, over: over, early: early, buddy: buddy, width: column)],
       if (slowText != null)
         tight
@@ -216,39 +228,35 @@ class _SpeechWaitState extends State<SpeechWait> {
     return need <= most ? body : ConstrainedBox(constraints: BoxConstraints(maxHeight: most), child: SingleChildScrollView(child: body));
   }
 
-  static String _same(String l) => l;
-  static String _brief(String l) => l.replaceFirst('about ', '').replaceFirst('a minute', '1 min').replaceFirst('a few seconds left', 'soon');
-  static String _briefest(String l) => _brief(l).replaceFirst(' left', '').replaceFirst('Warming up', '').replaceFirst('Starting', '');
-
   /// What the reel gets to wind while the voice only tries itself out.
-  static const _trying = ['One, two, three.', 'Hello, hello!', 'La, la, la.', 'One, two, three, four.'];
+  static const _trying = ['oneTwoThree', 'hello', 'laLaLa', 'oneTwoThreeFour'];
 
   /// What helps when nothing more can be made, the best first.
   List<(String, VoidCallback)> _ways(BuildContext context, String stuck) {
-    final again = ('Try again', () => unawaited(app.narrator.play())), voice = ('Choose a voice', () => unawaited(openSheet<void>(context, (_) => VoiceSheet(onStop: widget.onStop), tall: true)));
-    if (app.narrator.speech.broken != null) return [('Get it again', () => unawaited(mendVoice(context))), voice];
-    if (stuck == noRoom) return [('Free some space', () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const StorageSettings()))), again];
+    final again = (t('common.tryAgain'), () => unawaited(app.narrator.play())), voice = (t('wait.chooseVoice'), () => unawaited(openSheet<void>(context, (_) => VoiceSheet(onStop: widget.onStop), tall: true)));
+    if (app.narrator.speech.broken != null) return [(t('wait.getAgain'), () => unawaited(mendVoice(context))), voice];
+    if (stuck == noRoom) return [(t('wait.freeSpace'), () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const StorageSettings()))), again];
     return [voice, again];
   }
 
   Widget _buttons(BuildContext context, double width, double Function(String, TextStyle, double) along, {required bool offer, required String? stuck}) {
     final c = context.c, n = app.narrator, s = n.speech, over = widget.over;
-    double wide(String t, [double most = 1.3, FontWeight? weight]) => along(t, T.labelL.copyWith(fontWeight: weight), most) + 50;
+    double wide(String l, [double most = 1.3, FontWeight? weight]) => along(l, T.labelL.copyWith(fontWeight: weight), most) + 50;
     if (stuck != null) {
       final [(first, go), (other, go2)] = _ways(context, stuck);
       final most = [1.3, 1.15, 1.0].where((m) => wide(first, m, FontWeight.w700) + wide(other, m) + 8 <= width).firstOrNull;
       final both = [A4Button(first, go, look: Look.listen, expand: most == null), A4Button(other, go2, look: Look.listenTonal, expand: most == null)];
       return MediaQuery.withClampedTextScaling(maxScaleFactor: most ?? 1.3, child: most == null ? Column(spacing: 8, children: both) : Row(spacing: 8, children: both));
     }
-    const first = 'Start now', other = 'Tell me when it\'s ready';
-    double needs(double most) => wide(first, most, FontWeight.w700) + (offer ? wide('Use Quick', most) + 8 : 0) + 8;
+    final first = t('wait.startNow'), other = t('wait.tellMe'), quick = t('wait.useQuick');
+    double needs(double most) => wide(first, most, FontWeight.w700) + (offer ? wide(quick, most) + 8 : 0) + 8;
     final both = needs(1.3) + wide(other) <= width, most = both ? 1.3 : [1.3, 1.15].firstWhere((m) => needs(m) + 44 <= width, orElse: () => 1);
     Future<void> tell() async {
       n.tellMe();
       if (app.live.canTell && !await app.live.askToTell()) {
-        showNote('Notifications are off, so you\'ll see it here in the app');
+        showNote(t('wait.notesOff'));
       } else {
-        showNote('It gets ready while you do something else');
+        showNote(t('wait.meanwhile'));
       }
     }
 
@@ -256,7 +264,7 @@ class _SpeechWaitState extends State<SpeechWait> {
       maxScaleFactor: most,
       child: Row(spacing: 8, children: [
         A4Button(first, over || !s.canStartNow ? null : n.startNow, look: Look.listen),
-        if (offer) Flexible(child: A4Button('Use Quick', () => useQuick(context), look: Look.listenTonal)),
+        if (offer) Flexible(child: A4Button(quick, () => useQuick(context), look: Look.listenTonal)),
         if (both)
           Flexible(child: A4Button(other, over ? null : tell, look: Look.listenTonal, expand: width < 420 && !offer))
         else
@@ -268,7 +276,7 @@ class _SpeechWaitState extends State<SpeechWait> {
 
 /// The bar with its ten marks and the smoke at its tip, and the numbers, which count up instead of jumping.
 class _Progress extends StatefulWidget {
-  const _Progress({super.key, required this.part, required this.ready, required this.goal, required this.least, required this.first, required this.of, required this.left, required this.oneRow, required this.over});
+  const _Progress({super.key, required this.part, required this.ready, required this.goal, required this.least, required this.first, required this.around, required this.left, required this.oneRow, required this.over});
   final double part;
 
   /// It never shows less than [least], which other parts of the panel go by already.
@@ -276,7 +284,7 @@ class _Progress extends StatefulWidget {
 
   /// Said in place of the numbers.
   final String? first, left;
-  final String of;
+  final (String, String) around;
   final bool oneRow, over;
   @override
   State<_Progress> createState() => _ProgressState();
@@ -366,13 +374,13 @@ class _ProgressState extends State<_Progress> with FxControl {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
+    final c = context.c, soft = _soft.copyWith(color: c.text2);
     final numbers = widget.first != null
         ? Text(widget.first!, maxLines: 1, style: _bold.copyWith(color: c.text))
         : ValueListenableBuilder(
             valueListenable: _sec,
             builder: (_, sec, _) => Text.rich(
-              TextSpan(text: f.timer(sec * 1000), children: [TextSpan(text: widget.of, style: _soft.copyWith(color: c.text2))]),
+              TextSpan(children: [TextSpan(text: widget.around.$1, style: soft), TextSpan(text: f.timer(sec * 1000)), TextSpan(text: widget.around.$2, style: soft)]),
               maxLines: 1,
               style: _bold.copyWith(color: c.text),
             ),
@@ -423,40 +431,40 @@ class _TipsState extends State<_Tips> {
     final s = app.narrator.speech, name = widget.buddy == null ? null : buddyNames[widget.buddy];
     bool fits(String l) => _along(context, l, DefaultTextStyle.of(context).style.merge(T.bodyM)) <= widget.width;
     String one(List<String> l) => l.firstWhere(fits, orElse: () => l.last);
-    if (widget.over) return widget.early ? one(const ['The rest gets ready while you listen', 'The rest comes meanwhile']) : 'Here we go';
-    if (s.fitting != null) return one(const ['Only this once, to know how fast it is here', 'Only this once']);
+    if (widget.over) return widget.early ? one([t('wait.restComes'), t('wait.restShort')]) : t('wait.hereWeGo');
+    if (s.fitting != null) return one([t('wait.onceWhy'), t('wait.once')]);
     if (_at < 0) {
       return one(switch (s.why) {
-        Why.start => const ['The reading starts by itself'],
-        Why.jump => const ['This part is new, so it needs a moment', 'This part needs a moment'],
-        Why.dry => const ['The voice fell behind. It goes on by itself', 'It goes on by itself'],
+        Why.start => [t('wait.startsItself'), t('wait.itStarts')],
+        Why.jump => [t('wait.newPart'), t('wait.newPartShort'), t('wait.itStarts')],
+        Why.dry => [t('wait.fellBehind'), t('wait.goesOnItself')],
       });
     }
     final tips = [
-      if (s.nextChapter.isNotEmpty) 'Up next: ${s.nextChapter}',
-      Platform.isAndroid ? 'You can put the phone down. It starts by itself' : 'Do something else meanwhile. It starts by itself',
-      if (plays && name != null) 'Tap $name to say hello',
-      'It is kept, so next time it starts at once',
-      if (plays) 'Give the reel a push',
-      'A good moment for some water',
-      'Tap a line of the book to begin there',
-      'Your book never leaves this $device',
-      if (name != null) '$name will walk along with the words',
-      'Rest your eyes. The voice takes over',
-      'The timer can stop it when you fall asleep',
-      'Going away? Get the whole book ready first',
-      'Hold a word in the book to mark it',
-      '${s.voice?.name ?? 'The voice'} goes on while you listen, so it stays ahead',
-      'Lean back. The words light up as you hear them',
-      'You can make the voice faster or slower',
-      'Take a slow breath. The story waits for you',
-      'It reads without a network too',
-      'The bookmark is for the lines you love',
-      if (Platform.isAndroid) 'You can switch the screen off and listen',
-      'Would another voice suit this book?',
-      'However long you listen, it costs nothing',
+      if (s.nextChapter.isNotEmpty) t('wait.tip.next', {'chapter': s.nextChapter}),
+      tHere('wait.tip.leave'),
+      if (plays && name != null) t('wait.tip.hello', {'buddy': name}),
+      t('wait.tip.kept'),
+      if (plays) t('wait.tip.push'),
+      t('wait.tip.water'),
+      t('wait.tip.tapLine'),
+      tHere('wait.tip.stays'),
+      if (name != null) t('wait.tip.walks', {'buddy': name}),
+      t('wait.tip.eyes'),
+      t('wait.tip.timer'),
+      t('wait.tip.whole'),
+      t('wait.tip.mark'),
+      t('wait.tip.ahead', {'voice': s.voice?.name ?? t('wait.theVoice')}),
+      t('wait.tip.lean'),
+      t('wait.tip.speed'),
+      t('wait.tip.breath'),
+      t('wait.tip.offline'),
+      t('wait.tip.bookmark'),
+      if (Platform.isAndroid) t('wait.tip.screen'),
+      t('wait.tip.other'),
+      t('wait.tip.free'),
     ].where(fits).toList();
-    return tips.isEmpty ? 'It starts by itself' : tips[_at % tips.length];
+    return tips.isEmpty ? t('wait.itStarts') : tips[_at % tips.length];
   }
 
   @override
@@ -485,18 +493,18 @@ class _Told extends StatefulWidget {
 
 class _ToldState extends State<_Told> {
   Timer? _timer;
-  late String _text = _line();
+  late var _now = _look();
 
-  static String _line() {
+  static (String, int, int) _look() {
     final s = app.narrator.speech;
-    if (s.fitting != null) return 'Fitting the voice to this $device';
-    return s.goalMs < 60000 ? '${min(s.readyMs, s.goalMs) ~/ 1000} of ${s.goalMs ~/ 1000} seconds ready' : '${s.minutes} of ${(s.goalMs / 60000).round()} minutes ready';
+    if (s.fitting != null) return ('', 0, 0);
+    return s.goalMs < 60000 ? ('wait.told.seconds', min(s.readyMs, s.goalMs) ~/ 1000, s.goalMs ~/ 1000) : ('wait.told.minutes', s.minutes, (s.goalMs / 60000).round());
   }
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 20), (_) => setState(() => _text = _line()));
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) => setState(() => _now = _look()));
   }
 
   @override
@@ -506,5 +514,5 @@ class _ToldState extends State<_Told> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(liveRegion: true, label: _text, child: widget.child);
+  Widget build(BuildContext context) => Semantics(liveRegion: true, label: _now.$1.isEmpty ? tHere('voice.fitting') : t(_now.$1, {'ready': _now.$2, 'n': _now.$3}), child: widget.child);
 }

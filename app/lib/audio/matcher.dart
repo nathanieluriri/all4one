@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/pairing.dart';
@@ -34,7 +35,7 @@ class _Job {
   double part = 0;
   bool stop = false;
   String get key => '${audio.id}/$chapter';
-  String get verb => pair == null ? 'Turning speech into text' : 'Matching the words to the voice';
+  String get verb => t(pair == null ? 'match.writing' : 'match.matching');
 }
 
 /// Listens to audiobook chapters on the device, either to time the words of the
@@ -80,7 +81,7 @@ class Matcher extends ChangeNotifier {
     if (job != null && !job.stop && job.audio.id == audio.id && !_polishing.containsKey(job.key)) return (what: job.verb, chapter: job.chapter, part: job.part);
     for (final e in _pointing.entries) {
       final at = e.key.lastIndexOf('/');
-      if (e.key.substring(0, at) == audio.id) return (what: 'Adding capitals and full stops', chapter: int.parse(e.key.substring(at + 1)), part: e.value);
+      if (e.key.substring(0, at) == audio.id) return (what: t('match.points'), chapter: int.parse(e.key.substring(at + 1)), part: e.value);
     }
     return null;
   }
@@ -210,10 +211,10 @@ class Matcher extends ChangeNotifier {
   Future<void> _work() async {
     _working = true;
     final first = _now = _queue.removeAt(0);
-    await Work.run(first.verb, (progress) async {
+    await Work.run(() => first.verb, (progress) async {
       void tell() {
         final job = _now, b = job == null ? null : now(job.audio);
-        if (b != null) progress(b.part, '${job!.audio.title}, chapter ${b.chapter + 1}');
+        if (b != null) progress(b.part, t('match.chapter', {'book': job!.audio.title, 'n': b.chapter + 1}));
       }
 
       addListener(tell);
@@ -366,11 +367,11 @@ class Matcher extends ChangeNotifier {
   Future<void> polishAll() async {
     final plain = [for (final (id, n) in lib.store.wordsFrom('heard')) if (lib[id] case final i?) (i, n)];
     if (plain.isEmpty || !packs.ready(Pack.points)) return;
-    await Work.run('Adding punctuation', (progress) async {
+    await Work.run(() => t('match.punctuation'), (progress) async {
       for (final (i, (audio, n)) in plain.indexed) {
         if (progress.stopped) return;
         if (off(audio)) continue;
-        void tell() => progress((i + (_pointing['${audio.id}/$n'] ?? 0)) / plain.length, '${audio.title}, chapter ${n + 1}');
+        void tell() => progress((i + (_pointing['${audio.id}/$n'] ?? 0)) / plain.length, t('match.chapter', {'book': audio.title, 'n': n + 1}));
         tell();
         addListener(tell);
         try {

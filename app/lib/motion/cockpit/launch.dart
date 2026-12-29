@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -12,7 +13,7 @@ final cockpitLaunch = Control(
   words: ['gakon', 'kyuin', 'hasshin'],
   skins: [Skin<HoldData>((d) => onlyPanel(CockpitLaunch(d)))],
   film: Film(
-    (toy) => HoldData('Put every setting back', () => toy.count++, seconds: 1.8, done: 'All settings are back', role: toy.role),
+    (toy) => HoldData(t('more.reset'), () => toy.count++, seconds: 1.8, done: t('motion.film.allBack'), role: toy.role),
     acts: [...tap(.1, x: .755, y: .4, hold: .1), ...tap(1.1, x: .755, y: .4, hold: .7), ...tap(2.9, x: .755, y: .4, hold: 2.2)],
     shots: const [0, .13, .22, .4, 1.6, 2.1, 3.3, 3.9, 4.6, 4.92, 5, 5.2, 5.5, 5.92, 6.05, 6.3, 7, 7.7, 8.4, 10.6],
     size: const Size(364, 330),

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -11,7 +12,7 @@ final cartoonSlider = Control(
   words: ['toot'],
   skins: [Skin<AmountData>(CartoonSlider.new)],
   film: Film(
-    (toy) => AmountData(toy.value, min: 0, max: 12, steps: 12, onChanged: (v) => toy.value = v, label: 'Louder', say: (v) => '+${v.round()} dB', role: toy.role),
+    (toy) => AmountData(toy.value, min: 0, max: 12, steps: 12, onChanged: (v) => toy.value = v, label: t('motion.film.louder'), say: (v) => '+${v.round()} dB', role: toy.role),
     start: (toy) => toy.value = 3,
     pose: (toy) => toy.value = 5,
     acts: [...drag(.1, .28, (.62, .7), (.98, .7)), ...drag(1.6, 1, (.9, .7), (.5, .7))],

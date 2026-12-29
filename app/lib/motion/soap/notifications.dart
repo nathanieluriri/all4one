@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart' show MaterialLocalizations;
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show A4Button;
 import '../kit.dart';
 import 'paint.dart';
@@ -28,7 +29,7 @@ class _Show extends StatelessWidget {
   const _Show(this.toy);
   final Toy toy;
   static final _here = ValueNotifier(false);
-  static const _all = ['Moby-Dick is linked', '2 files are damaged', 'Dracula was added'];
+  static const _all = ['linked', 'broken', 'added'];
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, room) {
@@ -39,9 +40,9 @@ class _Show extends StatelessWidget {
           child: SingleChildScrollView(clipBehavior: Clip.none, physics: const NeverScrollableScrollPhysics(), child: Column(children: [
             SoapNotifications(NotesData([
               for (var i = 2; i >= 0; i--)
-                if (toy.count & most & 1 << i != 0) NoteData(_all[i], leaving: _here, close: () => toy.count &= ~(1 << i), role: toy.role),
-            ], clear: 'Clear all', onClear: most == 5 ? null : () => toy.count = 0)),
-            if (toy.count & most == 0) A4Button('Again', () => toy.count = 7, look: Look.text),
+                if (toy.count & most & 1 << i != 0) NoteData(t('motion.film.${_all[i]}'), leaving: _here, close: () => toy.count &= ~(1 << i), role: toy.role),
+            ], clear: t('motion.film.clearAll'), onClear: most == 5 ? null : () => toy.count = 0)),
+            if (toy.count & most == 0) A4Button(t('motion.film.again'), () => toy.count = 7, look: Look.text),
           ])),
         );
       });
@@ -265,7 +266,7 @@ class _SoapNotificationsState extends State<SoapNotifications> with FxControl, S
             Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const SizedBox(height: 2),
               for (final name in _names) _card(context, _rows[name]!),
-              if (d.onClear != null && d.notes.isNotEmpty) _Ride((_) => (Offset(0, _late), 1), () => context.mounted ? this.context.findRenderObject() : null, frame, child: Center(child: Padding(padding: const EdgeInsets.only(top: 14), child: A4Button(d.clear ?? 'Clear', d.onClear, look: Look.text)))),
+              if (d.onClear != null && d.notes.isNotEmpty) _Ride((_) => (Offset(0, _late), 1), () => context.mounted ? this.context.findRenderObject() : null, frame, child: Center(child: Padding(padding: const EdgeInsets.only(top: 14), child: A4Button(d.clear ?? t('common.clear'), d.onClear, look: Look.text)))),
             ]),
           ]),
         ),

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -11,7 +12,7 @@ final soapDial = Control(
   'dial',
   skins: [Skin<AmountData>(SoapDial.new)],
   film: Film(
-    (toy) => AmountData(5 + toy.value * 85, min: 5, max: 90, steps: 17, usual: 30, label: 'Sleep timer', say: (v) => '${v.round()} minutes', onChanged: (v) => toy.value = (v - 5) / 85, role: toy.role),
+    (toy) => AmountData(5 + toy.value * 85, min: 5, max: 90, steps: 17, usual: 30, label: t('narration.sleep.title'), say: (v) => t('common.minutes', {'n': v.round()}), onChanged: (v) => toy.value = (v - 5) / 85, role: toy.role),
     start: (toy) => toy.value = 2 / 17,
     pose: (toy) => toy.value = 5 / 17,
     acts: [..._round(.1, .7, 167, 330), ..._round(2.2, .3, 330, 415)],

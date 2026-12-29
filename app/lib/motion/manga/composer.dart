@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction, TextInputType;
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show InputDecoration, TextField;
 import '../kit.dart';
 
@@ -11,12 +12,12 @@ final mangaComposer = Control(
   words: ['katakata', 'doon'],
   skins: [Skin<FieldData>(MangaComposer.new)],
   film: Film(
-    (toy) => FieldData(toy.text, hint: 'Write a note', lines: 4, role: toy.role, onSubmit: (_) {
+    (toy) => FieldData(toy.text, hint: t('motion.film.note'), lines: 4, role: toy.role, onSubmit: (_) {
       toy.count++;
       toy.text.clear();
     }),
     acts: [
-      for (final (i, s) in const ['Read', ' me', ' chap', 'ter', ' two'].indexed) (.05 + i * .13, (f) => f.type(s)),
+      ...typing(.05, 5, () => t('motion.film.typedNote')),
       ...tap(1, x: .905, y: .5, hold: .1),
     ],
     start: (toy) => toy.text.clear(),
@@ -268,7 +269,7 @@ class _MangaComposerState extends State<MangaComposer> with FxControl {
   }
 
   Widget _rocket(A4Colors c, FxColors p) => Touch(
-        label: 'Send',
+        label: t('motion.send'),
         radius: _socket / 2,
         ring: c.text,
         onTap: _send,

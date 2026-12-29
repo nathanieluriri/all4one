@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import '../data/lang.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
@@ -56,10 +57,14 @@ class Narrator extends Sound {
   /// page ends the wait or makes it shorter.
   Why? _held;
   bool get holds => _held != null;
-  String? problem;
+  String? get problem => _trouble?.call();
+  set problem(String? s) => _trouble = s == null ? null : () => s;
+  String Function()? _trouble;
 
   /// Something to tell once, while the reading goes on.
-  String? notice;
+  String? get notice => _notice?.call();
+  set notice(String? s) => _notice = s == null ? null : () => s;
+  String Function()? _notice;
   @override
   bool playing = false;
   @override
@@ -87,7 +92,7 @@ class Narrator extends Sound {
   String get heading => item?.title ?? '';
   String get chapterTitle => doc == null || doc!.chapters.isEmpty ? '' : chapterName(doc!.chapters[chapter].title, chapter);
   @override
-  String get line => waiting ? 'Getting ready' : chapterTitle.isEmpty ? 'Narrating' : chapterTitle;
+  String get line => waiting ? t('narration.gettingReady') : chapterTitle.isEmpty ? t('narration.narrating') : chapterTitle;
   @override
   double get part => doc == null ? 0 : doc!.partOf(chapter, section, sentence?.from ?? 0);
   @override
@@ -127,8 +132,8 @@ class Narrator extends Sound {
   String? get sleepLabel => sleep == null
       ? null
       : sleep!.chapter
-          ? 'End of ch.'
-          : '${max(1, ((_sleepLeft ?? _sleepAt!.difference(clock())).inSeconds / 60).ceil())} min';
+          ? t('narration.sleep.chapter')
+          : t('voice.time.bare.minutes', {'n': max(1, ((_sleepLeft ?? _sleepAt!.difference(clock())).inSeconds / 60).ceil())});
 
   void setSleep(Sleep? s) {
     sleep = s;
@@ -196,7 +201,7 @@ class Narrator extends Sound {
       setSleep(Sleep.parse(settings.sleep));
       if (c.note != null && book.extra['told'] != c.lang) {
         book.extra['told'] = c.lang;
-        notice = c.note;
+        _notice = () => wrongLanguage(c.voice!, c.lang);
       }
     }
     final (s0, o0) = doc!.spotOf(book.place);
@@ -287,7 +292,7 @@ class Narrator extends Sound {
 
   void _wordless() {
     _stay();
-    problem = 'There are no words in this book that could be read out.';
+    _trouble = () => t('narration.noWords');
     notifyListeners();
   }
 
@@ -370,7 +375,7 @@ class Narrator extends Sound {
     _length = 0;
     playing = waiting = speech.playing = false;
     _held = null;
-    problem = speech.problem;
+    _trouble = speech.trouble;
     _sitting?.rest();
     notifyListeners();
   }
@@ -431,7 +436,7 @@ class Narrator extends Sound {
   void _made() {
     _queue();
     if (item != null && !playing && !waiting && speech.problem != problem && speech.problem != null) {
-      problem = speech.problem;
+      _trouble = speech.trouble;
       notifyListeners();
     }
   }

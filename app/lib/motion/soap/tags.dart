@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'paint.dart';
 
@@ -8,7 +9,7 @@ final soapTags = Control(
   'tags',
   skins: [Skin<TagsData>(SoapTags.new)],
   film: Film(
-    (toy) => TagsData(const [Option('To read', count: 12), Option('Crime'), Option('Read aloud at bedtime'), Option('School'), Option('Lagos', count: 3)], {for (var i = 0; i < 5; i++) if (toy.count & 1 << i != 0) i}, (i) => toy.count ^= 1 << i, role: toy.role),
+    (toy) => TagsData([Option(t('motion.film.toRead'), count: 12), Option(t('motion.film.crime')), Option(t('motion.film.bedtime')), Option(t('motion.film.school')), Option(t('motion.film.lagos'), count: 3)], {for (var i = 0; i < 5; i++) if (toy.count & 1 << i != 0) i}, (i) => toy.count ^= 1 << i, role: toy.role),
     start: (toy) => toy.count = 1,
     pose: (toy) => toy.count = 5,
     acts: [...tap(.05, x: .62, y: .17, hold: .1), ...tap(.9, x: .3, y: .5, hold: .1), ...tap(1.7, x: .2, y: .17, hold: .1)],

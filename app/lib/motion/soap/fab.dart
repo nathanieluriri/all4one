@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart' show MaterialLocalizations;
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import '../routes.dart';
 import 'menu.dart';
@@ -18,8 +19,8 @@ final Control soapFab = Control(
     size: const Size(300, 380),
     show: (context, toy) => Align(
       alignment: const Alignment(.96, .92),
-      child: SoapFab(AddData('Add', [
-        for (final (say, icon) in [('Files', A4Icons.fileText), ('Folder', A4Icons.folderPlus), ('New tab', A4Icons.libraryBig), ('Try it with Alice', A4Icons.sparkles)]) MenuItem(say, icon, () => toy.count++),
+      child: SoapFab(AddData(t('motion.film.add'), [
+        for (final (say, icon) in const [('files', A4Icons.fileText), ('folder', A4Icons.folderPlus), ('newTab', A4Icons.libraryBig), ('alice', A4Icons.sparkles)]) MenuItem(t('motion.film.$say'), icon, () => toy.count++),
       ])),
     ),
   ),

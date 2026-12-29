@@ -8,6 +8,7 @@ import '../audio/speech.dart';
 import '../audio/voice_choice.dart';
 import '../audio/voices.dart';
 import '../data/fmt.dart' as f;
+import '../data/lang.dart';
 import '../data/models.dart';
 import '../reader/document.dart';
 import '../theme/icons.g.dart';
@@ -19,37 +20,37 @@ import 'widgets.dart';
 
 String voiceName(String? id) => madeVoices.where((v) => v.id == id).firstOrNull?.name ?? '';
 
-/// What people call the thing they hold.
-final device = Platform.isAndroid ? 'phone' : 'computer';
-
 /// What becomes of a job when the reader does something else. A computer ends it with the app.
-final goesOn = Platform.isAndroid ? 'goes on when you leave the app' : 'goes on while the app is open';
+String get goesOn => tHere('voice.goesOn');
+
+/// "about a minute", "a minute" or "1 min".
+enum Say { about, bare, short }
+
+bool soon(Duration d) => d.inMilliseconds < 4000;
 
 /// "about 40 s", "about a minute", "about 1½ min", "about 12 min". Never more than a fifth off.
-String about(Duration d) {
+String about(Duration d, [Say say = Say.about]) {
   final s = d.inMilliseconds / 1000;
-  if (s < 4) return 'a few seconds';
-  if (s < 6.5) return 'about 5 s';
-  if (s < 9) return 'about 8 s';
-  if (s < 52.5) return 'about ${(s / 5).round() * 5} s';
-  if (s < 75) return 'about a minute';
-  if (s < 165) return 'about ${const ['1½', '2', '2½'][(s / 30).round() - 3]} min';
-  if (s < 3600 * 1.5) return 'about ${(s / 60).round()} min';
-  return 'about ${(s / 3600).toStringAsFixed(s < 36000 ? 1 : 0).replaceAll('.0', '')} h';
+  String of(String unit, Object n) => t('voice.time.${say == Say.about ? 'about' : 'bare'}.$unit', {'n': n});
+  if (soon(d)) return t(say == Say.short ? 'voice.time.soon' : 'voice.time.few');
+  if (s < 6.5) return of('seconds', 5);
+  if (s < 9) return of('seconds', 8);
+  if (s < 52.5) return of('seconds', (s / 5).round() * 5);
+  if (s < 75) return say == Say.short ? of('minutes', 1) : of('minute', 1);
+  if (s < 165) return of('minutes', const ['1½', 2, '2½'][(s / 30).round() - 3]);
+  if (s < 3600 * 1.5) return of('minutes', (s / 60).round());
+  final h = (s / 3600).toStringAsFixed(s < 36000 ? 1 : 0);
+  return of('hours', h.endsWith('.0') || !h.contains('.') ? int.parse(h.split('.').first) : h);
 }
 
-const _what = {
-  Engine.quick: 'Eight clear English voices. Small, and ready soonest.',
-  Engine.natural: 'Twelve English voices, the most like people.',
-  Engine.world: 'Ten voices that speak 31 languages.',
-};
+String _what(Engine e) => t('voice.what.${e.name}');
 
 /// The truth about a voice on this device, once it was tried here.
 String speedLine(Engine e) {
   final r = app.narrator.speech.rateOf(e);
-  if (r == null) return const {Engine.quick: 'About 5 times faster than Natural.', Engine.natural: 'Likes a computer or a strong phone.', Engine.world: 'About 3 times faster than Natural.'}[e]!;
+  if (r == null) return t('voice.guess.${e.name}');
   final time = about(Duration(milliseconds: 600000 ~/ r));
-  return r < 1 ? 'Slower than it reads: 10 minutes gets ready in $time on this $device.' : '10 minutes gets ready in $time on this $device.';
+  return tHere(r < 1 ? 'voice.slower' : 'voice.rate', {'time': time});
 }
 
 /// Downloads the voices of [e] when the reader wants to. True once they are here.
@@ -58,7 +59,7 @@ Future<bool> getVoices(BuildContext context, Engine e) async {
   if (e == Engine.world && app.settings.raw('worldTerms') != true) {
     if (!await _terms(context) || !context.mounted) return false;
   }
-  return needPack(context, e.pack!, title: '${e.title} voices', body: '${_what[e]} ${speedLine(e)} You download them once, then they work offline and cost nothing per book.');
+  return needPack(context, e.pack!, title: e.pack!.name, body: '${_what(e)} ${speedLine(e)} ${t('voice.once')}');
 }
 
 /// Supertonic's rules come before its download.
@@ -66,18 +67,18 @@ Future<bool> _terms(BuildContext context) async {
   final ok = await openSheet<bool>(
     context,
     (context) => ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
-      Text('Rules for Worldwide', style: T.titleL.copyWith(color: context.c.text)),
+      Text(t('voice.terms.title'), style: T.titleL.copyWith(color: context.c.text)),
       const SizedBox(height: 12),
       Text(
-        'These voices are Supertonic 3 by Supertone. They are free to use, with a few rules (the OpenRAIL-M licence). In short: don\'t use them to break the law, to hurt or trick people, to pretend to be somebody, to harass or discriminate, or to give medical advice.\n\nListening to your books is fine. The full text is what counts.',
+        t('voice.terms.body'),
         style: T.bodyM.copyWith(color: context.c.text2),
       ),
       const SizedBox(height: 16),
-      A4Button('Agree and go on', () => Navigator.pop(context, true), expand: true),
+      A4Button(t('voice.terms.agree'), () => Navigator.pop(context, true), expand: true),
       const SizedBox(height: 8),
-      A4Button('Read the full rules', () => launchUrl(Uri.parse('https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE'), mode: LaunchMode.externalApplication), look: Look.outline, expand: true),
+      A4Button(t('voice.terms.read'), () => launchUrl(Uri.parse('https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE'), mode: LaunchMode.externalApplication), look: Look.outline, expand: true),
       const SizedBox(height: 8),
-      A4Button('Not now', () => Navigator.pop(context, false), look: Look.text, expand: true),
+      A4Button(t('common.notNow'), () => Navigator.pop(context, false), look: Look.text, expand: true),
     ]),
   );
   if (ok == true) app.settings.set('worldTerms', true);
@@ -123,10 +124,10 @@ Future<bool> readyVoice(BuildContext context, Item book, Document doc) async {
   final got = await openSheet<Object>(
     context,
     (context) => ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-      const SheetTitle('Who should read to you?', sub: 'You can change this at any time.'),
+      SheetTitle(t('voice.first.title'), sub: t('voice.first.sub')),
       for (final e in {first, Engine.quick, Engine.natural})
-        A4Row('${e.title} voices', icon: A4Icons.audioLines, listen: true, sub: '${_what[e]} ${f.bytes(app.packs.offer(e.pack!).bytes)}, works offline', onTap: () => Navigator.pop(context, e)),
-      if (has != null) A4Row('This $device\'s own voice', icon: Platform.isAndroid ? A4Icons.smartphone : A4Icons.monitor, listen: true, sub: '${has.name}. Ready now', onTap: () => Navigator.pop(context, has)),
+        A4Row(e.pack!.name, icon: A4Icons.audioLines, listen: true, sub: '${_what(e)} ${t('voice.sizeOffline', {'size': f.bytes(app.packs.offer(e.pack!).bytes)})}', onTap: () => Navigator.pop(context, e)),
+      if (has != null) A4Row(tHere('voice.own'), icon: Platform.isAndroid ? A4Icons.smartphone : A4Icons.monitor, listen: true, sub: t('voice.ownNow', {'voice': has.name}), onTap: () => Navigator.pop(context, has)),
     ]),
   );
   if (got == null || !context.mounted) return false;
@@ -143,28 +144,28 @@ Future<bool> readyVoice(BuildContext context, Item book, Document doc) async {
 Future<bool?> _askWorld(BuildContext context, String lang, Voice? has) => openSheet<bool>(
       context,
       (context) => ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
-        Text('This book is in ${languageName(lang)}', style: T.titleL.copyWith(color: context.c.text)),
+        Text(t('voice.world.title', {'language': languageName(lang)}), style: T.titleL.copyWith(color: context.c.text)),
         const SizedBox(height: 12),
-        Text('The Worldwide voices speak ${languageName(lang)}. ${has == null ? '' : '${has.name} would read it as if it were English.'}'.trim(), style: T.bodyM.copyWith(color: context.c.text2)),
+        Text(t(has == null ? 'voice.world.body' : 'voice.world.bodyOther', {'language': languageName(lang), 'voice': has?.name ?? ''}), style: T.bodyM.copyWith(color: context.c.text2)),
         const SizedBox(height: 16),
-        A4Button('Get Worldwide · ${f.bytes(app.packs.offer(Engine.world.pack!).bytes)}', () => Navigator.pop(context, true), look: Look.listen, expand: true),
+        A4Button(t('voice.world.get', {'size': f.bytes(app.packs.offer(Engine.world.pack!).bytes)}), () => Navigator.pop(context, true), look: Look.listen, expand: true),
         const SizedBox(height: 8),
-        A4Button(has == null ? 'Not now' : 'Let ${has.name} read it', () => Navigator.pop(context, false), look: Look.text, expand: true),
+        A4Button(has == null ? t('common.notNow') : t('voice.world.let', {'voice': has.name}), () => Navigator.pop(context, false), look: Look.text, expand: true),
       ]),
     );
 
 Future<void> _offerQuick(BuildContext context) => openSheet<void>(
       context,
       (sheet) => ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
-        Text('Natural is slow on this $device', style: T.titleL.copyWith(color: sheet.c.text)),
+        Text(tHere('voice.quick.title'), style: T.titleL.copyWith(color: sheet.c.text)),
         const SizedBox(height: 12),
-        Text('It makes speech slower than it reads, so it has to stop and catch up. Quick is about 5 times faster, and just as clear. You can always come back.', style: T.bodyM.copyWith(color: sheet.c.text2)),
+        Text(t('voice.quick.body'), style: T.bodyM.copyWith(color: sheet.c.text2)),
         const SizedBox(height: 16),
-        A4Button('Try Quick · ${f.bytes(app.packs.offer(Engine.quick.pack!).bytes)}', () async {
+        A4Button(t('voice.quick.get', {'size': f.bytes(app.packs.offer(Engine.quick.pack!).bytes)}), () async {
           if (await useQuick(sheet) && sheet.mounted) Navigator.pop(sheet);
         }, look: Look.listen, expand: true),
         const SizedBox(height: 8),
-        A4Button('Keep Natural', () => Navigator.pop(sheet), look: Look.text, expand: true),
+        A4Button(t('voice.quick.keep'), () => Navigator.pop(sheet), look: Look.text, expand: true),
       ]),
     );
 
@@ -196,11 +197,11 @@ class _VoiceCardState extends State<VoiceCard> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                PackHead(A4Icons.audioLines, e.title, ready ? 'Downloaded · works offline' : packSize(pack), button: ready && widget.onRemove == null ? null : PackButton(pack, onRemove: widget.onRemove, onGet: () => getVoices(context, e))),
+                PackHead(A4Icons.audioLines, e.title, ready ? t('voice.here.pack') : packSize(pack), button: ready && widget.onRemove == null ? null : PackButton(pack, onRemove: widget.onRemove, onGet: () => getVoices(context, e))),
                 if (busy) Padding(padding: const EdgeInsets.only(top: 12), child: PackBar(pack)),
-                if (fitting) Padding(padding: const EdgeInsets.only(top: 12), child: Bar(0, listen: speech.fitted, label: 'Fitting the voice')),
+                if (fitting) Padding(padding: const EdgeInsets.only(top: 12), child: Bar(0, listen: speech.fitted, label: t('voice.fittingShort'))),
                 const SizedBox(height: 10),
-                if (error != null) Said(error, child: Text(error, style: T.bodyS.copyWith(color: c.error))) else Text(fitting ? 'Fitting the voice to this $device' : '${_what[e]} ${speedLine(e)}', style: T.bodyS.copyWith(color: c.text2)),
+                if (error != null) Said(error, child: Text(error, style: T.bodyS.copyWith(color: c.error))) else Text(fitting ? tHere('voice.fitting') : '${_what(e)} ${speedLine(e)}', style: T.bodyS.copyWith(color: c.text2)),
                 if (!ready) ...[
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
@@ -223,7 +224,7 @@ class _Hear extends StatelessWidget {
     final c = context.c, on = Samples.now.value == voice.id, ink = on ? c.onListenBox : c.text;
     return Tap(
       radius: 16,
-      label: on ? 'Stop ${voice.name}' : 'Hear ${voice.name}, ${voice.accent}',
+      label: on ? t('voice.stop', {'voice': voice.name}) : t('voice.hear', {'voice': voice.name, 'accent': voice.accent}),
       onTap: () => Samples.toggle(voice),
       child: Ink(
         height: 32,
@@ -274,7 +275,7 @@ class _VoiceSheetState extends State<VoiceSheet> {
             final all = [n.choice.first, ...const [Engine.quick, Engine.natural, Engine.world].where((e) => e != n.choice.first)];
             final here = all.where(n.choice.ready).toList();
             return ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 12), children: [
-              const SheetTitle('Voice'),
+              SheetTitle(t('voice.title')),
               if (n.item != null) const MoreRow(),
               for (final e in here) ...[
                 Heading(e.title),
@@ -282,18 +283,18 @@ class _VoiceSheetState extends State<VoiceSheet> {
                 for (final v in voicesOf(e)) row(v),
               ],
               if (here.length < all.length) ...[
-                Heading(here.isEmpty ? 'Voices to download' : 'More voices'),
-                Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: Text('Tap a name to hear it.', style: T.bodyS.copyWith(color: c.text2))),
+                Heading(t(here.isEmpty ? 'voice.toDownload' : 'voice.moreVoices')),
+                Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: Text(t('voice.tapName'), style: T.bodyS.copyWith(color: c.text2))),
                 for (final e in all)
                   if (!here.contains(e)) VoiceCard(e, key: ValueKey(e)),
               ],
               if (system.isNotEmpty) ...[
-                const Heading('Built into this device'),
+                Heading(t('voice.builtIn')),
                 for (final v in system) row(v),
               ],
               if (widget.onStop != null) ...[
                 const Rule(),
-                A4Row('Stop reading aloud', icon: A4Icons.x, onTap: () {
+                A4Row(t('voice.stopReading'), icon: A4Icons.x, onTap: () {
                   Navigator.pop(context);
                   widget.onStop!();
                 }),
@@ -309,10 +310,10 @@ class MoreRow extends StatelessWidget {
   const MoreRow({super.key});
 
   static String _here(Speech s) {
-    if (s.toTheEnd) return 'The rest of the book is ready from here';
+    if (s.toTheEnd) return t('voice.here.all');
     final n = s.readyMs ~/ 1000;
-    if (n < 60) return n == 0 ? 'Nothing is ready from here yet' : '${f.many(n, 'second')} ${n == 1 ? 'is' : 'are'} ready from here';
-    return '${s.minutes} min ${s.minutes == 1 ? 'is' : 'are'} ready from here';
+    if (n < 60) return n == 0 ? t('voice.here.none') : t('voice.here.seconds', {'n': n});
+    return t('voice.here.minutes', {'n': s.minutes});
   }
 
   @override
@@ -321,19 +322,18 @@ class MoreRow extends StatelessWidget {
         builder: (context, _) {
           final s = app.narrator.speech, m = s.more;
           return A4Row(
-            m == null ? 'Get more ready' : 'Getting more ready',
+            t(m == null ? 'voice.more.title' : 'voice.more.going'),
             icon: A4Icons.arrowDownToLine,
             listen: true,
-            sub: m == null ? _here(s) : m.waits ? 'Waits until the $device is charging' : '${(m.part * 100).floor()} % · $goesOn',
+            sub: m == null ? _here(s) : m.waits ? tHere('voice.more.waits') : tHere('voice.more.how', {'percent': (m.part * 100).floor()}),
             onTap: m == null ? () => openSheet<void>(context, (_) => const MoreSheet()) : null,
-            trailing: m == null ? null : A4Button('Stop', s.stopMore, look: Look.outline),
+            trailing: m == null ? null : A4Button(t('common.stop'), s.stopMore, look: Look.outline),
           );
         },
       );
 }
 
-const _more = {More.chapter: 'This chapter', More.hours: 'The next 3 hours', More.book: 'The whole book'};
-String roomName(int mb) => mb < 1000 ? '$mb MB' : '${mb ~/ 1000} GB';
+String roomName(int mb) => mb < 1000 ? t('voice.size.mb', {'n': mb}) : t('voice.size.gb', {'n': mb ~/ 1000});
 
 class MoreSheet extends StatelessWidget {
   const MoreSheet({super.key});
@@ -343,17 +343,22 @@ class MoreSheet extends StatelessWidget {
         builder: (context, _) {
           final s = app.narrator.speech;
           return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-            const SheetTitle('Get more ready', sub: 'For a flight, a night or a walk without your charger.'),
+            SheetTitle(t('voice.more.title'), sub: t('voice.more.sub')),
             for (final x in s.costs())
               () {
                 final room = s.roomFor(x), grows = room != null && room > app.settings.speechRoom;
-                final size = 'about ${f.bytes(x.bytes)}', time = x.time == null ? '' : ', ${about(x.time!)}';
                 return A4Row(
-                  _more[x.what]!,
+                  t('voice.more.${x.what.name}'),
                   icon: x.what == More.book ? A4Icons.bookOpen : x.what == More.chapter ? A4Icons.bookmark : A4Icons.timer,
                   listen: true,
                   dim: room == null,
-                  sub: room == null ? '$size. That is more than the 2 GB that can be kept' : '${f.span(x.ms ~/ 1000)} of speech, $size$time${grows ? '. This raises the space for speech to ${roomName(room)}' : ''}',
+                  sub: t(room == null ? 'voice.more.tooMuch' : 'voice.more.cost${x.time == null ? '' : 'Time'}${grows ? 'Grows' : ''}', {
+                    'size': f.bytes(x.bytes),
+                    'most': roomName(2000),
+                    'speech': f.span(x.ms ~/ 1000),
+                    if (x.time != null) 'time': about(x.time!),
+                    if (room != null) 'space': roomName(room),
+                  }),
                   onTap: room == null
                       ? null
                       : () {

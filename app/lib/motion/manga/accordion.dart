@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaAccordion = Control(
@@ -8,7 +9,7 @@ final mangaAccordion = Control(
   words: ['shu', 'basa', 'pachin'],
   skins: [Skin<FoldData>(MangaAccordion.new)],
   film: Film(
-    (toy) => FoldData('Part one', sub: '3 chapters', open: toy.on, onTap: () => toy.on = !toy.on, role: toy.role, child: const _Chapters()),
+    (toy) => FoldData(t('motion.film.part'), sub: t('common.chapters', {'n': 3}), open: toy.on, onTap: () => toy.on = !toy.on, role: toy.role, child: const _Chapters()),
     acts: [...tap(.05, y: .5, hold: .08), ...tap(1.5, y: .13, hold: .08)],
     shots: const [0, .16, .2, .24, .3, .36, .42, .5, .7, 1, 1.62, 1.7, 1.76, 1.86, 2.1],
     size: const Size(330, 330),
@@ -20,12 +21,12 @@ class _Chapters extends StatelessWidget {
   const _Chapters();
   @override
   Widget build(BuildContext context) => Column(children: [
-        for (final (a, b) in const [('1. Down the Rabbit-Hole', '12 min'), ('2. The Pool of Tears', '11 min'), ('3. A Caucus-Race', '9 min')])
+        for (final (a, b) in const [('1. Down the Rabbit-Hole', 12), ('2. The Pool of Tears', 11), ('3. A Caucus-Race', 9)])
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             child: Row(children: [
               Expanded(child: Text(a, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.labelL.copyWith(color: context.c.text))),
-              Text(b, style: T.bodyS.copyWith(color: context.c.text3)),
+              Text(t('voice.time.bare.minutes', {'n': b}), style: T.bodyS.copyWith(color: context.c.text3)),
             ]),
           ),
       ]);

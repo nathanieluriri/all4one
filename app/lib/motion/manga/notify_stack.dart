@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 
+import '../../data/lang.dart';
 import '../../ui/widgets.dart' show A4Button;
 import '../kit.dart';
 
@@ -26,7 +27,7 @@ class _Show extends StatelessWidget {
   const _Show(this.toy);
   final Toy toy;
   static final _here = ValueNotifier(false);
-  static const _all = ['Dracula was added', '2 files are damaged', 'Moby-Dick is linked'];
+  static const _all = ['added', 'broken', 'linked'];
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, room) {
@@ -36,9 +37,9 @@ class _Show extends StatelessWidget {
           height: min(256, room.maxHeight),
           child: Column(children: [
             MangaNotifyStack(NotesData([
-              for (var i = n - 1; i >= 0; i--) NoteData(_all[i], leaving: _here, close: () => toy.count = i, role: toy.role),
-            ], clear: 'Clear all', onClear: () => toy.count = 0)),
-            if (n < most) A4Button('One more', () => toy.count = n + 1, look: Look.text),
+              for (var i = n - 1; i >= 0; i--) NoteData(t('motion.film.${_all[i]}'), leaving: _here, close: () => toy.count = i, role: toy.role),
+            ], clear: t('motion.film.clearAll'), onClear: () => toy.count = 0)),
+            if (n < most) A4Button(t('motion.film.oneMore'), () => toy.count = n + 1, look: Look.text),
           ]),
         );
       });
@@ -295,7 +296,7 @@ class _MangaNotifyStackState extends State<MangaNotifyStack> with FxControl {
         constraints: const BoxConstraints(maxWidth: 560),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final name in names) _card(context, _rows[name]!),
-          if (d.onClear != null && d.notes.isNotEmpty) Center(child: A4Button(d.clear ?? 'Clear', d.onClear, look: Look.outline)),
+          if (d.onClear != null && d.notes.isNotEmpty) Center(child: A4Button(d.clear ?? t('common.clear'), d.onClear, look: Look.outline)),
         ]),
       )),
     );
@@ -334,7 +335,7 @@ class _MangaNotifyStackState extends State<MangaNotifyStack> with FxControl {
                 Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(n.text, style: T.bodyM.copyWith(color: c.text, fontWeight: FontWeight.w600)))),
                 if (n.action != null) A4Button(n.action!, n.onAction, look: Look.text),
                 Touch(
-                  label: 'Close', radius: 22, onTap: n.close,
+                  label: t('common.close'), radius: 22, onTap: n.close,
                   child: SizedBox.square(dimension: 44, child: Center(child: A4Icon(A4Icons.x, size: 18, color: c.text2))),
                 ),
               ]),

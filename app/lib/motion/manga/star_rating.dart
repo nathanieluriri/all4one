@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import 'stars.dart';
 
@@ -9,7 +10,7 @@ final mangaStarRating = Control(
   words: ['shakin', 'kiraan'],
   skins: [Skin<RateData>(MangaStarRating.new)],
   film: Film(
-    (toy) => RateData(toy.index, (n) => toy.index = n, label: 'Stars', role: toy.role),
+    (toy) => RateData(toy.index, (n) => toy.index = n, label: t('motion.stars'), role: toy.role),
     acts: [...tap(.05, x: .88, hold: .15), ...tap(2.2, x: .5, hold: .07)],
     pose: (toy) => toy.index = 4,
     shots: const [0, .16, .22, .28, .36, .44, .5, .6, .85, 1.2, 2.32, 2.45],

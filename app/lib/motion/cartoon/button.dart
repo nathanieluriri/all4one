@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 import '../manga/small.dart' show freshWord;
 import 'paint.dart';
@@ -10,7 +11,7 @@ final cartoonButton = Control(
   words: ['bop'],
   skins: [Skin<ButtonData>(CartoonButton.new)],
   film: Film(
-    (toy) => ButtonData('Surprise me', () => toy.count++, look: switch (toy.role) { FxRole.listen => Look.listen, FxRole.danger => Look.danger, _ => Look.filled }),
+    (toy) => ButtonData(t('motion.film.surprise'), () => toy.count++, look: switch (toy.role) { FxRole.listen => Look.listen, FxRole.danger => Look.danger, _ => Look.filled }),
     acts: tap(.05, hold: .3),
     shots: const [0, .1, .16, .22, .34, .4, .46, .56, .9, 1.5, 2.6, 3.62, 3.7, 4.4],
     size: const Size(300, 280),

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show listEquals;
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaDropzone = Control(
@@ -23,7 +24,7 @@ final mangaDropzone = Control(
             ..on = false
             ..count += 2,
           child: Stack(fit: StackFit.expand, children: [
-            Center(child: Text('Hold and let go', style: T.bodyM.copyWith(color: context.c.text3))),
+            Center(child: Text(t('motion.film.hold'), style: T.bodyM.copyWith(color: context.c.text3))),
             MangaDropzone(_files(toy)),
           ]),
         ),
@@ -40,7 +41,7 @@ final mangaDropzone = Control(
   ),
 );
 
-DropData _files(Toy toy) => DropData(over: toy.on, names: [if (toy.count > 0) 'Alice in Wonderland.epub', if (toy.count > 1) 'Dracula.epub'], label: 'Drop to add to your library', onGone: () => toy.count = 0);
+DropData _files(Toy toy) => DropData(over: toy.on, names: [if (toy.count > 0) 'Alice in Wonderland.epub', if (toy.count > 1) 'Dracula.epub'], label: t('motion.film.drop'), onGone: () => toy.count = 0);
 
 /// Lies over the window while files are held above it. The card bends inwards under them and stones begin to float; when
 /// they are let go they strike a crater. It names them, and goes by itself.

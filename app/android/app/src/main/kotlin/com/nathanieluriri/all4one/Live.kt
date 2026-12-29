@@ -52,7 +52,7 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
                 result.success(null)
             }
             "nudge" -> {
-                Nudge.save(activity, call.argument("minute"), call.argument<Boolean>("done") == true, call.argument("title") ?: "", call.argument("text") ?: "", call.argument("picture"), call.argument("icon"))
+                Nudge.save(activity, call.argument("minute"), call.argument<Boolean>("done") == true, call.argument("title") ?: "", call.argument("text") ?: "", call.argument("channel") ?: "", call.argument("picture"), call.argument("icon"))
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -108,7 +108,7 @@ class Live(private val activity: MainActivity) : MethodChannel.MethodCallHandler
             .setProgressSegments(parts.map { Notification.ProgressStyle.Segment(maxOf(1, it)).setColor(colour) })
             .setProgress(call.argument<Int>("at") ?: 0)
         kept(call.argument("buddy"), 144)?.let { style.setProgressTrackerIcon(Icon.createWithBitmap(it)) }
-        val note = Notification.Builder(context, channel(context, "walk", "Live progress", NotificationManager.IMPORTANCE_LOW))
+        val note = Notification.Builder(context, channel(context, "walk", call.argument<String>("channel")!!, NotificationManager.IMPORTANCE_LOW))
             .setSmallIcon(R.drawable.ic_logo)
             .setContentTitle(call.argument<String>("title"))
             .setContentText(call.argument<String>("text"))
@@ -175,7 +175,7 @@ class Nudge : BroadcastReceiver() {
     private fun post(c: Context) {
         val kept = kept(c)
         val text = kept.getString("text", "")
-        val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, Live.channel(c, "nudge", "Reading reminder", NotificationManager.IMPORTANCE_DEFAULT)) else Notification.Builder(c))
+        val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, Live.channel(c, "nudge", kept.getString("channel", null) ?: "all4one", NotificationManager.IMPORTANCE_DEFAULT)) else Notification.Builder(c))
             .setSmallIcon(R.drawable.ic_logo)
             .setContentTitle(kept.getString("title", ""))
             .setContentText(text)
@@ -193,12 +193,13 @@ class Nudge : BroadcastReceiver() {
 
         /** Called when the app is left, so the words stay true and a day that already
          * had some reading stays quiet. */
-        fun save(c: Context, minute: Int?, done: Boolean, title: String, text: String, picture: String?, icon: String?) {
+        fun save(c: Context, minute: Int?, done: Boolean, title: String, text: String, channel: String, picture: String?, icon: String?) {
             val today = Calendar.getInstance().run { get(Calendar.YEAR) * 1000 + get(Calendar.DAY_OF_YEAR) }
             kept(c).edit().apply {
                 if (minute == null) remove("minute") else putInt("minute", minute)
                 putString("title", title)
                 putString("text", text)
+                putString("channel", channel)
                 putString("picture", picture)
                 putString("icon", icon)
                 if (done) putInt("read", today)

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaSlider = Control(
@@ -9,7 +10,7 @@ final mangaSlider = Control(
   'slider',
   skins: [Skin<AmountData>(MangaSlider.new)],
   film: Film(
-    (toy) => AmountData(toy.value, min: 0, max: 1, onChanged: (v) => toy.value = v, label: 'Volume', role: toy.role),
+    (toy) => AmountData(toy.value, min: 0, max: 1, onChanged: (v) => toy.value = v, label: t('motion.film.volume'), role: toy.role),
     start: (toy) => toy.value = .3,
     pose: (toy) => toy.value = .3,
     acts: drag(.1, .34, (.33, .5), (.86, .5)),

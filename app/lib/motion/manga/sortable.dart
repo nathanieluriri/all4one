@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 
+import '../../data/lang.dart';
 import '../kit.dart';
 
 final mangaSortable = Control(
@@ -28,17 +29,19 @@ final mangaSortable = Control(
 double _soft(double t) => t * t * (3 - 2 * t);
 final _orders = Expando<List<int>>();
 
+String _name(int i) => t('motion.film.${const ['allBooks', 'comics', 'toRead'][i]}');
+
 SortData _film(Toy toy, [double height = 50]) {
   final order = _orders[toy] ??= [0, 1, 2];
   return SortData([
     for (final i in order)
       (
         id: i,
-        label: const ['All books', 'Comics', 'To read'][i],
+        label: _name(i),
         child: Builder(
           builder: (context) => Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(const ['All books', 'Comics', 'To read'][i], maxLines: 1, style: T.titleS.copyWith(color: context.c.text)),
-            Text('${const [48, 12, 9][i]} books', maxLines: 1, style: T.bodyS.copyWith(color: context.c.text2)),
+            Text(_name(i), maxLines: 1, style: T.titleS.copyWith(color: context.c.text)),
+            Text(t('common.books', {'n': const [48, 12, 9][i]}), maxLines: 1, style: T.bodyS.copyWith(color: context.c.text2)),
           ]),
         ),
       ),
