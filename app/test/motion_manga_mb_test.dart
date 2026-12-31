@@ -175,7 +175,7 @@ void main() {
 
     testWidgets('shows all of a long text, with large print and less motion', (t) async {
       phone(t);
-      const long = 'Notifications for all4one are off. You can turn them on in your phone\'s settings';
+      const long = 'Notifications for one4all are off. You can turn them on in your phone\'s settings';
       for (final less in [false, true]) {
         await t.pumpWidget(frame(const SizedBox(), less: less, text: 1.6));
         showNote(long, action: 'Settings', onAction: () {});

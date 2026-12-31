@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/library.dart' show newId;
 
-/// Hands [files] to an all4one that is already open on [dir], so that two never
+/// Hands [files] to a one4all that is already open on [dir], so that two never
 /// write to one library. Answers false when this is the only one, and from then
 /// on [onFiles] gets the files of any that start later.
 Future<bool> handedOver(String dir, List<String> files, void Function(List<String>) onFiles) async {

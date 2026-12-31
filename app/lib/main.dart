@@ -130,7 +130,7 @@ Future<void> _window() async {
     h = min(h, screen.size.height / screen.devicePixelRatio - 110);
   }
   final max = s.raw('windowMax') == true;
-  await windowManager.waitUntilReadyToShow(WindowOptions(size: Size(w, h), minimumSize: const Size(360, 560), center: true, title: 'all4one'));
+  await windowManager.waitUntilReadyToShow(WindowOptions(size: Size(w, h), minimumSize: const Size(360, 560), center: true, title: 'one4all'));
   if (max && Platform.isLinux) await windowManager.maximize();
   await Start.window(w, h, max: max);
   await windowManager.setPreventClose(true);
@@ -264,7 +264,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
       return A4Theme(
         colors: c,
         child: MaterialApp(
-          title: 'all4one',
+          title: 'one4all',
           locale: Locale(Lang.code),
           supportedLocales: [for (final c in Lang.names.keys) Locale(c)],
           localizationsDelegates: flutterTexts,

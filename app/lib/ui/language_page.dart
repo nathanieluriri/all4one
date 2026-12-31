@@ -11,7 +11,7 @@ import 'settings_screen.dart';
 import 'widgets.dart';
 
 /// Where a reader can tell that a word is wrong.
-const _page = 'https://github.com/nathanieluriri/all4one/issues';
+const _page = 'https://github.com/nathanieluriri/one4all/issues';
 
 /// Opens that page in the browser. Where there is none, the address is copied, so nobody stands before a dead button.
 Future<void> tellUs() async {

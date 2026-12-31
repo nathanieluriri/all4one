@@ -120,11 +120,11 @@ class Player extends Sound {
   Future<mk.Player> _engine() async {
     if (_mk case final p?) return p;
     final p = _mk = mk.Player(
-      configuration: const mk.PlayerConfiguration(title: 'all4one', bufferSize: 8 << 20),
+      configuration: const mk.PlayerConfiguration(title: 'one4all', bufferSize: 8 << 20),
     );
     final native = p.platform! as mk.NativePlayer;
     await native.setProperty('volume-max', '200');
-    await native.setProperty('audio-client-name', 'all4one');
+    await native.setProperty('audio-client-name', 'one4all');
     await native.setProperty('gapless-audio', 'weak');
     await native.setProperty('audio-fallback-to-null', 'yes');
     await native.observeProperty('af-metadata/hush', _hush);

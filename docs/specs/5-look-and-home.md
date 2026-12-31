@@ -12,7 +12,7 @@ Look at `art/sheets/logo-kit.webp`. A thick white 4 whose dark opening is a cosy
 | `mark.svg`, `mark-day.svg` | Inside the app |
 | `wordmark-night.svg`, `wordmark-day.svg` | Library top bar, wide rail, More page, About page |
 
-Replace: `res/mipmap-anydpi-v26/ic_launcher.xml` and its pictures, `values/colors.xml` `icon_back`, `windows/runner/resources/app_icon.ico`, `linux/packaging/all4one.png`, the text "all4one" in `more_screen.dart`, `about_screen.dart` and `lock_screen.dart`, and "all4one"/"a4o" in the rail in `shell.dart`. Keep both layers apart so Android can move them.
+Replace: `res/mipmap-anydpi-v26/ic_launcher.xml` and its pictures, `values/colors.xml` `icon_back`, `windows/runner/resources/app_icon.ico`, `linux/packaging/one4all.png`, the text "one4all" in `more_screen.dart`, `about_screen.dart` and `lock_screen.dart`, and "one4all"/"a4o" in the rail in `shell.dart`. Keep both layers apart so Android can move them.
 
 In the app the mark is drawn in code (`lib/ui/nook.dart`; the paths and `eyes(look, open)` are in `logo.py`), because **it is alive**: every 20 to 60 seconds the eyes blink or look at something new on the screen, they follow a dragged file, they close after 2 quiet minutes. A tap makes the buddy pop out of the nook, once per tap, never in the way.
 
@@ -48,7 +48,7 @@ Readers who already have books skip all this. They get one "What's new" card in 
 - `material_ui` exports `GlobalMaterialLocalizations` with en, de, es, fr, id, ja, pt and sw. Use it, and add one small delegate that gives pcm, yo, ig and ha our own texts.
 - Kotlin texts (notifications, Live, Work) come from Dart, not `strings.xml`. File names of Android channels may stay.
 - Fonts: Reddit Sans, Literata and Atkinson lack ɓ ɗ ƙ ƴ Ɓ Ɗ Ƙ Ƴ. Atkinson also lacks ẹ ọ ṣ ị ụ ṅ in both cases, ₦ and ŋ; all lack ḿ and ǹ. Add a tiny Noto Sans subset (OFL) with all of these as `fontFamilyFallback`. For Yorùbá `ǹ` write n + U+0300. Japanese uses system fonts.
-- Style: warm, short, how friends talk. Pidgin is real Pidgin, not English with changed spelling. Keep "all4one" and buddy names.
+- Style: warm, short, how friends talk. Pidgin is real Pidgin, not English with changed spelling. Keep "one4all" and buddy names.
 - Tests: every key in every language, same placeholders, no text left in `lib/ui` that is not looked up, no overflow at 360 wide with text size 1.3 for all twelve on the main screens.
 - **Sound words:** `data/words/<code>.json`. Say on the language page: "Our words for some languages are new. Tell us if one sounds wrong." Yorùbá, Igbo, Hausa, Pidgin and Kiswahili were checked against dictionaries where possible, not by a native speaker.
 - Draw size: width × clamp(√((original height ÷ original width) ÷ (h ÷ w)), 1, 1.45), then keep it inside the screen. `original` is the Japanese entry of the same key. To change a word: edit `words.tsv`, run `tools/letters.py`.

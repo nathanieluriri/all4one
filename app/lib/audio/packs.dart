@@ -39,7 +39,7 @@ class Pack {
   String get brief => _own('brief') ?? _name.replaceFirst(' voices', '');
   String? _own(String form) => _name.startsWith('voice.') ? t('$_name.$form') : null;
 
-  static const _from = 'https://github.com/k2-fsa/sherpa-onnx/releases/download', _ours = 'https://github.com/nathanieluriri/all4one/releases/download/voices-1';
+  static const _from = 'https://github.com/k2-fsa/sherpa-onnx/releases/download', _ours = 'https://github.com/nathanieluriri/one4all/releases/download/voices-1';
 
   /// Kitten nano 0.8. The copy upstream is the same model, not made smaller, and
   /// has no word list: the app brings one.

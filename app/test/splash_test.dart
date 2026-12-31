@@ -317,7 +317,7 @@ void main() {
     testWidgets('is read as the name', (t) async {
       final s = t.ensureSemantics();
       await t.pumpWidget(frame());
-      expect(find.bySemanticsLabel('all4one'), findsOneWidget);
+      expect(find.bySemanticsLabel('one4all'), findsOneWidget);
       s.dispose();
       await t.pumpWidget(const SizedBox());
     });

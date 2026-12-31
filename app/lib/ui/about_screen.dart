@@ -44,7 +44,7 @@ class AboutScreen extends StatelessWidget {
 }
 
 /// What a report of a problem needs. Nothing about the reader or the books.
-String aboutDevice() => 'all4one $appVersion, ${Platform.operatingSystem} ${Platform.operatingSystemVersion}, ${Lang.code}';
+String aboutDevice() => 'one4all $appVersion, ${Platform.operatingSystem} ${Platform.operatingSystemVersion}, ${Lang.code}';
 
 class HelpScreen extends StatefulWidget {
   const HelpScreen({super.key});

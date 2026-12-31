@@ -11,13 +11,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 root=$work/deb
-mkdir -p "$root/DEBIAN" "$root/usr/lib/all4one" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/512x512/apps"
-cp -r "$bundle/." "$root/usr/lib/all4one"
-ln -s ../lib/all4one/all4one "$root/usr/bin/all4one"
-cp "$here/all4one.desktop" "$root/usr/share/applications/com.nathanieluriri.all4one.desktop"
-cp "$here/all4one.png" "$root/usr/share/icons/hicolor/512x512/apps/all4one.png"
+mkdir -p "$root/DEBIAN" "$root/usr/lib/one4all" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/512x512/apps"
+cp -r "$bundle/." "$root/usr/lib/one4all"
+ln -s ../lib/one4all/one4all "$root/usr/bin/one4all"
+cp "$here/one4all.desktop" "$root/usr/share/applications/com.nathanieluriri.all4one.desktop"
+cp "$here/one4all.png" "$root/usr/share/icons/hicolor/512x512/apps/one4all.png"
 cat > "$root/DEBIAN/control" <<CONTROL
-Package: all4one
+Package: one4all
 Version: $version
 Architecture: amd64
 Maintainer: nathanieluriri <nathanieluriri@users.noreply.github.com>
@@ -26,12 +26,14 @@ Priority: optional
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: libgtk-3-0 | libgtk-3-0t64, libmpv2 | libmpv1, libstdc++6
 Recommends: espeak-ng
+Conflicts: all4one
+Replaces: all4one
 Description: Reads every book, comic, paper and audiobook you own
  One library for ebooks, comics, PDFs and audiobooks. Books stay on this
  computer.
 CONTROL
-dpkg-deb --root-owner-group --build "$root" "$out/all4one_${version}_amd64.deb"
+dpkg-deb --root-owner-group --build "$root" "$out/one4all_${version}_amd64.deb"
 
-mkdir "$work/all4one"
-cp -r "$bundle/." "$work/all4one"
-tar -C "$work" -czf "$out/all4one-$version-linux-x64.tar.gz" all4one
+mkdir "$work/one4all"
+cp -r "$bundle/." "$work/one4all"
+tar -C "$work" -czf "$out/one4all-$version-linux-x64.tar.gz" one4all

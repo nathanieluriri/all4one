@@ -190,7 +190,7 @@ void main() {
 
   testWidgets('says what went wrong and offers another try', (t) async {
     unawaited(await open(t));
-    for (final why in ['The file arrived damaged, two times. Another network may help.', 'The file isn\'t there any more. A newer version of all4one may know where to find it.']) {
+    for (final why in ['The file arrived damaged, two times. Another network may help.', 'The file isn\'t there any more. A newer version of one4all may know where to find it.']) {
       store.at(PackStep.downloading, .5);
       await t.pump();
       expect(find.text('Try again'), findsNothing);

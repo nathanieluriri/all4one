@@ -353,7 +353,7 @@ void main() {
       test('$name ends it, with a word on what to do', () async {
         server.odd.add(answer);
         expect(await s.download(k), isFalse);
-        expect(s.error(k), 'The file isn\'t there any more. A newer version of all4one may know where to find it.');
+        expect(s.error(k), 'The file isn\'t there any more. A newer version of one4all may know where to find it.');
         expect(s.worthRetry(k), isFalse);
         expect(part(s, k).readAsBytesSync(), data.sublist(0, 20000));
       });

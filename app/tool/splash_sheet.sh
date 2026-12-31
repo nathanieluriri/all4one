@@ -16,7 +16,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/film" "$work/ours" "$work/data"
 ffmpeg -v error -i "$app/../docs/specs/art/splash/splash-$film.mp4" "$work/film/%03d.png"
-A4_SHOTS=$work/ours A4_SIZE=$size A4_GO=splash:$kind:$at:$buddy A4_SET=$set timeout 120 xvfb-run -a -s '-screen 0 1700x1200x24' "$app/build/linux/x64/debug/bundle/all4one" --data="$work/data" > "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
+A4_SHOTS=$work/ours A4_SIZE=$size A4_GO=splash:$kind:$at:$buddy A4_SET=$set timeout 120 xvfb-run -a -s '-screen 0 1700x1200x24' "$app/build/linux/x64/debug/bundle/one4all" --data="$work/data" > "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
 rows=()
 high=${size#*x}
 n=0

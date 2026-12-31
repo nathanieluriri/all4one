@@ -90,11 +90,11 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.nathanieluriri" "\0"
-            VALUE "FileDescription", "all4one" "\0"
+            VALUE "FileDescription", "one4all" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "all4one" "\0"
+            VALUE "InternalName", "one4all" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.nathanieluriri. All rights reserved." "\0"
-            VALUE "OriginalFilename", "all4one.exe" "\0"
+            VALUE "OriginalFilename", "one4all.exe" "\0"
             VALUE "ProductName", "all4one" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

@@ -177,7 +177,7 @@ def make():
         pic = Image.new('RGBA', (size, size)); pic.paste(png(read('icon'), size - edge * 2), (edge, edge))
         put(f'{res}/mipmap-{name}/ic_launcher.png', pic)
     put('windows/runner/resources/app_icon.ico', ico([16, 24, 32, 48, 64, 128, 256]))
-    put('linux/packaging/all4one.png', png(read('icon'), 512))
+    put('linux/packaging/one4all.png', png(read('icon'), 512))
 
 
 def mask(pic, kind):
@@ -191,7 +191,7 @@ def sheet(out):
     say = lambda x, y, s: draw_.text((x, y), s, fill='#B4B1C2')
     def lay(p, x, y): pic.paste(p, (x, y), p)
     say(24, 8, 'icon.svg, the Linux picture (512) and the seven of the Windows .ico, at their real size')
-    lay(Image.open(f'{APP}/linux/packaging/all4one.png'), 24, 28); x = 556
+    lay(Image.open(f'{APP}/linux/packaging/one4all.png'), 24, 28); x = 556
     icon = Image.open(f'{APP}/windows/runner/resources/app_icon.ico')
     for s in (256, 128, 64, 48, 32, 24, 16):
         lay(icon.ico.getimage((s, s)).convert('RGBA'), x, 28); say(x, 32 + s, str(s)); x += s + 20

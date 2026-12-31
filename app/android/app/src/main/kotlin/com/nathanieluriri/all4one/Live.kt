@@ -175,7 +175,7 @@ class Nudge : BroadcastReceiver() {
     private fun post(c: Context) {
         val kept = kept(c)
         val text = kept.getString("text", "")
-        val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, Live.channel(c, "nudge", kept.getString("channel", null) ?: "all4one", NotificationManager.IMPORTANCE_DEFAULT)) else Notification.Builder(c))
+        val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, Live.channel(c, "nudge", kept.getString("channel", null) ?: "one4all", NotificationManager.IMPORTANCE_DEFAULT)) else Notification.Builder(c))
             .setSmallIcon(R.drawable.ic_logo)
             .setContentTitle(kept.getString("title", ""))
             .setContentText(text)

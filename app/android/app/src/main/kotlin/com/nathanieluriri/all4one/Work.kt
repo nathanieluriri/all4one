@@ -59,7 +59,7 @@ class Work : Service() {
         }
         if (!held) held = bindService(Intent().setClassName(this, "com.ryanheise.audioservice.AudioService"), hold, Context.BIND_AUTO_CREATE)
         if (awake == null) {
-            awake = getSystemService(PowerManager::class.java)!!.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "all4one:work").apply {
+            awake = getSystemService(PowerManager::class.java)!!.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "one4all:work").apply {
                 setReferenceCounted(false)
                 acquire(6 * 60 * 60 * 1000L)
             }
@@ -159,7 +159,7 @@ class Work : Service() {
         val text: String = "",
         val at: Int = -1,
         val stop: String = "",
-        val channel: String = "all4one",
+        val channel: String = "one4all",
         val late: String = "",
         val lateText: String = "",
     )

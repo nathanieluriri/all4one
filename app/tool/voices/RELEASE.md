@@ -1,4 +1,4 @@
-Voice packs for all4one. The app downloads them when a reader asks for a voice, and then makes speech on the device. Nobody needs to download them by hand.
+Voice packs for one4all. The app downloads them when a reader asks for a voice, and then makes speech on the device. Nobody needs to download them by hand.
 
 | File | Voice in the app | What it is | Licence |
 |---|---|---|---|

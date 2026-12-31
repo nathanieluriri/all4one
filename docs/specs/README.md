@@ -1,4 +1,4 @@
-# all4one: make it feel alive, make readers feel at home
+# one4all: make it feel alive, make readers feel at home
 
 Read these in order, all of them, before changing anything.
 

@@ -1,4 +1,4 @@
-# Design profile: all4one (working name)
+# Design profile: one4all (working name)
 
 ## Product
 - One line: a local-first reader that opens ebooks, comics, PDFs and audiobooks in one library, with on-device narration. Books never leave the device; only small records sync (Pro): progress, sessions, highlights and notes, tabs and settings.

@@ -1,6 +1,6 @@
 # The prompt
 
-Paste everything in the box into a new session on `nathanieluriri/all4one`. If a session ends early, paste it again in a new one: it goes on where the last one stopped.
+Paste everything in the box into a new session on `nathanieluriri/one4all`. If a session ends early, paste it again in a new one: it goes on where the last one stopped.
 
 ```text
 Build everything described in the specifications of this repo, from beginning to end, using the gauntlet loop (/gauntlet-loop:gauntlet-loop).

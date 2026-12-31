@@ -50,7 +50,7 @@ class MpvDeck implements Deck, Fades {
     });
   }
 
-  final _it = mk.Player(configuration: const mk.PlayerConfiguration(title: 'all4one'));
+  final _it = mk.Player(configuration: const mk.PlayerConfiguration(title: 'one4all'));
   late final _mpv = _it.platform! as mk.NativePlayer;
   final _done = StreamController<void>.broadcast();
   String _now = '';
@@ -68,7 +68,7 @@ class MpvDeck implements Deck, Fades {
   void _set(String name, String value) => unawaited(_mpv.setProperty(name, value));
 
   late final _ready = () async {
-    await _mpv.setProperty('audio-client-name', 'all4one');
+    await _mpv.setProperty('audio-client-name', 'one4all');
     await _mpv.setProperty('audio-fallback-to-null', 'yes');
     // With a file in the queue the player goes on before the device has played the last of the one before. Without
     // one it has to wait for that, or the end of the sentence is lost.

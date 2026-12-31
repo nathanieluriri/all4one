@@ -17,7 +17,7 @@ The owner asked for every question to be answered in advance. These answers stan
 
 - **Colour rules stay:** violet is reading, amber is listening only, red is errors only, green is finished only. Effects follow the role of the control they belong to.
 - **Logo:** `art/logo/`. The 4 is a cosy nook where somebody lives; its stem is a bookmark. Replace the old one everywhere.
-- **Name:** all4one, lower case. Short form in the narrow desktop rail: the mark alone, no "a4o".
+- **Name:** one4all, lower case. Short form in the narrow desktop rail: the mark alone, no "a4o".
 - **Themes:** dark, light, true black, same as the device. Every effect must work in all of them.
 - **Fonts:** Reddit Sans stays for the app. Sound words are drawn shapes, not a font.
 - **Haptics:** yes, light, on by default, one switch. **Sound effects:** none, because people listen to books here.
@@ -57,7 +57,7 @@ The owner asked for every question to be answered in advance. These answers stan
 
 ## Hosting the voice packs
 
-- If the starting prompt allows it (the one in PROMPT.md does): one **public prerelease named `voices-1`** on `nathanieluriri/all4one` with the voice packs and their licence files, made by a workflow in the repo. If that line was taken out, use the upstream archives instead, pinned by size and SHA-256. It holds only what we change: the small Kitten build and the faster Kokoro build (both Apache 2.0). Everything unchanged, Supertonic 3 too, comes from its upstream address, pinned by size and SHA-256. The rules for using Supertonic 3 (OpenRAIL-M) show before that download, with a link to the full text.
+- If the starting prompt allows it (the one in PROMPT.md does): one **public prerelease named `voices-1`** on `nathanieluriri/one4all` with the voice packs and their licence files, made by a workflow in the repo. If that line was taken out, use the upstream archives instead, pinned by size and SHA-256. It holds only what we change: the small Kitten build and the faster Kokoro build (both Apache 2.0). Everything unchanged, Supertonic 3 too, comes from its upstream address, pinned by size and SHA-256. The rules for using Supertonic 3 (OpenRAIL-M) show before that download, with a link to the full text.
 - The recogniser and punctuation packs stay at their upstream address, pinned by size and SHA-256, unless you find a licence that clearly allows a copy.
 
 ## Git and process

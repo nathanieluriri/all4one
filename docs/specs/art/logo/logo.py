@@ -1,4 +1,4 @@
-"""The all4one mark: a four somebody lives in, with a bookmark for a stem. Writes every SVG the app needs.
+"""The one4all mark: a four somebody lives in, with a bookmark for a stem. Writes every SVG the app needs.
 
 python logo.py REDDIT_SANS_700.ttf OUT_DIR
 """
@@ -44,8 +44,8 @@ def word(font, text, x, base, size, fill):
         g = cm[ord(ch)]; pen = SVGPathPen(gs, ntos=lambda v: f'{v:.2f}'.rstrip('0').rstrip('.')); gs[g].draw(TransformPen(pen, (k, 0, 0, -k, x, base))); d += pen.getCommands(); x += gs[g].width * k + kern
     return p(d, fill), x
 def wordmark(font, fill, **k):
-    a, x = word(font, 'all', 2, 71.5, 72, fill); s = 1.0; four = f'<g transform="translate({x - 17.2 + 3.5:.2f} 0)">{mark(**k)}</g>'
-    b, x2 = word(font, 'one', x - 17.2 + 89.4 + 7.2, 71.5, 72, fill); return a + four + b, x2 + 1
+    a, x = word(font, 'one', 1.63, 71.5, 72, fill); s = 1.0; four = f'<g transform="translate({x - 17.2 + 3.5:.2f} 0)">{mark(**k)}</g>'
+    b, x2 = word(font, 'all', x - 17.2 + 89.4 + 7.2, 71.5, 72, fill); return a + four + b, x2 + 1
 
 def svg(body, w=108, h=108, box=None): return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{box or f"0 0 {w} {h}"}">{body}</svg>\n'
 if __name__ == '__main__':

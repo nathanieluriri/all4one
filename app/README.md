@@ -1,4 +1,4 @@
-# all4one
+# one4all
 
 One reader for ebooks, comics, PDFs and audiobooks, for Android, Windows and Linux. Books stay on the device.
 
@@ -80,5 +80,5 @@ Downloads, matching and big imports run through `Work.run` in `lib/platform/work
 
 - Pro has no payment behind it. "Try Pro for free" turns it on.
 - Reading groups and nudges between friends need a server and are not built yet.
-- Sync writes one small file per device into a folder the reader picks, such as a Syncthing or cloud drive folder. There is no all4one server.
+- Sync writes one small file per device into a folder the reader picks, such as a Syncthing or cloud drive folder. There is no one4all server.
 - `android/app/test.p12` is a public key for test builds only. A store release needs a private key kept out of this repository.

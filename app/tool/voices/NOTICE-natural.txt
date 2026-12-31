@@ -1,4 +1,4 @@
-Natural, a voice pack for all4one
+Natural, a voice pack for one4all
 
 This is Kokoro 82M v1.0 by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), as
 prepared for sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx, kokoro-multi-lang-v1_0).

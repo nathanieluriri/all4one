@@ -40,7 +40,7 @@ Future<Uint8List> getBytes(Uri uri) async {
   final http = HttpClient()..connectionTimeout = const Duration(seconds: 12);
   try {
     final req = await http.getUrl(uri);
-    req.headers.set(HttpHeaders.userAgentHeader, 'all4one-reader');
+    req.headers.set(HttpHeaders.userAgentHeader, 'one4all-reader');
     final res = await req.close().timeout(const Duration(seconds: 20));
     if (res.statusCode != 200) throw HttpException('status ${res.statusCode}', uri: uri);
     final out = BytesBuilder();

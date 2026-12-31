@@ -506,7 +506,7 @@ class SplashFilm {
 
   void _word(Canvas c, Offset at, double left, double z, double l, Size s) {
     final ink = flat(Mark.letters(colors));
-    for (final (path, clip, by) in [(Mark.all, Rect.fromLTRB(0, 0, at.dx + 34 * z, s.height), 88), (Mark.one, Rect.fromLTRB(at.dx + 66 * z, 0, s.width, s.height), -96)]) {
+    for (final (path, clip, by) in [(Mark.one, Rect.fromLTRB(0, 0, at.dx + 34 * z, s.height), 88), (Mark.all, Rect.fromLTRB(at.dx + 66 * z, 0, s.width, s.height), -96)]) {
       c
         ..save()
         ..clipRect(clip)

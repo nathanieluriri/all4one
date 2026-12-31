@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=all4one
+Name=one4all
 Comment=Read and listen to every book, comic and paper you own
-Exec=all4one %F
-Icon=all4one
+Exec=one4all %F
+Icon=one4all
 Terminal=false
 Categories=Office;Viewer;AudioVideo;Audio;
 StartupWMClass=com.nathanieluriri.all4one

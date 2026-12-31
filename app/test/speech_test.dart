@@ -944,7 +944,7 @@ void main() {
     });
 
     File model() => File(p.join(packs.dir(Pack.quick), 'model.onnx'));
-    const damaged = 'The files of the Quick voices are damaged. Get them again, and the reading goes on.', fell = 'all4one closed while it loaded the Quick voices. Getting them again puts that right.';
+    const damaged = 'The files of the Quick voices are damaged. Get them again, and the reading goes on.', fell = 'one4all closed while it loaded the Quick voices. Getting them again puts that right.';
 
     test('is never loaded, whether it is cut short, changed or gone', () async {
       real();

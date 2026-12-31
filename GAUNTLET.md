@@ -1,4 +1,4 @@
-# GAUNTLET: all4one 0.3.0, alive and at home
+# GAUNTLET: one4all 0.3.0, alive and at home
 
 Started 29 December 2026. Status: in progress. Work branch: `feel-at-home`.
 
