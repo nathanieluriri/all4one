@@ -170,7 +170,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
                 if (empty && !librarySearch.value)
                   const Expanded(child: Rise(far: 120, child: _EmptyLibrary()))
                 else if (librarySearch.value)
-                  Expanded(child: _finds ? Padding(padding: EdgeInsets.fromLTRB(12, 4, 14, 12 + MediaQuery.viewInsetsOf(context).bottom), child: Align(alignment: Alignment.topCenter, child: Material(type: MaterialType.transparency, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _command())))) : _results())
+                  Expanded(child: _finds ? Padding(padding: EdgeInsets.fromLTRB(12, 4, 14, 12 + MediaQuery.viewInsetsOf(context).bottom), child: Align(alignment: Alignment.topCenter, child: Material(type: MaterialType.transparency, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _command())))) : OverKeyboard(child: _results()))
                 else ...[
                   TabStrip(controller: _tabs, tabs: [for (final tab in lib.tabs) (tab.title, lib.inTab(tab).length)], onEdit: () => goTo(const TabsScreen())),
                   Expanded(

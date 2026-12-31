@@ -29,7 +29,7 @@ Future<Object?> openContents(BuildContext context, Document doc, Item item, {req
       alignment: Alignment.centerLeft,
       child: A4Theme(
         colors: c,
-        child: Material(color: c.surface, child: SafeArea(child: SizedBox(width: 380, height: double.infinity, child: Padding(padding: const EdgeInsets.only(top: 16), child: panel)))),
+        child: Material(color: c.surface, child: SafeArea(child: SizedBox(width: 380, height: double.infinity, child: Padding(padding: const EdgeInsets.only(top: 16), child: OverKeyboard(child: panel))))),
       ),
     ),
   );

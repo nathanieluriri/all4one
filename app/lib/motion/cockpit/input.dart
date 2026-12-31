@@ -259,6 +259,8 @@ class _CockpitInputState extends State<CockpitInput> with FxControl, Painted, Cl
         key: _field,
         controller: d.controller,
         focusNode: _focus,
+        // The whole panel stays in sight over the keyboard, not only the line.
+        scrollPadding: const EdgeInsets.fromLTRB(20, 56, 20, 56),
         autofocus: d.auto,
         // In a question the finger on a button must not send the keyboard away first.
         onTapOutside: d.auto ? (_) {} : null,

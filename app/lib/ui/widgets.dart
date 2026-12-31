@@ -428,7 +428,7 @@ class A4Page extends StatelessWidget {
     color: context.c.canvas,
     child: SafeArea(
       bottom: false,
-      child: Column(
+      child: OverKeyboard(child: Column(
         children: [
           bar,
           Expanded(
@@ -448,8 +448,20 @@ class A4Page extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      )),
     ),
+  );
+}
+
+/// Ends where the keyboard begins, so that a field scrolls clear of it.
+class OverKeyboard extends StatelessWidget {
+  const OverKeyboard({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: MediaQuery.removeViewInsets(context: context, removeBottom: true, child: child),
   );
 }
 
@@ -745,7 +757,8 @@ Future<V?> _openSheet<V>(BuildContext context, WidgetBuilder builder, double wid
       Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: Container(
-          constraints: share == null || MediaQuery.viewInsetsOf(context).bottom > 0 ? null : BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * share),
+          // Never null: without its box the sheet would start anew when the keyboard comes, and lose what was written.
+          constraints: share == null || MediaQuery.viewInsetsOf(context).bottom > 0 ? const BoxConstraints() : BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * share),
           padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
