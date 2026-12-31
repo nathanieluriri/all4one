@@ -1,4 +1,4 @@
-Quick, a voice pack for one4all
+Quick, a voice pack for all4one
 
 model.onnx, voices.bin and tokens.txt are Kitten TTS nano 0.8 by KittenML
 (https://github.com/KittenML/KittenTTS), as prepared for sherpa-onnx
