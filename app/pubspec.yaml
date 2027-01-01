@@ -62,6 +62,7 @@ flutter:
     - assets/lang/
     - assets/motion/cartoon/
     - assets/motion/cockpit/
+    - shorebird.yaml
   fonts:
     - family: Reddit Sans
       fonts:
