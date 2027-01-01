@@ -16,12 +16,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: no-soap-shader, ref: 5f057d9, change: no-soap-shader }
-          - { name: no-pixel-shader, ref: 5f057d9, change: no-pixel-shader }
-          - { name: no-shaders, ref: 5f057d9, change: no-shaders }
-          - { name: no-drop, ref: 5f057d9, change: no-drop }
-          - { name: no-pile, ref: 5f057d9, change: no-pile }
-          - { name: no-library, ref: 5f057d9, change: no-library }
+          - { name: plain, ref: 5f057d9, change: plain }
+          - { name: no-flight, ref: 5f057d9, change: no-flight }
+          - { name: no-lid, ref: 5f057d9, change: no-lid }
+          - { name: lid-flat, ref: 5f057d9, change: lid-flat }
+          - { name: lid-no-clip, ref: 5f057d9, change: lid-no-clip }
+          - { name: no-window, ref: 5f057d9, change: no-window }
+          - { name: no-landing, ref: 5f057d9, change: no-landing }
+          - { name: no-homecard, ref: 5f057d9, change: no-homecard }
     name: ${{ matrix.name }}
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
@@ -65,5 +67,5 @@ jobs:
           grep -vE 'warning|native/' test.log | tail -25
           echo "RESULT ${{ matrix.name }} exit $code, ok lines $(grep -c 'ok: ' test.log), phone $(adb devices | grep -c 'emulator.*device$')"
           tail -5 "$RUNNER_TEMP/phone.log"
-          grep -iE 'FILM|F libc|F DEBUG|FATAL' "$RUNNER_TEMP/logcat.log" | tail -25 | cut -c1-250
+          grep -iE 'STEP|ok: |F libc|F DEBUG|FATAL' "$RUNNER_TEMP/logcat.log" | tail -25 | cut -c1-250
         shell: bash --noprofile --norc {0}
