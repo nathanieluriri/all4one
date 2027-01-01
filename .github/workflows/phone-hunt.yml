@@ -3,7 +3,7 @@ name: phone-hunt
 on:
   push:
     branches: [claude/nice-hamilton-e27ppr]
-    paths: ['.github/workflows/phone-hunt.yml']
+    paths: ['.github/workflows/phone-hunt.yml', '.github/hunt.py']
 
 permissions:
   contents: read
@@ -16,14 +16,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: 1-leave, ref: f27123e }
-          - { name: 2-xmotion, ref: cc6f1cc }
-          - { name: 3-soap-pixel-splash, ref: f0ed923 }
-          - { name: 4-readers, ref: 829d6e1 }
-          - { name: 5-settings, ref: e1a7db1 }
-          - { name: 6-library, ref: bf86160 }
-          - { name: now-old-soap, ref: 5f057d9, change: soap }
-          - { name: now-old-splash, ref: 5f057d9, change: nosplash }
+          - { name: plain, ref: 5f057d9, change: plain }
+          - { name: no-rise, ref: 5f057d9, change: no-rise }
+          - { name: no-film-paint, ref: 5f057d9, change: no-film-paint }
+          - { name: no-fade, ref: 5f057d9, change: no-fade }
+          - { name: no-word, ref: 5f057d9, change: no-word }
+          - { name: no-sitter, ref: 5f057d9, change: no-sitter }
+          - { name: no-nook, ref: 5f057d9, change: no-nook }
+          - { name: no-words, ref: 5f057d9, change: no-words }
     name: ${{ matrix.name }}
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
@@ -42,12 +42,7 @@ jobs:
       - run: |
           git clone -q --depth 1 -b 3.50.4 https://github.com/flutter/flutter "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - if: matrix.change == 'soap'
-        run: git checkout -q 4342a30 -- shaders/soap.frag && git status --short
-      - if: matrix.change == 'nosplash'
-        run: |
-          sed -i "s/if (_opening) Splash(/if (false) Splash(/" lib/main.dart
-          git diff --stat
+      - run: git show ${{ github.sha }}:.github/hunt.py | python3 - ${{ matrix.change }} && git diff --stat
       - run: |
           flutter build apk --debug --target-platform android-x64
           (cd android && ./gradlew --stop) || true
@@ -72,5 +67,5 @@ jobs:
           grep -vE 'warning|native/' test.log | tail -25
           echo "RESULT ${{ matrix.name }} exit $code, ok lines $(grep -c 'ok: ' test.log), phone $(adb devices | grep -c 'emulator.*device$')"
           tail -5 "$RUNNER_TEMP/phone.log"
-          grep -iE 'flutter|F libc|F DEBUG|FATAL' "$RUNNER_TEMP/logcat.log" | grep -v nativeloader | tail -15 | cut -c1-250
+          grep -iE 'FILM|F libc|F DEBUG|FATAL' "$RUNNER_TEMP/logcat.log" | tail -25 | cut -c1-250
         shell: bash --noprofile --norc {0}
