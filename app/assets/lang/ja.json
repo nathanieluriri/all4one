@@ -1310,6 +1310,8 @@
   "settings.leaves.booksSub": "出ません。サーバーもアカウントもありません。",
   "settings.leaves.dictionary": "辞書",
   "settings.leaves.dictionarySub": "調べた言葉だけがWiktionaryに送られます。",
+  "settings.leaves.fixes": "アプリの修正",
+  "settings.leaves.fixesSub": "起動時に、小さな修正がないかShorebirdに確認します。送るのはアプリのバージョン、端末の種類、ランダムな番号だけで、あなたや本のことは送りません。",
   "settings.leaves.lookUp": "調べる",
   "settings.leaves.lookUpSub": "「調べる」をタップすると、タイトルと著者がOpen Libraryに送られます。",
   "settings.leaves.mates": "いっしょに読む",

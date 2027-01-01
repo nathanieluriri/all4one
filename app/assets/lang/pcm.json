@@ -1310,6 +1310,8 @@
   "settings.leaves.booksSub": "Never. No server, no account.",
   "settings.leaves.dictionary": "Dictionary",
   "settings.leaves.dictionarySub": "Na only di one word wey you check dey go Wiktionary.",
+  "settings.leaves.fixes": "Fixes for di app",
+  "settings.leaves.fixesSub": "When e start, e dey ask Shorebird for small fixes. E dey send di app version, di kind of device and one random number, nothing about you or your books.",
   "settings.leaves.lookUp": "Check am",
   "settings.leaves.lookUpSub": "Di title and author dey go Open Library when you tap Check am.",
   "settings.leaves.mates": "Read together",

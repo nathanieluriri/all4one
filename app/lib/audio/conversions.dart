@@ -35,6 +35,9 @@ abstract interface class Share {
   /// The sentence to make next, or null when the rest is being made elsewhere.
   int? pick(Conversion c, Lines lines, int from);
 
+  /// Whether another device is at [c] too, so that this one may still get something.
+  bool shared(Conversion c);
+
   /// The sentence with this name is ready here.
   void made(String item, String name);
 }
@@ -73,6 +76,9 @@ class Conversions extends ChangeNotifier implements LongWork {
   Conversion? get now => list.where((c) => c.waits).firstOrNull;
   Conversion? of(Item i, [String? voice]) => list.where((c) => c.item.id == i.id && (voice == null || c.voice.id == voice)).firstOrNull;
   Count? countOf(Conversion c) => tally.of(c.item).where((x) => x.voice == c.voice.id && x.lang == spokenBy(c.voice.engine, c.lang)).firstOrNull;
+
+  @override
+  bool get busy => _script != null || now != null;
 
   @override
   Set<String> get keeps => {for (final c in list) c.item.id};
@@ -283,6 +289,7 @@ class Conversions extends ChangeNotifier implements LongWork {
   void _say(Rest? why) {
     if (rest == why) return;
     rest = why;
+    _hold();
     notifyListeners();
   }
 
@@ -319,7 +326,8 @@ class Conversions extends ChangeNotifier implements LongWork {
 
   Completer<void>? _held;
   void _hold() {
-    final on = now != null && !_late;
+    // With a low battery nothing is worth keeping the phone awake for.
+    final c = now, on = c != null && !_late && (rest != Rest.battery || (share?.shared(c) ?? false));
     if (!on) {
       _held?.complete();
       _held = null;

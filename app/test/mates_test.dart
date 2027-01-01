@@ -55,7 +55,7 @@ class _Device {
     tally = Tally(lib, cache);
     list = Conversions(lib, settings, speech, tally, voice: (id) async => hasVoice ? madeVoices.firstWhere((v) => v.id == id) : null, battery: () async => charge, hot: () async => false);
     mates = Mates(lib, settings, finder: Finder(port: port, alone: true), pace: const Duration(milliseconds: 60))..sayName = () => name;
-    together = Together(mates, list, cache)
+    together = Together(mates, list, cache, build: (_) => build)
       ..onOffer = (o) async {
         offers.add(o);
         return yes;
@@ -67,6 +67,7 @@ class _Device {
   final voice = _Voice();
   Charge? charge;
   bool hasVoice = true, yes = true;
+  String build = 'one';
   final offers = <Offer>[], refused = <String>[];
   late final Store store;
   late final Settings settings;
@@ -313,7 +314,11 @@ void main() {
     await ask('differs');
     await ben.lib.remove({b.id});
     await ben.book('One');
-    ben.hasVoice = false;
+    ben.build = 'two';
+    await ask('differs');
+    ben
+      ..build = 'one'
+      ..hasVoice = false;
     await ask('noVoice');
     ben
       ..hasVoice = true

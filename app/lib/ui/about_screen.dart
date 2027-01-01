@@ -18,7 +18,7 @@ import 'widgets.dart';
 
 export 'licences.dart' show LicencesScreen;
 
-const appVersion = '0.3.0';
+const appVersion = '0.4.0';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});

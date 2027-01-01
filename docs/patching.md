@@ -12,7 +12,7 @@ Shorebird sends small fixes to an app that is installed already, without a new d
 
 ## Each time
 
-- `release` builds a version that can be patched. Raise `VERSION` in `shorebird.yml` and `app.yml` and the version in `pubspec.yaml` first. Everybody installs this one as usual.
+- `release` builds a version that can be patched. Raise `VERSION` in `shorebird.yml` and `app.yml`, the version in `pubspec.yaml` and `appVersion` first. Everybody installs this one as usual.
 - `patch` sends the code of the branch it runs on to everybody who has the latest release. The app fetches it when it starts and uses it the next time it starts.
 
 ## What a patch can carry

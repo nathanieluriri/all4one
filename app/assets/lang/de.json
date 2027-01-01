@@ -1310,6 +1310,8 @@
   "settings.leaves.booksSub": "Niemals. Es gibt keinen Server und kein Konto.",
   "settings.leaves.dictionary": "Wörterbuch",
   "settings.leaves.dictionarySub": "Nur das eine Wort, das du nachschlägst, geht an Wiktionary.",
+  "settings.leaves.fixes": "Korrekturen für die App",
+  "settings.leaves.fixesSub": "Beim Start fragt sie Shorebird nach kleinen Korrekturen. Sie schickt die App-Version, die Art des Geräts und eine Zufallszahl, nichts über dich oder deine Bücher.",
   "settings.leaves.lookUp": "Nachschlagen",
   "settings.leaves.lookUpSub": "Titel und Autor gehen an Open Library, wenn du auf „Nachschlagen“ tippst.",
   "settings.leaves.mates": "Zusammen lesen",

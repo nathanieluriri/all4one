@@ -1310,6 +1310,8 @@
   "settings.leaves.booksSub": "Nunca. Não há servidor nem conta.",
   "settings.leaves.dictionary": "Dicionário",
   "settings.leaves.dictionarySub": "Só a palavra que você consulta vai para o Wiktionary.",
+  "settings.leaves.fixes": "Correções do app",
+  "settings.leaves.fixesSub": "Ao abrir, ele pede pequenas correções ao Shorebird. Envia a versão do app, o tipo de aparelho e um número aleatório, nada sobre você ou seus livros.",
   "settings.leaves.lookUp": "Consultar",
   "settings.leaves.lookUpSub": "O título e o autor vão para a Open Library quando você toca em “Consultar”.",
   "settings.leaves.mates": "Ler juntos",

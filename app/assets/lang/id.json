@@ -1310,6 +1310,8 @@
   "settings.leaves.booksSub": "Tidak pernah. Tidak ada server dan tidak ada akun.",
   "settings.leaves.dictionary": "Kamus",
   "settings.leaves.dictionarySub": "Satu kata yang kamu cari dikirim ke Wiktionary.",
+  "settings.leaves.fixes": "Perbaikan untuk aplikasi",
+  "settings.leaves.fixesSub": "Saat dibuka, aplikasi meminta perbaikan kecil dari Shorebird. Yang dikirim hanya versi aplikasi, jenis perangkat, dan nomor acak, tidak ada apa pun tentangmu atau bukumu.",
   "settings.leaves.lookUp": "Cari",
   "settings.leaves.lookUpSub": "Judul dan penulis dikirim ke Open Library saat kamu mengetuk Cari.",
   "settings.leaves.mates": "Baca bersama",

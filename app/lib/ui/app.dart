@@ -71,7 +71,7 @@ class App {
 
   /// The people one reads together with.
   late final mates = Mates(lib, settings);
-  late final together = Together(mates, conversions, p.join(dir, 'speech'));
+  late final together = Together(mates, conversions, p.join(dir, 'speech'), build: (v) => v.engine.pack == null ? '' : packs.build(v.engine.pack!));
 
   late final matcher = Matcher(lib, packs, p.join(dir, 'models'));
 

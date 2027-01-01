@@ -1310,6 +1310,8 @@
   "settings.leaves.booksSub": "Kamwe. Hakuna seva wala akaunti.",
   "settings.leaves.dictionary": "Kamusi",
   "settings.leaves.dictionarySub": "Neno moja unalotafuta maana huenda Wiktionary.",
+  "settings.leaves.fixes": "Marekebisho ya programu",
+  "settings.leaves.fixesSub": "Inapoanza, huuliza Shorebird marekebisho madogo. Hutuma toleo la programu, aina ya kifaa na nambari ya nasibu, hakuna chochote kukuhusu wala vitabu vyako.",
   "settings.leaves.lookUp": "Tafuta",
   "settings.leaves.lookUpSub": "Jina na mwandishi huenda Open Library ukigusa Tafuta.",
   "settings.leaves.mates": "Soma pamoja",

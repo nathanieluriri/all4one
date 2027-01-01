@@ -289,6 +289,9 @@ Map<String, String> get comicModes => _names('comicMode', const ['ltr', 'rtl', '
 Map<String, String> get comicLayouts => _names('comicLayout', const ['single', 'double', 'auto']);
 Map<String, String> get comicScales => _names('comicScale', const ['width', 'height', 'page', 'original']);
 
+/// Whether this build asks Shorebird for fixes.
+const patched = bool.fromEnvironment('PATCHES');
+
 class PrivacySettings extends StatelessWidget {
   const PrivacySettings({super.key});
 
@@ -315,7 +318,7 @@ class PrivacySettings extends StatelessWidget {
         ),
       ),
       Heading(t('settings.privacy.leavesHeading')),
-      for (final (icon, what) in const [(A4Icons.libraryBig, 'books'), (A4Icons.globe, 'lookUp'), (A4Icons.search, 'dictionary'), (A4Icons.download, 'voices'), (A4Icons.refreshCw, 'sync'), (A4Icons.heart, 'mates')])
+      for (final (icon, what) in const [(A4Icons.libraryBig, 'books'), (A4Icons.globe, 'lookUp'), (A4Icons.search, 'dictionary'), (A4Icons.download, 'voices'), (A4Icons.refreshCw, 'sync'), (A4Icons.heart, 'mates'), if (patched) (A4Icons.sparkles, 'fixes')])
         A4Row(t('settings.leaves.$what'), icon: icon, sub: t('settings.leaves.${what}Sub')),
     ],
   );

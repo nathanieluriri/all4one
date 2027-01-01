@@ -1310,6 +1310,8 @@
   "settings.leaves.booksSub": "Jamais. Il n’y a ni serveur ni compte.",
   "settings.leaves.dictionary": "Dictionnaire",
   "settings.leaves.dictionarySub": "Le seul mot que tu cherches est envoyé à Wiktionary.",
+  "settings.leaves.fixes": "Corrections de l’appli",
+  "settings.leaves.fixesSub": "Au démarrage, l’appli demande à Shorebird de petites corrections. Elle envoie sa version, le type d’appareil et un nombre aléatoire, rien sur toi ni sur tes livres.",
   "settings.leaves.lookUp": "Chercher",
   "settings.leaves.lookUpSub": "Le titre et l’auteur sont envoyés à Open Library quand tu touches Chercher.",
   "settings.leaves.mates": "Lire ensemble",

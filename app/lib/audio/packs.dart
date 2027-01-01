@@ -157,6 +157,12 @@ class PackStore extends ChangeNotifier {
   /// Is written when a pack is in place, and holds the size and sum of each file.
   File _mark(Pack k) => File(p.join(dir(k), 'done'));
 
+  /// Tells two builds of the same voices apart, by the sums of what makes the sound.
+  String build(Pack k) {
+    final m = _mark(k);
+    return m.existsSync() ? [for (final l in m.readAsLinesSync()) if (l.endsWith('.onnx') || l.endsWith('.bin')) l].join(',') : '';
+  }
+
   /// Whether every file is what it was when the pack was put in place. A damaged one can end the whole app when it is
   /// loaded. Null for packs from older versions, which nobody has summed up yet.
   Future<bool?> sound(Pack k) async {

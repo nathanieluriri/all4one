@@ -40,7 +40,7 @@ class _Pair {
 /// end, and every sentence that one has made goes to the other. So nobody has to hand out work: they meet wherever they
 /// meet, and when one is gone or rests, the other simply goes on.
 class Together implements Share {
-  Together(this.mates, this.list, this.cache) {
+  Together(this.mates, this.list, this.cache, {this.build}) {
     mates
       ..onMessage = _heard
       ..onHere = _here
@@ -59,6 +59,9 @@ class Together implements Share {
   final Conversions list;
   final String cache;
 
+  /// Which build of a voice is here. Another one sounds a little different.
+  final String Function(Voice v)? build;
+
   /// Asks the person at this device.
   Future<bool> Function(Offer o)? onOffer;
   void Function(Mate m, String why, String voice)? onRefused;
@@ -67,17 +70,20 @@ class Together implements Share {
   final _pairs = <Conversion, _Pair>{}, _asked = <String, (Item, Voice, String)>{};
   static const _most = 8 << 20, _atOnce = 4;
 
-  static String printOf(Lines l) => sha256.convert(utf8.encode(l.all.map((x) => x.name).join(' '))).toString();
+  String printOf(Lines l, Voice v) => sha256.convert(utf8.encode('${build?.call(v)} ${l.all.map((x) => x.name).join(' ')}')).toString();
   bool asked(Mate m) => _asked.containsKey(m.id);
 
   /// Whether both are at it right now.
   bool working(Conversion c) => _pairs.containsKey(c) && (mates[c.mate]?.here ?? false);
 
+  @override
+  bool shared(Conversion c) => working(c);
+
   Future<void> ask(Mate m, Item i, Voice v, String lang) async {
     final l = await list.tally.lines(i, v, lang);
     if (l == null || !m.here) return;
     _asked[m.id] = (i, v, lang);
-    await m.wire?.send({'t': 'make', 'hash': i.hash, 'title': Sync.titled(i), 'voice': v.id, 'voiceName': v.name, 'lang': lang, 'print': printOf(l)});
+    await m.wire?.send({'t': 'make', 'hash': i.hash, 'title': Sync.titled(i), 'voice': v.id, 'voiceName': v.name, 'lang': lang, 'print': printOf(l, v)});
   }
 
   void _heard(Mate m, Map<String, Object?> what, Uint8List bytes) => unawaited(_act(m, what, bytes).catchError((Object e) => debugPrint('together: $e')));
@@ -135,7 +141,7 @@ class Together implements Share {
     final v = await list.voice('${what['voice']}'), lang = '${what['lang']}';
     if (v == null || !v.made) return no('noVoice');
     final l = await list.tally.lines(i, v, lang);
-    if (l == null || printOf(l) != what['print']) return no('differs');
+    if (l == null || printOf(l, v) != what['print']) return no('differs');
     final yes = await onOffer?.call(Offer(m, i, v, lang, '${what['print']}')) ?? false;
     if (!yes) return no('refused');
     final c = list.add(i, v, lang, mate: m.id);
@@ -154,7 +160,7 @@ class Together implements Share {
     if (m == null || !m.here) return;
     final l = await list.tally.lines(c.item, c.voice, c.lang);
     if (l == null || l.all.isEmpty || !list.list.contains(c) || !m.here) return;
-    final x = _pairs[c] = _Pair(c, l, printOf(l));
+    final x = _pairs[c] = _Pair(c, l, printOf(l, c.voice));
     if (_leads(m)) x.from = list.start(c, l);
     await _have(m, x);
   }

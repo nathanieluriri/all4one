@@ -95,6 +95,7 @@ class ConversionCard extends StatelessWidget {
               if (titled) Text(voice, style: T.bodyS.copyWith(color: c.listenText)),
               const SizedBox(height: 2),
               Text(line, style: T.bodyS.copyWith(color: j?.trouble != null ? c.error : c.text2)),
+              if (j != null && j == list.now && list.rest == null) Text(speedLine(j.voice.engine), style: T.bodyS.copyWith(color: c.text3)),
               if (sizes.isNotEmpty) Text(sizes, style: T.bodyS.copyWith(color: c.text3)),
             ]),
           ),

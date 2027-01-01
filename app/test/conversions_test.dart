@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -38,10 +39,9 @@ class _Voice implements NaturalSpeaker {
 
 /// The app as far as it makes speech. It can be ended and started again over the same folder.
 class _Run {
-  _Run(this.dir, {this.room}) {
+  _Run(this.dir) {
     store = Store(p.join(dir.path, 'a.db'));
     settings = Settings(store);
-    if (room != null) settings.set('speechRoom', room);
     lib = Library(store, p.join(dir.path, 'books'), settings);
     final packs = PackStore(p.join(dir.path, 'models')), cache = p.join(dir.path, 'speech');
     for (final k in [Pack.quick, Pack.voices]) {
@@ -56,7 +56,6 @@ class _Run {
     list = Conversions(lib, settings, speech, tally, voice: (id) async => madeVoices.firstWhere((v) => v.id == id), battery: () async => charge, hot: () async => hot);
   }
   final Directory dir;
-  final int? room;
   final voice = _Voice();
   Charge? charge;
   bool hot = false;
@@ -248,6 +247,24 @@ void main() {
     await until(() => a.files(b) > some + 3, 'more');
     Work.stopAll();
     expect(c.paused, isTrue);
+  });
+
+  test('who listens meanwhile never waits for the list, and the list goes on after', () async {
+    final long = await a.book('Long', chapters: 6, each: 60), now = await a.book('Now', chapters: 2, each: 30);
+    a.settings.set('voice', tobi.id);
+    a.voice.takes = const Duration(milliseconds: 4);
+    a.list.add(long, tobi, 'en');
+    await until(() => a.files(long) > 10, 'a beginning');
+    unawaited(a.n.start(now));
+    await until(() => a.voice.said.any((s) => s.contains('In Now')), 'the book that is read');
+    final from = a.voice.said.indexWhere((s) => s.contains('Chapter 1') && a.voice.said.indexOf(s) > 5);
+    await until(() => a.files(now) == 62, 'all of what is read');
+    final mixed = a.voice.said.skip(max(from, a.voice.said.indexWhere((s) => s.contains('In Now')))).takeWhile((s) => !s.contains('In Now this is sentence number 30 of chapter 2'));
+    expect(mixed.where((s) => s.contains('In Long')).length, lessThan(3));
+    expect(a.n.problem, isNull);
+    await a.n.close();
+    final some = a.files(long);
+    await until(() => a.files(long) > some + 20, 'the list again');
   });
 
   test('another way to say a word makes only the sentences that have it again', () async {

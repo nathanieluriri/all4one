@@ -142,7 +142,10 @@ class _Extra {
 
 /// Long work that has all the time the reader doesn't need, sentence by sentence.
 abstract interface class LongWork {
-  /// The next sentence, or null while there is nothing to do.
+  /// Whether there is anything to do at all.
+  bool get busy;
+
+  /// The next sentence, or null while it has to wait.
   Future<({Script script, Piece piece, Voice voice, String lang})?> next();
 
   /// It can't go on, and why.
@@ -778,7 +781,7 @@ class Speech extends ChangeNotifier {
       }
       if (_resting && _halted) return;
       if (_halted || problem != null) {
-        if (await _longer()) continue;
+        if ((long?.busy ?? false) && await _longer()) continue;
         return;
       }
       await _scan();
@@ -801,7 +804,7 @@ class Speech extends ChangeNotifier {
         await _make(e.script, x, e.voice, e.lang, side: true);
         continue;
       }
-      if (await _longer()) continue;
+      if ((long?.busy ?? false) && await _longer()) continue;
       _turn(_open ? Stage.ahead : Stage.off);
       if (_poked) continue;
       // Now that nobody waits, there is time to find the best speed.
