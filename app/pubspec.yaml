@@ -47,6 +47,7 @@ flutter:
   shaders:
     - shaders/soap.frag
     - shaders/pixel.frag
+    - shaders/ramp.frag
   assets:
     - assets/fonts/OFL-RedditSans.txt
     - assets/fonts/OFL-atkinsonhyperlegiblenext.txt

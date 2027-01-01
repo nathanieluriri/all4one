@@ -161,6 +161,7 @@ class _Crusher {
   static Future<void> _load() async {
     try {
       final shader = (await ui.FragmentProgram.fromAsset('shaders/pixel.frag')).fragmentShader();
+      Ramp._shader = (await ui.FragmentProgram.fromAsset('shaders/ramp.frag')).fragmentShader();
       // Some devices hand over a picture that was drawn before upside down. One white pixel over a black one tells.
       final table = await _picture(Uint8List.fromList([for (var i = 0; i < 32768; i++) ...[i >> 10 << 3, i >> 10 << 3, i >> 10 << 3, 255]]), 1024, 32);
       final test = _drawn(1, 2, (c) => c
@@ -401,41 +402,46 @@ class Track {
 /// Something that gives light: where, how far, its colour, how much.
 typedef Lamp = (num x, num y, num r, int color, double a);
 
-/// A gradient that is painted once into a small picture and then only laid somewhere else. With Impeller every gradient
-/// of every frame is a new texture, and hundreds of them a second ended an Android emulator.
+/// A gradient that the graphics chip works out by itself. With Impeller every gradient of every frame is a new texture, and
+/// hundreds of them at a time ended an Android emulator.
 class Ramp {
-  factory Ramp._(List<int> colors, List<double> stops, bool round, void Function(Float64List m) lay) {
-    final a = colors.fold(0, (m, c) => max(m, c >>> 24));
-    // How strong it is stands apart, so that light that flickers is the same picture.
-    final even = [for (final c in colors) a == 0 ? 0 : (c & 0xFFFFFF) | ((c >>> 24) * 32 / a).round() * 255 ~/ 32 << 24];
-    final key = (round, even.join(','), stops.join(','));
-    final image = _kept.remove(key) ?? _make(even, stops, round);
-    _kept[key] = image;
-    if (_kept.length > 400) _kept.remove(_kept.keys.first)!.dispose();
-    final m = Float64List(16)
-      ..[10] = 1
-      ..[15] = 1;
-    lay(m);
-    for (var i = 0; i < 8; i++) {
-      m[i] /= _size;
+  Ramp.line(this.colors, this.stops, num x, num y, num dx, num dy) : round = false, at = Offset(x.toDouble(), y.toDouble()), to = Offset(dx.toDouble(), dy.toDouble());
+  Ramp.round(this.colors, this.stops, num x, num y, num r) : round = true, at = Offset(x.toDouble(), y.toDouble()), to = Offset(r.toDouble(), 0);
+  final bool round;
+  final List<int> colors;
+  final List<double> stops;
+  final Offset at, to;
+
+  static const _most = 8;
+  static ui.FragmentShader? _shader;
+
+  /// How many became a texture after all.
+  static int textures = 0;
+
+  /// To be drawn with at once: the next one changes it.
+  Shader get shader {
+    final s = _shader, n = colors.length;
+    if (s == null || n > _most) {
+      textures++;
+      final all = [for (final c in colors) Color(c)];
+      return round ? ui.Gradient.radial(at, to.dx, all, stops) : ui.Gradient.linear(at, at + to, all, stops);
     }
-    return Ramp(ui.ImageShader(image, TileMode.clamp, TileMode.clamp, m, filterQuality: FilterQuality.low), a / 255);
-  }
-  const Ramp(this.shader, this.a);
-  final Shader shader;
-  final double a;
-
-  static const _size = 128;
-  static final _kept = <Object, ui.Image>{};
-
-  /// How many were painted so far.
-  static int made = 0;
-
-  static ui.Image _make(List<int> colors, List<double> stops, bool round) {
-    made++;
-    const s = _size * 1.0, mid = Offset(s / 2, s / 2);
-    final all = [for (final c in colors) Color(c)];
-    return _drawn(_size, round ? _size : 1, (c) => c.drawPaint(Paint()..shader = round ? ui.Gradient.radial(mid, s / 2, all, stops) : ui.Gradient.linear(Offset.zero, const Offset(s, 0), all, stops)));
+    s
+      ..setFloat(0, at.dx)
+      ..setFloat(1, at.dy)
+      ..setFloat(2, round ? 1 / to.dx : to.dx / to.distanceSquared)
+      ..setFloat(3, round ? 0 : to.dy / to.distanceSquared)
+      ..setFloat(4, round ? 1 : 0);
+    for (var i = 0; i < _most; i++) {
+      final c = colors[min(i, n - 1)];
+      s
+        ..setFloat(5 + i * 4, (c >> 16 & 255) / 255)
+        ..setFloat(6 + i * 4, (c >> 8 & 255) / 255)
+        ..setFloat(7 + i * 4, (c & 255) / 255)
+        ..setFloat(8 + i * 4, (c >>> 24) / 255)
+        ..setFloat(5 + _most * 4 + i, stops[min(i, n - 1)]);
+    }
+    return s;
   }
 }
 
@@ -448,7 +454,7 @@ class Soft {
   /// False on a page without a dark ground, where [glow] would be a flat disc.
   bool glows = true;
 
-  Paint paint(Object what) => switch (what) { final Ramp r => Paint()..shader = r.shader..color = Color.fromRGBO(0, 0, 0, r.a), final Color v => Paint()..color = v, _ => Paint()..color = Color(what as int) };
+  Paint paint(Object what) => switch (what) { final Ramp r => Paint()..shader = r.shader, final Color v => Paint()..color = v, _ => Paint()..color = Color(what as int) };
 
   /// [color] with another strength.
   static int thin(int color, num a) => (color & 0xFFFFFF) | (a * 255).round().clamp(0, 255) << 24;
@@ -456,23 +462,10 @@ class Soft {
 
   Ramp lin(num x0, num y0, num x1, num y1, List<int> colors, [List<double>? stops]) {
     final dx = x1 == x0 && y1 == y0 ? .01 : (x1 - x0).toDouble(), dy = (y1 - y0).toDouble();
-    return Ramp._(colors, stops ?? _even(colors.length), false, (m) => m
-      ..[0] = dx
-      ..[1] = dy
-      ..[4] = -dy
-      ..[5] = dx
-      ..[12] = x0.toDouble()
-      ..[13] = y0.toDouble());
+    return Ramp.line(colors, stops ?? _even(colors.length), x0, y0, dx, dy);
   }
 
-  Ramp rad(num x, num y, num r, List<int> colors, [List<double>? stops]) {
-    final q = max(.01, r.toDouble());
-    return Ramp._(colors, stops ?? _even(colors.length), true, (m) => m
-      ..[0] = q * 2
-      ..[5] = q * 2
-      ..[12] = x - q
-      ..[13] = y - q);
-  }
+  Ramp rad(num x, num y, num r, List<int> colors, [List<double>? stops]) => Ramp.round(colors, stops ?? _even(colors.length), x, y, max(.01, r));
 
   void rc(num x, num y, num w, num h, Object what) => c.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()), paint(what));
 

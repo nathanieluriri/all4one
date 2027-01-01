@@ -148,14 +148,14 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('its light is painted once, and not again for every picture', (t) async {
+    testWidgets('its light makes no textures', (t) async {
       await t.pumpWidget(frame(const SizedBox(width: 340, child: PixelRound(ProgressData(null, height: 142)))));
       await ready(t);
       await go(t, 8);
-      final made = Ramp.made;
+      final made = Ramp.textures;
       await go(t, 4);
       expect(stage.running, isTrue);
-      expect(Ramp.made - made, lessThan(30));
+      expect(Ramp.textures, made);
     });
 
     testWidgets('a bar that stands still stops the clock, news start it again, and failing is no loop', (t) async {
