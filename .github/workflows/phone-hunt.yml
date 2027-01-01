@@ -16,13 +16,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: a-1949, ref: 3528840 }
-          - { name: b-2051, ref: a290ae7 }
-          - { name: c-2120, ref: 39cdfcc }
-          - { name: d-2138, ref: 4342a30 }
-          - { name: e-2212, ref: 63c1cb0 }
-          - { name: now-skia, ref: 5f057d9, change: skia }
-          - { name: now-android-35, ref: 5f057d9, image: '35' }
+          - { name: 1-leave, ref: f27123e }
+          - { name: 2-xmotion, ref: cc6f1cc }
+          - { name: 3-soap-pixel-splash, ref: f0ed923 }
+          - { name: 4-readers, ref: 829d6e1 }
+          - { name: 5-settings, ref: e1a7db1 }
+          - { name: 6-library, ref: bf86160 }
+          - { name: now-old-soap, ref: 5f057d9, change: soap }
+          - { name: now-old-splash, ref: 5f057d9, change: nosplash }
     name: ${{ matrix.name }}
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
@@ -41,10 +42,12 @@ jobs:
       - run: |
           git clone -q --depth 1 -b 3.50.4 https://github.com/flutter/flutter "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - if: matrix.change == 'skia'
+      - if: matrix.change == 'soap'
+        run: git checkout -q 4342a30 -- shaders/soap.frag && git status --short
+      - if: matrix.change == 'nosplash'
         run: |
-          sed -i 's#</application>#<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/></application>#' android/app/src/main/AndroidManifest.xml
-          grep -c EnableImpeller android/app/src/main/AndroidManifest.xml
+          sed -i "s/if (_opening) Splash(/if (false) Splash(/" lib/main.dart
+          git diff --stat
       - run: |
           flutter build apk --debug --target-platform android-x64
           (cd android && ./gradlew --stop) || true
