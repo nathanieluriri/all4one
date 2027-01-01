@@ -326,7 +326,7 @@ class _ControlPictureState extends State<ControlPicture> {
     // What only opens for a while is shown open.
     final note = NoteData(t('motion.film.linked'), leaving: _stays, close: () {}), items = [MenuItem(t('common.open'), A4Icons.bookOpen, () {}), MenuItem(t('common.save'), A4Icons.bookmark, () {})];
     final open = <(Object, double, double)>[
-      (note, 270, 90), (NotesData([note]), 270, 90), (const WaitData(.4, ready: 240), 250, 130), (DropData(over: true, label: t('motion.film.drop')), 190, 130), (AddData(t('common.add'), const []), 90, 90), //
+      (note, 270, 130), (NotesData([note]), 270, 130), (const WaitData(.4, ready: 240), 250, 130), (DropData(over: true, label: t('motion.film.drop')), 190, 130), (AddData(t('common.add'), const []), 90, 90), //
       (MenuData(items: items, from: const Rect.fromLTWH(150, 4, 30, 10), leaving: _stays, onPick: (_) {}, close: () {}), 210, 150),
       (DialogData(Padding(padding: const EdgeInsets.all(20), child: Text(t('motion.film.deleteAsk'), style: T.titleL.copyWith(color: context.c.text))), leaving: _stays, width: 200), 240, 130),
       (TipData(t('common.markPage'), from: const Rect.fromLTWH(105, 118, 30, 20), leaving: _stays), 240, 140),

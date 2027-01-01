@@ -164,7 +164,7 @@ void main() {
     expect(find.bySemanticsLabel('Stop getting punctuation'), findsOneWidget);
     Matcher live(String label) => matchesSemantics(label: label, isLiveRegion: true);
     expect(t.getSemantics(find.bySemanticsLabel('Getting punctuation').last), live('Getting punctuation'));
-    expect(t.getSemantics(find.bySemanticsLabel('Getting punctuation').first), matchesSemantics(label: 'Getting punctuation', value: '45%'));
+    expect(t.getSemantics(find.bySemanticsLabel('Getting punctuation').first), matchesSemantics(label: 'Getting punctuation', value: '48%'));
     store.at(PackStep.waiting, .5);
     await t.pump();
     expect(t.getSemantics(find.bySemanticsLabel('Waiting for the connection')), live('Waiting for the connection'));

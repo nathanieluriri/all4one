@@ -257,9 +257,9 @@ void main() {
 
   /// Lets files be read, which takes real time.
   Future<void> settle(WidgetTester t) async {
-    for (var i = 0; i < 5; i++) {
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
-      await t.pump(const Duration(milliseconds: 300));
+    for (var i = 0; i < 20; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 100));
     }
   }
 

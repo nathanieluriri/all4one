@@ -87,13 +87,13 @@ class _MangaToastState extends State<MangaToast> with FxControl {
   // The next note takes its place at once, so this one is knocked out in a puff over its edge.
   @override
   void deactivate() {
-    if (!_gone && lively && box != null) {
-      final s = box!;
-      for (final u in const [.12, .5, .88]) {
-        front.puff(Offset(s.width * u, -5), size: rnd(8, 11), n: 4, v: Offset((u - .5) * 70, -58), life: .42);
-      }
-    }
+    final s = !_gone && lively ? box : null;
+    // First, because nothing may be looked up in the tree from here on.
     super.deactivate();
+    if (s == null) return;
+    for (final u in const [.12, .5, .88]) {
+      front.puff(Offset(s.width * u, -5), size: rnd(8, 11), n: 4, v: Offset((u - .5) * 70, -58), life: .42);
+    }
   }
 
   // A note as wide as the screen skids less far, so that its words stay on it.

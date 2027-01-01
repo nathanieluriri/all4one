@@ -35,6 +35,9 @@ import 'work_strip.dart';
 final shellNav = GlobalKey<NavigatorState>();
 final shellTab = ValueNotifier(0);
 
+/// Gives the shell the keyboard, unless something else took it.
+VoidCallback? holdKeys;
+
 /// Hides the bottom bars while books are being picked.
 final shellBusy = ValueNotifier(false);
 
@@ -200,11 +203,13 @@ class _ShellState extends State<Shell> {
           _landed = names;
         });
     FocusManager.instance.addListener(_hold);
+    holdKeys = _hold;
   }
 
   @override
   void dispose() {
     FocusManager.instance.removeListener(_hold);
+    if (holdKeys == _hold) holdKeys = null;
     _node.dispose();
     super.dispose();
   }
@@ -228,7 +233,7 @@ class _ShellState extends State<Shell> {
         ),
       );
 
-  /// Takes the keyboard back when a reader or the player closes.
+  /// Takes the keyboard back when a reader, the player or the lock closes.
   void _hold() {
     final now = FocusManager.instance.primaryFocus;
     if (!mounted || now == _node || now is! FocusScopeNode || now.ancestors.contains(_node)) return;
@@ -507,7 +512,7 @@ class _Rail extends StatelessWidget {
                                 child: A4Icon(icon, color: shellTab.value == i ? c.onAccentBox : c.text2),
                               ),
                               const SizedBox(height: 4),
-                              FittedBox(fit: BoxFit.scaleDown, child: Text(name, maxLines: 1, style: T.labelM.copyWith(color: shellTab.value == i ? c.text : c.text2))),
+                              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(name, maxLines: 1, style: T.labelM.copyWith(color: shellTab.value == i ? c.text : c.text2)))),
                             ],
                           ),
                         ),

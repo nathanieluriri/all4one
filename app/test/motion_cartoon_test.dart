@@ -179,7 +179,7 @@ void main() {
           expect(toy.on, !was);
           await t.pump(const Duration(milliseconds: 50));
         }
-        expect(t.getSemantics(find.bySemanticsLabel('Finished')), isSemantics(label: 'Finished', hasToggledState: true, isToggled: toy.on, hasTapAction: true));
+        expect(t.getSemantics(find.bySemanticsLabel('Finished')), isSemantics(label: 'Finished', hasCheckedState: true, isChecked: toy.on, hasTapAction: true));
         await rest(t);
       }
       handle.dispose();

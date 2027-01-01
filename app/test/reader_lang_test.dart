@@ -17,7 +17,7 @@ void main() {
     app = App.open(dir.path);
     Lang.put('fr', jsonEncode({
       'common.page': 'Page numéro {n}', 'marks.bookmarks': 'Signets', //
-      'pdf.notFound': 'Rien pour « {words} ». Les pages scannées sont sans texte',
+      'found.nothingScanned': 'Rien pour « {words} ». Les pages scannées sont sans texte',
     }));
   });
   tearDown(() async {

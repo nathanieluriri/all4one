@@ -182,7 +182,7 @@ class _Steps extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         label: t('welcome.step', {'page': now + 1, 'pages': all}),
         liveRegion: true,
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        child: FittedBox(fit: BoxFit.scaleDown, child: Row(children: [
           for (var i = 0; i < all; i++)
             AnimatedContainer(
               duration: const Duration(milliseconds: 260),
@@ -192,6 +192,6 @@ class _Steps extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 3),
               decoration: BoxDecoration(color: i <= now ? context.c.accent : context.c.surface3, borderRadius: BorderRadius.circular(4)),
             ),
-        ]),
+        ])),
       );
 }

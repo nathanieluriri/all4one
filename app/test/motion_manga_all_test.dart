@@ -671,7 +671,7 @@ void main() {
         await t.pump();
         expect(t.takeException(), isNull);
         for (final p in Place.values) {
-          final under = find.text(p.where), card = find.byKey(ValueKey(p));
+          final card = find.byKey(ValueKey(p)), under = find.descendant(of: card, matching: find.text(p.where));
           if (card.evaluate().isEmpty) continue;
           final live = find.descendant(of: card, matching: find.byType(ControlLive));
           if (live.evaluate().isEmpty) continue;

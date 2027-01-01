@@ -227,6 +227,12 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
     }
   }
 
+  void _unlock() {
+    setState(() => _locked = false);
+    // Nothing below could take the keyboard while it was locked.
+    WidgetsBinding.instance.addPostFrameCallback((_) => holdKeys?.call());
+  }
+
   @override
   void didHaveMemoryPressure() => unawaited(app.relax());
 
@@ -289,7 +295,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
                       children: [
                         // Behind the lock no key reaches the app.
                         ExcludeFocus(excluding: _locked, child: Curtain(child: NoteLayer(child: child!))),
-                        if (_locked) BlockSemantics(child: Curtain(child: LockScreen(onOpen: () => setState(() => _locked = false)))),
+                        if (_locked) BlockSemantics(child: Curtain(child: LockScreen(onOpen: _unlock))),
                         if (_opening) Splash(widget.opening, window: widget.window, dusk: widget.dusk, hold: widget.hold, held: demo ? demoShot : null, settings: app.settings, onEnd: () => setState(() => _opening = false)),
                       ],
                     ),

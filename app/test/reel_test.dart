@@ -45,7 +45,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('a4reel');
     waitFolded.value = buddyOnReel = false;
     stage.reset(7);
-    app = App.open(dir.path, narrator: (a) => Narrator(a.lib, a.settings, a.packs, '${dir.path}/speech', speech: speech = _Speech(a)));
+    app = App.open(dir.path, narrator: (a) => _Reader(a.lib, a.settings, a.packs, '${dir.path}/speech', speech: speech = _Speech(a)));
     app.narrator;
   });
   tearDown(() {
@@ -373,7 +373,7 @@ void main() {
     await t.tap(find.text('Free some space'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 600));
-    expect(find.text('Cached narration'), findsOneWidget);
+    expect(find.text('Kept speech'), findsOneWidget);
     await away(t);
     speech.stop('This voice couldn\'t speak. Try another one.');
     await bar(t);
@@ -669,6 +669,13 @@ void main() {
     expect(FxPainter.cost.elapsedMicroseconds / n, lessThan(4000));
     await away(t);
   });
+}
+
+/// Has its first sentence as soon as nothing has to be waited for.
+class _Reader extends Narrator {
+  _Reader(super.lib, super.settings, super.packs, super.cache, {super.speech});
+  @override
+  bool get begins => speech.waiting;
 }
 
 class _Speech extends Speech {
