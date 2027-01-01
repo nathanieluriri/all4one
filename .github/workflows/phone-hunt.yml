@@ -16,14 +16,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: no-room, ref: 5f057d9, change: no-room }
-          - { name: no-clip, ref: 5f057d9, change: no-clip }
-          - { name: no-edge, ref: 5f057d9, change: no-edge }
-          - { name: no-buddy, ref: 5f057d9, change: no-buddy }
-          - { name: no-bubble, ref: 5f057d9, change: no-bubble }
-          - { name: no-fab, ref: 5f057d9, change: no-fab }
-          - { name: no-empty, ref: 5f057d9, change: no-empty }
-          - { name: plain, ref: 5f057d9, change: plain }
+          - { name: no-soap-shader, ref: 5f057d9, change: no-soap-shader }
+          - { name: no-pixel-shader, ref: 5f057d9, change: no-pixel-shader }
+          - { name: no-shaders, ref: 5f057d9, change: no-shaders }
+          - { name: no-drop, ref: 5f057d9, change: no-drop }
+          - { name: no-pile, ref: 5f057d9, change: no-pile }
+          - { name: no-library, ref: 5f057d9, change: no-library }
     name: ${{ matrix.name }}
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
