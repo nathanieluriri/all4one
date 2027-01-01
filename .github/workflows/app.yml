@@ -294,7 +294,7 @@ jobs:
           reach 'LEAVE STOP' 90
           want=$(grep -oP 'LEAVE STOP \K\S+' leave.log | tr -d '\r' || true)
           adb shell cmd statusbar expand-notifications; sleep 3; snap 4-before-stop
-          python3 tool/phone.py stop 'Getting something slow' || { snap 4-no-stop; echo "Stop could not be tapped"; exit 1; }
+          python3 tool/phone.py stop 'Getting Something slow' || { snap 4-no-stop; echo "Stop could not be tapped"; exit 1; }
           sleep 8; snap 5-stopped
           ! works || { echo "Stop left the service"; exit 1; }
           ! adb shell dumpsys notification --noredact | grep -A20 "pkg=$app" | grep 'Something slow' > /dev/null || { echo "Stop left the notification"; exit 1; }
@@ -357,11 +357,12 @@ jobs:
       - name: Add a book with the phone's file picker, and from another app
         if: ${{ !cancelled() }}
         run: |
-          adb shell input tap 540 1132
+          python3 tool/phone.py tap 'Add files'
           sleep 6
           adb exec-out screencap -p > shots/pick-1.png
           adb shell uiautomator dump /sdcard/ui.xml > /dev/null
           at=$(adb shell cat /sdcard/ui.xml | grep -oP 'text="tiny\.epub"[^>]*bounds="\K[^"]+' | head -1 | sed -E 's/\[([0-9]+),([0-9]+)\].*/\1 \2/')
+          [ -n "$at" ] || { echo "The picker does not show tiny.epub"; exit 1; }
           adb shell input tap $at
           sleep 6
           adb exec-out screencap -p > shots/pick-2.png

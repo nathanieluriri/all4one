@@ -282,6 +282,7 @@ void main() {
   group('sage', () {
     testWidgets('does what is done, says it, and sits still when no more news come', (t) async {
       phone(t);
+      await letters(t);
       final handle = t.ensureSemantics();
       var data = const WorkData(Work.idle, 'Ready');
       late StateSetter set;
@@ -397,6 +398,7 @@ void main() {
 
     testWidgets('follows the real work: he waits, arrives, or brings the letter back', (t) async {
       phone(t);
+      await letters(t);
       final handle = t.ensureSemantics();
       var work = Work.idle;
       late StateSetter set;

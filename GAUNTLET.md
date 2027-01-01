@@ -57,6 +57,8 @@ Found in the old app on the way: every .txt book is titled "book", the finished 
 ## Durable checks added
 
 - `packs_test`, `kept_test`, `work_test`, `pack_sheet_test`, `real_packs_test`, `integration_test/work_test`, `integration_test/leave_test`, `work_strip_test`: archives of every odd shape, downloads that stop, arrive damaged or find no space, models that are freed.
+- `conversions_test`, `mates_test`, `convert_screen_test`: a book made in the background by one device or two, pauses, restarts, and who may read what.
+- `motion_pixel_a_test`: the light of a pixel picture is painted once. Hundreds of gradients a second ended the Android emulator when ten or more books came in.
 
 ## Pictures and scripts outside the repo
 
