@@ -9,7 +9,7 @@ import '../data/lang.dart';
 /// One long job. It is called with how far it is, from 0 to 1, or null when that
 /// can't be told.
 class Progress {
-  Progress._(this._label, this.about, this.again, this._onStop);
+  Progress._(this._label, this.about, this.again, this.pauses, this._onStop);
 
   /// A text, or what gives it in the language of the moment.
   final Object _label;
@@ -20,6 +20,9 @@ class Progress {
 
   /// Whether it goes on by itself when the reader opens the app after Android stopped it.
   final bool again;
+
+  /// Whether stopping only makes it rest, until the reader lets it go on.
+  final bool pauses;
   final void Function(bool late)? _onStop;
   double? part;
   String text = '';
@@ -59,8 +62,8 @@ abstract final class Work {
   static bool _up = false, _more = false, _back = false;
   static Timer? _wait, _end, _beat;
 
-  static Future<T> run<T>(Object label, Future<T> Function(Progress progress) job, {Object? about, bool again = false, void Function(bool late)? onStop}) async {
-    final p = Progress._(label, about, again, onStop);
+  static Future<T> run<T>(Object label, Future<T> Function(Progress progress) job, {Object? about, bool again = false, bool pauses = false, void Function(bool late)? onStop}) async {
+    final p = Progress._(label, about, again, pauses, onStop);
     jobs.add(p);
     _changed();
     try {
@@ -159,7 +162,7 @@ abstract final class Work {
           'title': j.label,
           'text': [if (j.text.isNotEmpty) j.text, if (more > 0) t('common.andMore', {'n': more})].join(' · '),
           'at': j.part == null ? -1 : (j.part!.clamp(0, 1) * 1000).round(),
-          'stop': t('common.stop'),
+          'stop': t(on.every((j) => j.pauses) ? 'common.pause' : 'common.stop'),
           'channel': t('library.work.channel'),
           'late': t('library.work.stopped'),
           'lateText': lateLine(),
@@ -168,6 +171,11 @@ abstract final class Work {
         false;
     // The service ends by itself when it hears nothing for a while.
     _beat ??= Timer.periodic(const Duration(seconds: 20), (_) => _changed());
+  }
+
+  /// What a notification says after the phone was restarted, while something waits to go on.
+  static Future<void> later(({String title, String text})? what) async {
+    if (_phone) await _call<void>('later', {'title': what?.title, 'text': what?.text, 'channel': t('library.work.channel')});
   }
 
   static Future<void> _hide() async {

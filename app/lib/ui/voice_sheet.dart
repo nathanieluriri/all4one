@@ -17,8 +17,10 @@ import '../reader/document.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'convert_screen.dart';
 import 'pack_sheet.dart';
 import 'samples.dart';
+import 'shell.dart';
 import 'widgets.dart';
 
 String voiceName(String? id) => madeVoices.where((v) => v.id == id).firstOrNull?.name ?? '';
@@ -354,6 +356,12 @@ class _VoiceSheetState extends State<VoiceSheet> {
     super.dispose();
   }
 
+  Widget _list(BuildContext context) => A4Row(t('convert.title'), icon: A4Icons.libraryBig, listen: true, sub: t('convert.sub'), chevron: true, onTap: () {
+        // It may have been opened from a book, over the page that holds the list.
+        Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+        goTo(const ConvertScreen());
+      });
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([app.settings, app.packs, app.narrator, Samples.now]),
@@ -384,6 +392,10 @@ class _VoiceSheetState extends State<VoiceSheet> {
                   },
                 ),
               if (n.item != null) const MoreRow(),
+              if (n.item != null) ...[
+                MadeHere(n.item!, key: ValueKey('made ${n.item!.id}')),
+                if (app.conversions.list.isNotEmpty) _list(context),
+              ],
               if (n.item != null && n.voice != null && snap.data != null && n.voice!.id != snap.data![1].firstOrNull?.id && n.voice!.speaks('en'))
                 A4Row(t('voice.everyBook', {'voice': n.voice!.name}), icon: A4Icons.libraryBig, listen: true, sub: t('voice.onlyHere', {'title': n.item!.title}), onTap: () => n.setVoice(n.voice!, everywhere: true)),
               for (final e in here) ...[
@@ -453,12 +465,13 @@ class MoreSheet extends StatelessWidget {
           final s = app.narrator.speech;
           return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
             SheetTitle(t('voice.more.title'), sub: t('voice.more.sub')),
-            for (final x in s.costs())
+            // The whole book has a list of its own, which also outlives a restart.
+            for (final x in s.costs().where((x) => x.what != More.book))
               () {
                 final room = s.roomFor(x), grows = room != null && room > app.settings.speechRoom;
                 return A4Row(
                   t('voice.more.${x.what.name}'),
-                  icon: x.what == More.book ? A4Icons.bookOpen : x.what == More.chapter ? A4Icons.bookmark : A4Icons.timer,
+                  icon: x.what == More.chapter ? A4Icons.bookmark : A4Icons.timer,
                   listen: true,
                   dim: room == null,
                   sub: t(room == null ? 'voice.more.tooMuch' : 'voice.more.cost${x.time == null ? '' : 'Time'}${grows ? 'Grows' : ''}', {

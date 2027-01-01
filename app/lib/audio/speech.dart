@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -21,6 +20,7 @@ import 'language.dart';
 import 'packs.dart';
 import 'say_like.dart';
 import 'sentences.dart';
+import 'tally.dart';
 import 'voices.dart';
 
 const _second = 1000, _minute = 60 * _second;
@@ -140,6 +140,18 @@ class _Extra {
   final over = Completer<void>();
 }
 
+/// Long work that has all the time the reader doesn't need, sentence by sentence.
+abstract interface class LongWork {
+  /// The next sentence, or null while there is nothing to do.
+  Future<({Script script, Piece piece, Voice voice, String lang})?> next();
+
+  /// It can't go on, and why.
+  void failed(String Function() why);
+
+  /// The books whose speech stays, however little room there is.
+  Set<String> get keeps;
+}
+
 /// Makes all speech, and knows how much of it lies ahead of the reader. The
 /// narrator only plays what this has made.
 class Speech extends ChangeNotifier {
@@ -191,6 +203,9 @@ class Speech extends ChangeNotifier {
       _loading = null;
     }
   }
+
+  LongWork? long;
+  Tally? tally;
 
   /// Called when a book is ready that the reader wanted to be told about.
   void Function(Item book)? onReady;
@@ -380,9 +395,7 @@ class Speech extends ChangeNotifier {
       trouble = null;
       if (stage == Stage.stuck) stage = Stage.off;
     }
-    // Quick and Natural only know English, whatever the book is written in, and Worldwide makes no sound at all in a
-    // language it doesn't know.
-    if (v.engine == Engine.quick || v.engine == Engine.natural || v.engine == Engine.world && !worldLanguages.contains(lang)) lang = 'en';
+    lang = spokenBy(v.engine, lang);
     if (voice?.id == v.id && this.lang == lang) return;
     voice = v;
     this.lang = lang;
@@ -487,8 +500,7 @@ class Speech extends ChangeNotifier {
 
   int get _target => max(farAhead, _tell || waiting ? _goal(_why) : 0);
 
-  String _name(Voice v, String lang, String text) => sha1.convert('${v.id}${lang == 'en' ? '' : '.$lang'}|$text'.codeUnits).toString().substring(0, 20);
-  String _path(Item i, Voice v, String lang, String text) => p.join(cache, i.id, '${_name(v, lang, said(i, text))}.flac');
+  String _path(Item i, Voice v, String lang, String text) => p.join(cache, i.id, '${clipName(v.id, lang, said(i, text))}.flac');
 
   /// The words of a sentence the way the reader wants them said. A sentence that this changes gets a file of its own.
   String said(Item i, String text) => SayLike.apply(text, SayLike(settings).of(i));
@@ -764,7 +776,11 @@ class Speech extends ChangeNotifier {
         await _fit(_fits.first);
         continue;
       }
-      if (_halted || problem != null) return;
+      if (_resting) return;
+      if (_halted || problem != null) {
+        if (await _longer()) continue;
+        return;
+      }
       await _scan();
       _look();
       _told();
@@ -782,9 +798,10 @@ class Speech extends ChangeNotifier {
         e.waits = !await _may(false);
         if (e.waits) return _told();
         _turn(Stage.making);
-        await _make(e.script, x, e.voice, e.lang, extra: e);
+        await _make(e.script, x, e.voice, e.lang, side: true);
         continue;
       }
+      if (await _longer()) continue;
       _turn(_open ? Stage.ahead : Stage.off);
       if (_poked) continue;
       // Now that nobody waits, there is time to find the best speed.
@@ -797,6 +814,23 @@ class Speech extends ChangeNotifier {
       return;
     }
   }
+
+  /// Makes one sentence of the long work. False when there is none.
+  Future<bool> _longer() async {
+    final w = long, x = await w?.next();
+    if (w == null || x == null || w != long || _resting) return false;
+    if (problem == null) _turn(Stage.making);
+    await _make(x.script, x.piece, x.voice, x.lang, side: true, long: w);
+    return true;
+  }
+
+  /// The long work has something to do again.
+  void wake() {
+    _resting = false;
+    _wake();
+  }
+
+  bool _resting = false;
 
   void _turn(Stage s) {
     if (stage == s) return;
@@ -813,7 +847,8 @@ class Speech extends ChangeNotifier {
     return false;
   }
 
-  Future<void> _make(Script s, Piece x, Voice v, String lang, {_Extra? extra}) async {
+  Future<void> _make(Script s, Piece x, Voice v, String lang, {bool side = false, LongWork? long}) async {
+    void stuck(String Function() why) => long == null ? _stuck(why) : long.failed(why);
     final round = _round, out = _path(s.item, v, lang, x.sentence.text), at = (x.section, x.sentence.from);
     final text = said(s.item, x.sentence.text).replaceAll(RegExp(r'[_*]+'), ' ').trim().replaceAll(RegExp(r'(?<![.!?…:;,])\s*\n\s*'), x.sentence.heading ? '. ' : ' ').replaceAll('\n', ' ');
     Clip clip;
@@ -841,21 +876,22 @@ class Speech extends ChangeNotifier {
       (_rates[v.engine] ??= _Rate((settings.raw('voiceSpeed.${_keyOf(v.engine)}') as num?)?.toDouble())).add(clip.ms, took);
       _failed = 0;
     } on Object catch (e) {
-      if (s != _script && extra == null) return;
+      if (s != _script && !side) return;
       debugPrint('speech: $e');
       if ('$e'.contains(diskFull) || e is FileSystemException && const {28, 112, 122}.contains(e.osError?.errorCode)) {
-        return _stuck(() => noRoom);
+        return stuck(() => noRoom);
       }
-      if (e is _Broken) return _stuck(e.why);
+      if (e is _Broken) return stuck(e.why);
       if ('$e'.contains('stopped')) return;
       // Once more, and then it is either the sentence or the voice.
       if (_failed++ == 0) return;
-      if (!await _speaks(v)) return _stuck(() => t('voice.silent'));
+      if (!await _speaks(v)) return stuck(() => t('voice.silent'));
       _failed = 0;
       keepClip(out, Float32List(12000), 24000, at: at);
       clip = _known[out] = await readClip(out);
     }
     _note(v.engine);
+    tally?.made(s.item.id, clip.path, clip.ms);
     made.insert(0, Made(++count, [for (final (a, b) in wordsOf(x.sentence.text)) x.sentence.text.substring(a, b)], clip.ms));
     if (made.length > 24) made.removeLast();
     if (round == _round && s == _script && identical(_next, x)) {
@@ -1076,16 +1112,17 @@ class Speech extends ChangeNotifier {
       if (i.place case {'page': final int s}) places[i.id] = [s, i.place!['o'] as int? ?? 0];
     }
     if (_place case final x?) places[item!.id] = [x.section, x.sentence.from];
-    final keep = {for (final (_, c) in _line) c.path}, room = settings.speechRoom << 20, dir = cache, now = {?item?.id, ?_extra?.script.item.id};
+    final keep = {for (final (_, c) in _line) c.path}, room = settings.speechRoom << 20, dir = cache, now = {?item?.id, ?_extra?.script.item.id}, own = long?.keeps ?? const <String>{};
     try {
-      final gone = await _tidied(dir, room, places, now, keep);
+      final gone = await _tidied(dir, room, places, now, keep, own);
       _known.removeWhere((_, c) => gone.contains(c.path));
+      if (gone.isNotEmpty) tally?.gone(gone);
     } on FileSystemException catch (e) {
       debugPrint('speech: $e');
     }
   }
 
-  static Future<Set<String>> _tidied(String dir, int room, Map<String, List<int>> places, Set<String> now, Set<String> keep) => Isolate.run(() => tidySpeech(dir, room, places: places, now: now, keep: keep));
+  static Future<Set<String>> _tidied(String dir, int room, Map<String, List<int>> places, Set<String> now, Set<String> keep, Set<String> own) => Isolate.run(() => tidySpeech(dir, room, places: places, now: now, keep: keep, own: own));
 
   /// Deletes the speech that was made, apart from the sentence at the playhead, and
   /// makes what comes next again.
@@ -1106,21 +1143,34 @@ class Speech extends ChangeNotifier {
       }
     }
     _clearing = false;
+    tally?.cleared(keep: keep == null ? null : p.basenameWithoutExtension(keep));
     if (_script != null) lost();
   }
 
-  /// Gives the memory of the voice back, unless somebody waits for it.
+  /// Forgets what one voice made for [i], after its files were deleted.
+  void without(Item i, Set<String> gone) {
+    _known.removeWhere((_, c) => gone.contains(c.path));
+    if (item?.id == i.id && _line.any((x) => gone.contains(x.$2.path))) lost();
+  }
+
+  /// Gives the memory of the voice back, unless somebody waits for it. Long work goes on after a minute.
   Future<void> relax() async {
     if (_needed || _playing) return;
-    _halted = true;
+    _halted = _resting = true;
     _later?.cancel();
+    _rested?.cancel();
+    _rested = Timer(const Duration(minutes: 1), wake);
     while (_running) {
       await _step.future.timeout(const Duration(milliseconds: 50), onTimeout: () {});
     }
     await speaker.relax();
   }
 
+  Timer? _rested;
+
   Future<void> shutDown() async {
+    _resting = true;
+    _rested?.cancel();
     settings.removeListener(_changed);
     if (_loading case final key?) settings.note(key, null);
     _loading = null;
@@ -1186,14 +1236,16 @@ int fastCores(List<int> speeds) {
 /// Deletes the oldest speech until the rest fits into [room] bytes, first the WAVs
 /// of older versions, then what other books have, then what was heard already.
 /// Speech ahead of the reader in the books that are open [now] always stays.
+/// Books that were converted on purpose, [own], have room of their own.
 /// Returns the files that went.
-Set<String> tidySpeech(String cache, int room, {Map<String, List<int>> places = const {}, Set<String> now = const {}, Set<String> keep = const {}}) {
+Set<String> tidySpeech(String cache, int room, {Map<String, List<int>> places = const {}, Set<String> now = const {}, Set<String> keep = const {}, Set<String> own = const {}}) {
   final all = <(String path, int size, int age, int rank)>[], gone = <String>{};
   var sum = 0;
   final dir = Directory(cache);
   if (!dir.existsSync()) return gone;
   final files = [for (final f in dir.listSync(recursive: true)) if (f is File) f.path], there = files.toSet();
   for (final path in files) {
+    if (own.contains(p.basename(p.dirname(path)))) continue;
     final stat = FileStat.statSync(path);
     sum += stat.size;
     if (path.endsWith('.json') || path.endsWith('.words') || keep.contains(path)) continue;

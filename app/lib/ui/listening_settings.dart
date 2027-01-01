@@ -9,12 +9,14 @@ import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'convert_screen.dart';
 import 'buddies.dart';
 import 'pack_sheet.dart';
 import 'player_screen.dart' show SoundSheet;
 import 'say_sheet.dart' show SaidWords;
 import 'settings_screen.dart';
 import 'voice_sheet.dart';
+import 'shell.dart';
 import 'widgets.dart';
 
 String _minutes(int n) => t('common.minutes', {'n': n});
@@ -83,6 +85,7 @@ class ListeningSettings extends StatelessWidget {
             s.set('speechRoom', v);
             await app.narrator.speech.tidy();
           }),
+          A4Row(t('convert.title'), icon: A4Icons.headphones, listen: true, sub: t('convert.sub'), chevron: true, onTap: () => goTo(const ConvertScreen())),
           A4Row(t('say.list'), icon: A4Icons.audioLines, listen: true, sub: t('say.rowSub'), value: SaidWords.all.isEmpty ? null : '${SaidWords.all.length}', onTap: () => openSheet<void>(context, (_) => const SaidWords(), tall: true)),
           if (choice.tooSlow || s.systemVoiceOnSlow)
             A4Row(tHere('settings.listening.ownVoice'), icon: android ? A4Icons.smartphone : A4Icons.monitor, sub: t('settings.listening.ownVoiceSub'), on: s.systemVoiceOnSlow, onTap: () => s.set('systemVoiceOnSlow', !s.systemVoiceOnSlow)),

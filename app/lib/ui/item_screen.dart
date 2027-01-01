@@ -16,6 +16,7 @@ import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'book_stats_screen.dart';
+import 'convert_screen.dart';
 import 'covers.dart';
 import 'flight.dart';
 import 'item_actions.dart';
@@ -92,7 +93,7 @@ class _ItemScreenState extends State<ItemScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app.lib, app.sound]),
+    listenable: Listenable.merge([app.lib, app.sound, app.tally]),
     builder: (context, _) {
       final i = app.lib[widget.id];
       if (i == null) return ColoredBox(color: context.c.canvas);
@@ -369,6 +370,7 @@ class _ItemScreenState extends State<ItemScreen> {
         ),
         if (!wide) Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 0), child: _actions(context, i, narrating)),
         _ended(context, i),
+        if (canConvert(i)) MadeHere(i, key: ValueKey('made ${i.id}')),
         if (i.description != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -538,7 +540,7 @@ class _ItemScreenState extends State<ItemScreen> {
     final list = app.lib.store.chapters(i.id);
     if (i.kind == Kind.pdf || i.kind == Kind.comic) {
       return [
-        for (final ch in list) _ChapterRow$(ch.title, t('common.pageNo', {'n': ch.a + 1}), _State.none, () => openBook(context, i, place: {'page': ch.a}), indent: ch.depth),
+        for (final (n, ch) in list.indexed) _ChapterRow$(ch.title, [t('common.pageNo', {'n': ch.a + 1}), ?madeChapter(i, n, list.length)].join(' · '), _State.none, () => openBook(context, i, place: {'page': ch.a}), indent: ch.depth),
       ];
     }
     final sound = app.sound.value;
@@ -584,7 +586,10 @@ class _ItemScreenState extends State<ItemScreen> {
       out.add(
         _ChapterRow$(
           chapterName(ch.title, n),
-          on ? t(playing ? 'item.chapter.narrating' : 'item.chapter.reading', {'percent': percent(part)}) : t(i.finished || n < i.unit ? 'item.chapter.read' : 'common.notStarted'),
+          [
+            on ? t(playing ? 'item.chapter.narrating' : 'item.chapter.reading', {'percent': percent(part)}) : t(i.finished || n < i.unit ? 'item.chapter.read' : 'common.notStarted'),
+            ?madeChapter(i, n, leaves.length),
+          ].join(' · '),
           on ? (playing ? _State.sounding : _State.here) : (i.finished || n < i.unit ? _State.done : _State.none),
           () => openBook(context, i, place: on ? null : {'s': ch.a, 'o': ch.b}),
           part: on ? part : 0,

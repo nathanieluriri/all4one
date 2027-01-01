@@ -98,6 +98,11 @@ class Settings extends ChangeNotifier {
   /// Megabytes of made speech that are kept.
   int get speechRoom => _get('speechRoom', 500);
 
+  /// When whole books are converted.
+  bool get convertCharging => _get('convertCharging', false);
+  bool get convertNight => _get('convertNight', false);
+  bool get convertCool => _get('convertCool', true);
+
   bool get buddyOn => _get('buddyOn', true);
   String get buddy => _get('buddy', 'silk');
   String get buddySize => _get('buddySize', 'medium');

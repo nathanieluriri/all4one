@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../audio/conversions.dart';
 import '../audio/matcher.dart';
 import '../audio/media_keys.dart';
 import '../audio/live.dart';
@@ -11,6 +12,7 @@ import '../audio/narrator.dart';
 import '../audio/packs.dart';
 import '../audio/player.dart';
 import '../audio/sound.dart';
+import '../audio/tally.dart';
 import '../audio/voices.dart' show Engine;
 import '../data/db.dart';
 import '../data/importer.dart';
@@ -59,6 +61,11 @@ class App {
   final PackStore packs;
   final Narrator Function(App app)? _narrator;
   late final narrator = _narrator?.call(this) ?? Narrator(lib, settings, packs, p.join(dir, 'speech'));
+
+  late final tally = Tally(lib, p.join(dir, 'speech'));
+
+  /// Whole books that are converted to sound, one after the other.
+  late final conversions = Conversions(lib, settings, narrator.speech, tally, voice: narrator.choice.byId);
 
   late final matcher = Matcher(lib, packs, p.join(dir, 'models'));
 
@@ -122,12 +129,14 @@ class App {
   Future<void> tidy() async {
     await packs.tidy();
     await matcher.goOn();
+    await conversions.open();
   }
 
   /// What the device can have back when it runs out of memory.
   Future<void> relax() => Future.wait([narrator.relax(), matcher.relax()]);
 
   Future<void> close() async {
+    await conversions.close();
     await Future.wait([narrator.shutDown(), matcher.shutDown()]);
     await player.shutDown();
     await lib.remove(lib.going);

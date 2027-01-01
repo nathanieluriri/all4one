@@ -22,6 +22,28 @@ abstract final class Battery {
     return null;
   }
 
+  /// Whether the device is so warm that it slows itself down.
+  static Future<bool> hot() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('hot') ?? false;
+    } on PlatformException catch (e) {
+      debugPrint('battery: $e');
+    } on MissingPluginException {
+      return false;
+    }
+    return false;
+  }
+
+  /// The page of the system where the reader lets an app work in the background.
+  static Future<void> open() async {
+    try {
+      await _channel.invokeMethod<void>('batterySettings');
+    } on Object catch (e) {
+      debugPrint('battery: $e');
+    }
+  }
+
   /// Whether work that nobody waits for should rest.
   static bool low(Charge? c) => c != null && c.percent < 15 && !c.charging;
 }

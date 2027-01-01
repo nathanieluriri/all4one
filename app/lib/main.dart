@@ -221,6 +221,7 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
       if (Platform.isAndroid && app.settings.pinHash != null) setState(() => _locked = true);
     } else if (state == AppLifecycleState.resumed) {
       Work.resumed();
+      app.conversions.wake(back: true);
       app.packs.nudge();
       app.matcher.nudge();
       _sync();

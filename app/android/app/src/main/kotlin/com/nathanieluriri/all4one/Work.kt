@@ -4,12 +4,14 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -17,6 +19,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -204,8 +207,34 @@ class Work : Service() {
                     val b = c.getSystemService(BatteryManager::class.java)!!
                     result.success(mapOf("percent" to b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), "charging" to b.isCharging))
                 }
+                "hot" -> result.success(Build.VERSION.SDK_INT >= 29 && c.getSystemService(PowerManager::class.java)!!.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE)
+                "batterySettings" -> {
+                    for (to in listOf(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.packageName, null)))) {
+                        try {
+                            c.startActivity(to.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            break
+                        } catch (e: ActivityNotFoundException) {
+                            Log.w(TAG, "no page: $e")
+                        }
+                    }
+                    result.success(null)
+                }
+                "later" -> {
+                    kept(c).edit().putString("title", call.argument("title")).putString("text", call.argument("text")).putString("channel", call.argument("channel")).apply()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
+        }
+
+        private fun kept(c: Context) = c.getSharedPreferences("work", Context.MODE_PRIVATE)!!
+
+        /** The phone was restarted or the app updated in the middle of something long. Android
+         * lets no such work begin by itself then, so the person is asked to open the app. */
+        fun waiting(c: Context) {
+            val kept = kept(c)
+            val title = kept.getString("title", null) ?: return
+            late(c, Words(channel = kept.getString("channel", null) ?: "one4all", late = title, lateText = kept.getString("text", null) ?: ""))
         }
 
         private fun show(c: Context, call: MethodCall): Boolean {

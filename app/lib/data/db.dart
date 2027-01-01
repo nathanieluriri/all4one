@@ -28,6 +28,18 @@ const _schema = [
   CREATE INDEX saved_item ON saved(item);
   CREATE INDEX sessions_item ON sessions(item);
   ''',
+  '''
+  CREATE TABLE spoken(item TEXT NOT NULL, voice TEXT NOT NULL, lang TEXT NOT NULL, rules TEXT NOT NULL, total INTEGER NOT NULL,
+    ready INTEGER NOT NULL, ms INTEGER NOT NULL, bytes INTEGER NOT NULL, parts TEXT NOT NULL, lines TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY(item, voice, lang));
+  CREATE TABLE conversions(item TEXT NOT NULL, voice TEXT NOT NULL, lang TEXT NOT NULL, pos INTEGER NOT NULL,
+    paused INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, mate TEXT, PRIMARY KEY(item, voice));
+  CREATE TABLE mates(id TEXT PRIMARY KEY, name TEXT NOT NULL, secret TEXT NOT NULL, paired_at INTEGER NOT NULL, seen_at INTEGER,
+    share TEXT NOT NULL);
+  CREATE TABLE theirs(mate TEXT NOT NULL, book TEXT NOT NULL, hash TEXT NOT NULL, title TEXT NOT NULL, name TEXT NOT NULL,
+    author TEXT NOT NULL, progress REAL NOT NULL, unit INTEGER NOT NULL, units INTEGER NOT NULL, chapter TEXT NOT NULL,
+    status TEXT NOT NULL, moved_at INTEGER NOT NULL, marks TEXT NOT NULL, PRIMARY KEY(mate, book));
+  ''',
 ];
 
 class Store {
@@ -59,7 +71,7 @@ class Store {
   List<Item> items() => [for (final r in db.select('SELECT * FROM items')) Item.fromRow(r)];
   void putItem(Item i) => _put('items', i.toRow());
   void dropItem(String id) => write(() {
-    for (final t in ['chapters', 'tracks', 'tab_items', 'words', 'saved']) {
+    for (final t in ['chapters', 'tracks', 'tab_items', 'words', 'saved', 'spoken', 'conversions']) {
       db.execute('DELETE FROM $t WHERE item = ?', [id]);
     }
     db.execute('DELETE FROM items WHERE id = ?', [id]);
@@ -186,6 +198,42 @@ class Store {
   ];
   void dropWords(String item) => db.execute('DELETE FROM words WHERE item = ?', [item]);
   int wordChapters(String item) => db.select('SELECT count(*) AS n FROM words WHERE item = ?', [item]).first['n'] as int;
+
+  static const _sums = 'item, voice, lang, rules, total, ready, ms, bytes, parts';
+  List<Map<String, Object?>> spoken(String item) => [for (final r in db.select('SELECT $_sums FROM spoken WHERE item = ?', [item])) {...r}];
+  String? spokenLines(String item, String voice, String lang) => db.select('SELECT lines FROM spoken WHERE item = ? AND voice = ? AND lang = ?', [item, voice, lang]).firstOrNull?['lines'] as String?;
+
+  /// Without [lines] only the sums are written again.
+  void putSpoken(Map<String, Object?> row, [String? lines]) => lines != null
+      ? _put('spoken', {...row, 'lines': lines})
+      : db.execute('UPDATE spoken SET ready = ?, ms = ?, bytes = ?, parts = ? WHERE item = ? AND voice = ? AND lang = ?', [for (final k in ['ready', 'ms', 'bytes', 'parts', 'item', 'voice', 'lang']) row[k]]);
+  void dropSpoken(String item, [String? voice, String? lang]) =>
+      voice == null ? db.execute('DELETE FROM spoken WHERE item = ?', [item]) : db.execute('DELETE FROM spoken WHERE item = ? AND voice = ? AND lang = ?', [item, voice, lang]);
+  void emptySpoken() => db.execute('DELETE FROM spoken');
+
+  List<Map<String, Object?>> conversions() => [for (final r in db.select('SELECT * FROM conversions ORDER BY pos')) {...r}];
+  void setConversions(List<Map<String, Object?>> rows) => write(() {
+    db.execute('DELETE FROM conversions');
+    for (final r in rows) {
+      _put('conversions', r);
+    }
+  });
+
+  List<Map<String, Object?>> mates() => [for (final r in db.select('SELECT * FROM mates ORDER BY paired_at')) {...r}];
+  void putMate(Map<String, Object?> row) => _put('mates', row);
+  void dropMate(String id) => write(() {
+    db.execute('DELETE FROM mates WHERE id = ?', [id]);
+    db.execute('DELETE FROM theirs WHERE mate = ?', [id]);
+  });
+  List<Map<String, Object?>> theirs() => [for (final r in db.select('SELECT * FROM theirs')) {...r}];
+
+  /// What [mate] shares now takes the place of what was shared before.
+  void setTheirs(String mate, List<Map<String, Object?>> rows) => write(() {
+    db.execute('DELETE FROM theirs WHERE mate = ?', [mate]);
+    for (final r in rows) {
+      _put('theirs', r);
+    }
+  });
 
   void clearSessions() => db.execute('DELETE FROM sessions');
 

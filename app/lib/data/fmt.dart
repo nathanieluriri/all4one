@@ -59,6 +59,9 @@ String ago(DateTime d) {
   return _daysSince(d) == 1 ? t('fmt.yesterdayInside') : date(d);
 }
 
+/// 1,240 or 1.240, the way the language writes it.
+String whole(int n) => '$n'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => switch (Lang.code) { 'fr' => '\u202f', 'es' || 'pt' || 'de' || 'id' => '.', _ => ',' });
+
 String many(int n, String one, [String? more]) => '$n ${n == 1 ? one : more ?? '${one}s'}';
 
 String percent(double p) => t('fmt.percent', {'n': (p * 100).floor().clamp(p > 0 ? 1 : 0, 100)});
