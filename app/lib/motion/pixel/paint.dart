@@ -161,7 +161,7 @@ class _Crusher {
   static Future<void> _load() async {
     try {
       final shader = (await ui.FragmentProgram.fromAsset('shaders/pixel.frag')).fragmentShader();
-      Ramp._shader = (await ui.FragmentProgram.fromAsset('shaders/ramp.frag')).fragmentShader();
+      await Ramp.ready();
       // Some devices hand over a picture that was drawn before upside down. One white pixel over a black one tells.
       final table = await _picture(Uint8List.fromList([for (var i = 0; i < 32768; i++) ...[i >> 10 << 3, i >> 10 << 3, i >> 10 << 3, 255]]), 1024, 32);
       final test = _drawn(1, 2, (c) => c
@@ -414,6 +414,7 @@ class Ramp {
 
   static const _most = 8;
   static ui.FragmentShader? _shader;
+  static Future<void> ready() async => _shader ??= (await ui.FragmentProgram.fromAsset('shaders/ramp.frag')).fragmentShader();
 
   /// How many became a texture after all.
   static int textures = 0;
