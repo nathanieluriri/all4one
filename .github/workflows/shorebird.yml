@@ -1,0 +1,103 @@
+name: shorebird
+
+# Started by hand. "first" makes the app known to Shorebird, once. "release" builds a version that can be patched, which
+# everybody installs as usual. "patch" sends changes in the Dart code and the assets to those who have that version.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        type: choice
+        options: [first, release, patch]
+        default: release
+      platform:
+        type: choice
+        options: [android, windows, linux]
+        default: android
+
+concurrency:
+  group: shorebird-${{ inputs.platform }}
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER: 3.50.4
+  VERSION: 0.4.0
+  SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+  # A patch has to be built with the same ones as its release.
+  DEFINES: --dart-define=PATCHES=true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: app
+
+jobs:
+  shorebird:
+    runs-on: ${{ inputs.platform == 'windows' && 'windows-latest' || 'ubuntu-22.04' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: See that all is there
+        run: |
+          [ -n "$SHOREBIRD_TOKEN" ] || { echo "::error::Add the repository secret SHOREBIRD_TOKEN first"; exit 1; }
+          if [ "${{ inputs.what }}" = first ]; then
+            [ ! -f shorebird.yaml ] || { echo "::error::The app is known already. Another id would cut off everybody who has it"; exit 1; }
+          else
+            [ -f shorebird.yaml ] || { echo "::error::Run this with \"first\" and commit the shorebird.yaml it makes"; exit 1; }
+          fi
+      - uses: actions/setup-java@v4
+        if: inputs.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+          flutter-version: ${{ env.FLUTTER }}
+      - if: inputs.platform == 'linux'
+        run: sudo apt-get update -qq && sudo apt-get install -yqq clang cmake ninja-build libgtk-3-dev libmpv-dev
+
+      - name: Make the app known
+        if: inputs.what == 'first'
+        run: |
+          shorebird init --display-name one4all
+          cat shorebird.yaml
+          git diff pubspec.yaml
+      - uses: actions/upload-artifact@v4
+        if: inputs.what == 'first'
+        with:
+          name: shorebird.yaml
+          path: |
+            app/shorebird.yaml
+            app/pubspec.yaml
+
+      # Android takes no update with a smaller number, and the files for one kind of phone had 2000 added to theirs.
+      - name: Release for Android
+        if: inputs.what == 'release' && inputs.platform == 'android'
+        run: |
+          shorebird release android --artifact apk --flutter-version $FLUTTER --target-platform android-arm,android-arm64 --build-name $VERSION --build-number $((10000 + GITHUB_RUN_NUMBER)) $DEFINES
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/one4all-$VERSION.apk
+      - name: Release for computers
+        if: inputs.what == 'release' && inputs.platform != 'android'
+        run: shorebird release ${{ inputs.platform }} --flutter-version $FLUTTER --build-name $VERSION --build-number $((10000 + GITHUB_RUN_NUMBER)) $DEFINES
+      - name: Pack it for Linux
+        if: inputs.what == 'release' && inputs.platform == 'linux'
+        run: linux/packaging/package.sh $VERSION dist
+      - name: Pack it for Windows
+        if: inputs.what == 'release' && inputs.platform == 'windows'
+        run: |
+          cp "$(ls -d '/c/Program Files/Microsoft Visual Studio'/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT | tail -1)"/{msvcp140,vcruntime140}*.dll build/windows/x64/runner/Release/
+          rm -f build/windows/x64/runner/Release/*.lib
+          mkdir -p dist && cp -r build/windows/x64/runner/Release dist/one4all
+      - uses: actions/upload-artifact@v4
+        if: inputs.what == 'release'
+        with:
+          name: one4all-${{ inputs.platform }}
+          path: app/dist
+
+      # It stops by itself when something changed that only a full release can carry.
+      - name: Patch
+        if: inputs.what == 'patch'
+        run: shorebird patch ${{ inputs.platform }} --release-version latest --track stable --allow-asset-diffs $DEFINES

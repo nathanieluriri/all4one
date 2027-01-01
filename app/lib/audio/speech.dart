@@ -776,7 +776,7 @@ class Speech extends ChangeNotifier {
         await _fit(_fits.first);
         continue;
       }
-      if (_resting) return;
+      if (_resting && _halted) return;
       if (_halted || problem != null) {
         if (await _longer()) continue;
         return;
