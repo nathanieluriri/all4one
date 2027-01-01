@@ -8,6 +8,7 @@ import 'about_screen.dart';
 import 'app.dart';
 import 'buddies.dart';
 import 'hold_card.dart';
+import 'mates_screen.dart';
 import 'motion_settings.dart';
 import 'nook.dart';
 import 'settings_screen.dart';
@@ -97,6 +98,7 @@ final _topics = [
   _Topic('reader', A4Icons.bookOpen, ReaderSettings()),
   _Topic('listening', A4Icons.headphones, ListeningSettings()),
   _Topic('sync', A4Icons.refreshCw, SyncScreen()),
+  _Topic('mates', A4Icons.heart, MatesScreen()),
   _Topic('storage', A4Icons.download, StorageSettings()),
   _Topic('privacy', A4Icons.shield, PrivacySettings()),
   _Topic('about', A4Icons.info, AboutScreen()),

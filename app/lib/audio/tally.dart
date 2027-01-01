@@ -115,6 +115,7 @@ class Tally extends ChangeNotifier {
   final String cache;
   final _open = <String, Lines>{}, _busy = <String, Future<void>>{};
   final _rows = <String, List<Count>>{};
+  void Function(String item, String name)? onMade;
   static String _key(String item, String voice, String lang) => '$item|$voice|$lang';
 
   /// What is known about [i] already, the voice with the most first.
@@ -309,8 +310,9 @@ class Tally extends ChangeNotifier {
       } on FileSystemException {
         return;
       }
-      if (e.value._put(name, ms, size)) _write(e.value.count);
-      return;
+      if (!e.value._put(name, ms, size)) return;
+      _write(e.value.count);
+      return onMade?.call(item, name);
     }
   }
 

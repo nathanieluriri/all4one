@@ -27,6 +27,7 @@ import 'theme/tokens.dart';
 import 'ui/app.dart';
 import 'ui/flutter_texts.dart';
 import 'ui/lock_screen.dart';
+import 'ui/mates_screen.dart' show meetMates;
 import 'ui/open.dart';
 import 'ui/shell.dart';
 import 'ui/splash.dart';
@@ -63,6 +64,7 @@ Future<void> main(List<String> args) async {
   if (demo) measureFrames();
   unawaited(app.mediaKeys.start());
   Work.listen();
+  app.onReady = meetMates;
   unawaited(app.tidy());
   Files.incoming.listen((f) {
     arrival.end();
@@ -218,10 +220,12 @@ class _All4oneState extends State<All4one> with WidgetsBindingObserver {
       app.player.savePlace(quiet: true);
       unawaited(app.live.nudge());
       unawaited(app.sync.run());
+      if (Platform.isAndroid) app.mates.sleep(true);
       if (Platform.isAndroid && app.settings.pinHash != null) setState(() => _locked = true);
     } else if (state == AppLifecycleState.resumed) {
       Work.resumed();
       app.conversions.wake(back: true);
+      app.mates.sleep(false);
       app.packs.nudge();
       app.matcher.nudge();
       _sync();

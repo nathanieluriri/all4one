@@ -42,7 +42,7 @@ class Sync extends ChangeNotifier {
   String get name => settings.deviceName.isNotEmpty ? settings.deviceName : (Platform.isAndroid ? 'phone' : Platform.isWindows ? 'Windows computer' : 'Linux computer');
 
   static String _plain(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ').trim();
-  static String _titled(Item i) => '${i.kind.name}|${_plain(i.title)}|${_plain(i.author)}';
+  static String titled(Item i) => '${i.kind.name}|${_plain(i.title)}|${_plain(i.author)}';
 
   Future<void> run() async {
     final folder = settings.syncFolder;
@@ -90,7 +90,7 @@ class Sync extends ChangeNotifier {
       'items': [
         for (final i in lib.everything)
           {
-            'id': i.id, 'hash': i.hash, 'title': _titled(i), 'progress': i.progress, 'place': i.place, 'unit': i.unit, 'status': i.status.name, //
+            'id': i.id, 'hash': i.hash, 'title': titled(i), 'progress': i.progress, 'place': i.place, 'unit': i.unit, 'status': i.status.name, //
             'moved': ms(i.movedAt), 'started': ms(i.startedAt), 'finished': ms(i.finishedAt),
           },
       ],
@@ -115,7 +115,7 @@ class Sync extends ChangeNotifier {
 
   void _take(Map<String, dynamic> d) {
     final device = (d['device'] as Map).cast<String, dynamic>();
-    final byHash = {for (final i in lib.everything) if (i.hash.isNotEmpty) i.hash: i}, byTitle = {for (final i in lib.everything) _titled(i): i};
+    final byHash = {for (final i in lib.everything) if (i.hash.isNotEmpty) i.hash: i}, byTitle = {for (final i in lib.everything) titled(i): i};
     DateTime? at(Object? v) => v is int ? DateTime.fromMillisecondsSinceEpoch(v) : null;
     final same = <String, Item>{};
     for (final r in (d['items'] as List).cast<Map<String, dynamic>>()) {

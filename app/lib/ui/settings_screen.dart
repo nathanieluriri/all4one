@@ -315,7 +315,7 @@ class PrivacySettings extends StatelessWidget {
         ),
       ),
       Heading(t('settings.privacy.leavesHeading')),
-      for (final (icon, what) in const [(A4Icons.libraryBig, 'books'), (A4Icons.globe, 'lookUp'), (A4Icons.search, 'dictionary'), (A4Icons.download, 'voices'), (A4Icons.refreshCw, 'sync')])
+      for (final (icon, what) in const [(A4Icons.libraryBig, 'books'), (A4Icons.globe, 'lookUp'), (A4Icons.search, 'dictionary'), (A4Icons.download, 'voices'), (A4Icons.refreshCw, 'sync'), (A4Icons.heart, 'mates')])
         A4Row(t('settings.leaves.$what'), icon: icon, sub: t('settings.leaves.${what}Sub')),
     ],
   );

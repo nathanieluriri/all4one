@@ -21,8 +21,8 @@ import 'widgets.dart';
 
 bool canConvert(Item i) => i.kind == Kind.ebook || i.kind == Kind.pdf;
 
-/// Puts a book on the list, with the voice that reads it.
-Future<Conversion?> convertBook(BuildContext context, Item item) async {
+/// The voice that reads a book, and its language, when there is room for all of it. What is missing is offered first.
+Future<(Voice, String)?> voiceFor(BuildContext context, Item item) async {
   final n = app.narrator, s = (await Script.open(app.lib, item))..hold();
   try {
     if (!context.mounted || !await readyVoice(context, item, s.doc)) return null;
@@ -33,12 +33,18 @@ Future<Conversion?> convertBook(BuildContext context, Item item) async {
       showNote(t('convert.full', {'need': bytes(need), 'free': bytes(free)}));
       return null;
     }
-    final made = app.conversions.add(item, v, c.lang);
-    if (Platform.isAndroid) unawaited(app.live.ask());
-    return made;
+    return (v, c.lang);
   } finally {
     await s.drop();
   }
+}
+
+/// Puts a book on the list, with the voice that reads it.
+Future<void> convertBook(BuildContext context, Item item) async {
+  final pick = await voiceFor(context, item);
+  if (pick == null) return;
+  app.conversions.add(item, pick.$1, pick.$2);
+  if (Platform.isAndroid) unawaited(app.live.ask());
 }
 
 /// "3 h 10 of about 13 h · 210 MB"
@@ -68,6 +74,7 @@ class ConversionCard extends StatelessWidget {
       ?state,
       if (n != null && n.whole) t('convert.done') else if (j != null && j.waits) list.line(j) else if (n != null) t('convert.sentences', {'done': whole(n.ready), 'all': whole(n.all)}),
     ].join(' · ');
+    final mate = app.mates[j?.mate]?.name;
     final sizes = n == null ? '' : _sizes(n), at = j == null ? -1 : list.list.indexOf(j);
     List<MenuItem> menu() => [
           if (at > 0) MenuItem(t('convert.sooner'), A4Icons.arrowUpDown, () => list.move(at, at - 1)),
@@ -84,6 +91,7 @@ class ConversionCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(titled ? item.title : voice, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.titleS.copyWith(color: c.text)),
+              if (mate != null) Text(t('mates.make.with', {'name': mate}), style: T.bodyS.copyWith(color: c.accent)),
               if (titled) Text(voice, style: T.bodyS.copyWith(color: c.listenText)),
               const SizedBox(height: 2),
               Text(line, style: T.bodyS.copyWith(color: j?.trouble != null ? c.error : c.text2)),

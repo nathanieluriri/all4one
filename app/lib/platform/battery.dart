@@ -35,6 +35,16 @@ abstract final class Battery {
     return false;
   }
 
+  /// Whether Android hands on what other devices call into the network.
+  static Future<void> network(bool on) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('network', {'on': on});
+    } on Object catch (e) {
+      debugPrint('network: $e');
+    }
+  }
+
   /// The page of the system where the reader lets an app work in the background.
   static Future<void> open() async {
     try {

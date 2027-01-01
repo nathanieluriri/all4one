@@ -6,6 +6,7 @@ import 'package:all4one/audio/conversions.dart';
 import 'package:all4one/audio/tally.dart';
 import 'package:all4one/audio/voices.dart';
 import 'package:all4one/data/importer.dart';
+import 'package:all4one/data/mates.dart';
 import 'package:all4one/data/models.dart';
 import 'package:all4one/motion/stage.dart';
 import 'package:all4one/motion/style.dart';
@@ -15,13 +16,14 @@ import 'package:all4one/theme/tokens.dart';
 import 'package:all4one/ui/app.dart';
 import 'package:all4one/ui/convert_screen.dart';
 import 'package:all4one/ui/item_screen.dart';
+import 'package:all4one/ui/mates_screen.dart';
 import 'package:all4one/ui/widgets.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-/// The pages about whole audiobooks, at the sizes of phones and with large text. With SHEETS=folder they are kept as pictures.
+/// The pages about whole audiobooks and reading together, at the sizes of phones and with large text. With SHEETS=folder they are kept as pictures.
 void main() {
   final sheets = Platform.environment['SHEETS'];
   late Directory dir;
@@ -55,11 +57,19 @@ void main() {
           File(p.join(to.path, '$name.flac.json')).writeAsStringSync('{"ms":4000}');
         }
         await app.tally.count(book);
+        app.store
+          ..putMate(Mate('ada', 'Ada’s phone', const [1], DateTime(2026), seenAt: DateTime.now()).toRow())
+          ..setTheirs('ada', [
+            {
+              'mate': 'ada', 'book': 'x', 'hash': book.hash, 'title': '', 'name': book.title, 'author': '', 'progress': .62, 'unit': 2, 'units': 4, 'chapter': 'Chapter 3', 'status': 'reading', //
+              'moved_at': DateTime.now().millisecondsSinceEpoch, 'marks': '[{"text":"words","note":"mine","at":0.2}]',
+            },
+          ]);
         app.conversions.list.add(Conversion(book, quickVoices.first, 'en', paused: true));
       });
 
-  for (final (name, page) in <(String, Widget Function())>[('list', () => const ConvertScreen()), ('book', () => ItemScreen(id: book.id))]) {
-    testWidgets('$name fits every phone and says what is made', (t) async {
+  for (final (name, page) in <(String, Widget Function())>[('list', () => const ConvertScreen()), ('book', () => ItemScreen(id: book.id)), ('mates', () => const MatesScreen()), ('mate', () => const MateScreen('ada')), ('with', () => SingleChildScrollView(child: WithMates(book)))]) {
+    testWidgets('$name fits every phone and says what it should', (t) async {
       await ready(t);
       for (final (w, h, text) in const [(390.0, 844.0, 1.0), (360.0, 640.0, 1.6), (1180.0, 780.0, 1.0)]) {
         t.view
@@ -92,8 +102,13 @@ void main() {
           await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
           await t.pump(const Duration(milliseconds: 300));
         }
-        expect(find.textContaining('30 of 84 sentences'), findsWidgets);
-        expect(find.text('Go on'), findsOneWidget);
+        if (name == 'list' || name == 'book') {
+          expect(find.textContaining('30 of 84 sentences'), findsWidgets);
+          expect(find.text('Go on'), findsOneWidget);
+        } else {
+          expect(find.textContaining('Ada’s phone'), findsWidgets);
+        }
+        if (name == 'with') expect(find.text('Ada’s phone is at Chapter 3, 62%'), findsOneWidget);
         if (sheets != null) {
           await t.runAsync(() async {
             final image = await (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();

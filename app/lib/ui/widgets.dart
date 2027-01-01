@@ -1256,14 +1256,35 @@ class Empty extends StatelessWidget {
 
 /// How far something is. With a [place] it is something that is running right now, and may be more than a bar.
 class Bar extends StatelessWidget {
-  const Bar(this.read, {super.key, this.listen = 0, this.height = 8, this.place, this.label, this.done, this.failed = false});
+  const Bar(this.read, {super.key, this.listen = 0, this.height = 8, this.place, this.label, this.done, this.failed = false, this.marks = const []});
   final double read, listen;
+
+  /// Where others are.
+  final List<double> marks;
   final double height;
   final Place? place;
   final String? label, done;
   final bool failed;
   @override
-  Widget build(BuildContext context) => Semantics(container: true, label: label, value: percent((read + listen).clamp(0, 1).toDouble()), child: ExcludeSemantics(child: _bar(context)));
+  Widget build(BuildContext context) => Semantics(container: true, label: label, value: percent((read + listen).clamp(0, 1).toDouble()), child: ExcludeSemantics(child: marks.isEmpty ? _bar(context) : _marked(context)));
+
+  Widget _marked(BuildContext context) {
+    final c = context.c;
+    return Stack(clipBehavior: Clip.none, children: [
+      _bar(context),
+      for (final m in marks)
+        Positioned.fill(
+          child: Align(
+            alignment: Alignment(m.clamp(0, 1) * 2 - 1, 0),
+            child: OverflowBox(
+              maxHeight: height + 8,
+              maxWidth: 6,
+              child: Container(width: 6, height: height + 8, decoration: BoxDecoration(color: c.text, borderRadius: BorderRadius.circular(3), border: Border.all(color: c.canvas, width: 1.5))),
+            ),
+          ),
+        ),
+    ]);
+  }
 
   Widget _bar(BuildContext context) => place == null
       ? _plain(context)

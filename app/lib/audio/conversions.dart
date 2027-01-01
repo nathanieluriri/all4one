@@ -34,6 +34,9 @@ class Conversion {
 abstract interface class Share {
   /// The sentence to make next, or null when the rest is being made elsewhere.
   int? pick(Conversion c, Lines lines, int from);
+
+  /// The sentence with this name is ready here.
+  void made(String item, String name);
 }
 
 /// The books that are converted to sound one after the other, whatever happens to the app meanwhile. What the reader
@@ -45,6 +48,7 @@ class Conversions extends ChangeNotifier implements LongWork {
     speech
       ..long = this
       ..tally = tally;
+    tally.onMade = (item, name) => share?.made(item, name);
     lib.addListener(_books);
     settings.addListener(wake);
     tally.addListener(notifyListeners);
@@ -92,6 +96,7 @@ class Conversions extends ChangeNotifier implements LongWork {
     wake();
   }
 
+  void saved() => _save();
   void _save() {
     lib.store.setConversions([
       for (final (i, c) in list.indexed) {'item': c.item.id, 'voice': c.voice.id, 'lang': c.lang, 'pos': i, 'paused': c.paused ? 1 : 0, 'done': c.done ? 1 : 0, 'mate': c.mate},
@@ -210,7 +215,8 @@ class Conversions extends ChangeNotifier implements LongWork {
         _say(null);
         return null;
       }
-      final why = await _resting(c);
+      // What is left may have come from another device while this one rests.
+      final why = countOf(c)?.whole ?? false ? null : await _resting(c);
       if (c != now) continue;
       _say(why);
       if (why != null) return _wait(const Duration(minutes: 1));
@@ -227,7 +233,7 @@ class Conversions extends ChangeNotifier implements LongWork {
           failed(() => t('convert.noWords'));
           continue;
         }
-        final i = l.count.whole ? null : share != null && c.mate != null ? share!.pick(c, l, _start(c, l)) : missing(l, _start(c, l));
+        final i = l.count.whole ? null : share != null && c.mate != null ? share!.pick(c, l, start(c, l)) : missing(l, start(c, l));
         if (i == null) {
           if (!l.count.whole) return _wait(const Duration(seconds: 5));
           c.done = true;
@@ -254,7 +260,7 @@ class Conversions extends ChangeNotifier implements LongWork {
   }
 
   /// The sentence the reader is at, because what comes next is heard first.
-  int _start(Conversion c, Lines l) {
+  int start(Conversion c, Lines l) {
     final (s, o) = switch (c.item.place) {
       {'s': final int s, 'o': final int o} => (s, o),
       {'page': final int p} => (p, 0),

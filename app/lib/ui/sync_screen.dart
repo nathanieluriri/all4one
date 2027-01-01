@@ -243,6 +243,9 @@ class _Box extends StatelessWidget {
 /// What a device that nobody named says it is. Its reader may speak another language.
 const _kinds = {'phone': 'phone', 'tablet': 'tablet', 'computer': 'computer', 'laptop': 'laptop', 'windows computer': 'windows', 'linux computer': 'linux'};
 
+/// What a device is called, in the language of the app when nobody named it.
+String deviceName(String name) => _device(name);
+
 String _device(String name) => switch (_kinds[name.toLowerCase()]) {
   final kind? => t('sync.device.$kind'),
   _ => name,

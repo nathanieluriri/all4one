@@ -38,7 +38,7 @@ class Settings extends ChangeNotifier {
 
   Object? raw(String key) => _v[key];
 
-  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'pinLong', 'syncFolder', 'syncedAt', 'proPreview', 'lang', 'welcomed', 'welcomePage', 'newsSeen', 'lastVersion', 'motionHalf', 'voicesFrom', 'quickOffered', 'hearWish', 'hearNow', 'notesAsked', 'sayLike', 'going'};
+  static const _kept = {'deviceId', 'deviceName', 'tabsSeen', 'pinHash', 'pinLong', 'syncFolder', 'syncedAt', 'proPreview', 'lang', 'welcomed', 'welcomePage', 'newsSeen', 'lastVersion', 'motionHalf', 'voicesFrom', 'quickOffered', 'hearWish', 'hearNow', 'notesAsked', 'sayLike', 'going', 'quietTimes'};
   void reset() {
     for (final k in _v.keys.where((k) => !_kept.contains(k) && !k.startsWith('voiceSpeed.')).toList()) {
       _v.remove(k);
@@ -102,6 +102,9 @@ class Settings extends ChangeNotifier {
   bool get convertCharging => _get('convertCharging', false);
   bool get convertNight => _get('convertNight', false);
   bool get convertCool => _get('convertCool', true);
+
+  /// When incognito was on, from and to. What was read then is never shared.
+  List<List<int>> get quietTimes => [for (final q in _get<List<dynamic>>('quietTimes', const [])) (q as List).cast<int>()];
 
   bool get buddyOn => _get('buddyOn', true);
   String get buddy => _get('buddy', 'silk');

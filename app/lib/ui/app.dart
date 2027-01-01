@@ -13,11 +13,13 @@ import '../audio/packs.dart';
 import '../audio/player.dart';
 import '../audio/sound.dart';
 import '../audio/tally.dart';
+import '../audio/together.dart';
 import '../audio/voices.dart' show Engine;
 import '../data/db.dart';
 import '../data/importer.dart';
 import '../data/lang.dart';
 import '../data/library.dart';
+import '../data/mates.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
 import '../data/sync.dart';
@@ -66,6 +68,10 @@ class App {
 
   /// Whole books that are converted to sound, one after the other.
   late final conversions = Conversions(lib, settings, narrator.speech, tally, voice: narrator.choice.byId);
+
+  /// The people one reads together with.
+  late final mates = Mates(lib, settings);
+  late final together = Together(mates, conversions, p.join(dir, 'speech'));
 
   late final matcher = Matcher(lib, packs, p.join(dir, 'models'));
 
@@ -125,17 +131,24 @@ class App {
 
   Item? get nowPlaying => sound.value?.item;
 
+  /// The pages that answer for the app are ready now.
+  void Function()? onReady;
+
   /// Ends what the last run left half done.
   Future<void> tidy() async {
     await packs.tidy();
     await matcher.goOn();
     await conversions.open();
+    onReady?.call();
+    await mates.refresh();
   }
 
   /// What the device can have back when it runs out of memory.
   Future<void> relax() => Future.wait([narrator.relax(), matcher.relax()]);
 
   Future<void> close() async {
+    together.close();
+    await mates.close();
     await conversions.close();
     await Future.wait([narrator.shutDown(), matcher.shutDown()]);
     await player.shutDown();

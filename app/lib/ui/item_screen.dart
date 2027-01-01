@@ -20,6 +20,7 @@ import 'convert_screen.dart';
 import 'covers.dart';
 import 'flight.dart';
 import 'item_actions.dart';
+import 'mates_screen.dart';
 import 'marks_sheet.dart';
 import 'open.dart';
 import 'party.dart';
@@ -370,6 +371,7 @@ class _ItemScreenState extends State<ItemScreen> {
         ),
         if (!wide) Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 0), child: _actions(context, i, narrating)),
         _ended(context, i),
+        WithMates(i),
         if (canConvert(i)) MadeHere(i, key: ValueKey('made ${i.id}')),
         if (i.description != null)
           Padding(

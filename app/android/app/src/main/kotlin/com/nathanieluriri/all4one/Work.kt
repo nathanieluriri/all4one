@@ -12,6 +12,7 @@ import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -219,6 +220,13 @@ class Work : Service() {
                     }
                     result.success(null)
                 }
+                "network" -> {
+                    if (call.argument<Boolean>("on") == true) {
+                        if (ears == null) ears = c.getSystemService(WifiManager::class.java)?.createMulticastLock("one4all")?.apply { setReferenceCounted(false) }
+                        ears?.acquire()
+                    } else if (ears?.isHeld == true) ears?.release()
+                    result.success(null)
+                }
                 "later" -> {
                     kept(c).edit().putString("title", call.argument("title")).putString("text", call.argument("text")).putString("channel", call.argument("channel")).apply()
                     result.success(null)
@@ -226,6 +234,8 @@ class Work : Service() {
                 else -> result.notImplemented()
             }
         }
+
+        private var ears: WifiManager.MulticastLock? = null
 
         private fun kept(c: Context) = c.getSharedPreferences("work", Context.MODE_PRIVATE)!!
 
