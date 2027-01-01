@@ -5,14 +5,16 @@ Shorebird sends small fixes to an app that is installed already, without a new d
 ## Once
 
 1. Make a free account at https://console.shorebird.dev.
-2. There, under Settings, Service accounts, create a service account with the role App Manager, and an API key for it. The key is shown once.
+2. There, make a personal API key with the level Full access, signed in as the owner. The key is shown once. A service account doesn't work on the free plan: only the owner can do anything there, and its roles can't make an app known.
 3. On GitHub, under Settings, Secrets and variables, Actions, add it as the repository secret `SHOREBIRD_TOKEN`. Never put it in a file or a message.
-4. GitHub only shows the button for a workflow that is on the default branch, so `.github/workflows/shorebird.yml` has to be merged first.
+4. GitHub only shows the button for a workflow that is on the default branch, which is `dev`.
 5. Run the workflow `shorebird` with `first`. Commit the `shorebird.yaml` and `pubspec.yaml` it gives back. The id in it is not secret, and it must never change.
+6. Then regenerate the key with the level Release and patch only, and replace the secret. Nothing after this needs more.
 
 ## Each time
 
 - `release` builds a version that can be patched. Raise `VERSION` in `shorebird.yml` and `app.yml`, the version in `pubspec.yaml` and `appVersion` first. Everybody installs this one as usual.
+- Run both on `stable`.
 - `patch` sends the code of the branch it runs on to everybody who has the latest release. The app fetches it when it starts and uses it the next time it starts.
 
 ## What a patch can carry

@@ -1,9 +1,7 @@
 name: originals
 
 on:
-  push:
-    branches: [originals]
-    paths: ['.github/workflows/originals.yml', 'docs/specs/tools/photograph*']
+  workflow_dispatch:
 
 concurrency:
   group: originals
