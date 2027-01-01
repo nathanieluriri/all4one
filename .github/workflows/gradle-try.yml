@@ -1,0 +1,28 @@
+name: gradle-try
+on:
+  push:
+    branches: [claude/nice-hamilton-e27ppr]
+    paths: ['.github/workflows/gradle-try.yml']
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          flutter-version: 3.50.4
+      - run: |
+          ls android/gradlew || true
+          flutter build apk --config-only
+          [ -f android/gradlew ]
+          git status --short
+          cd android && ./gradlew --version && ./gradlew app:tasks --all --console=plain | grep -iE 'assemble|BUILD' | head -20

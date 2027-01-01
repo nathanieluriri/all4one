@@ -58,6 +58,12 @@ jobs:
       - if: inputs.platform == 'linux'
         run: sudo apt-get update -qq && sudo apt-get install -yqq clang cmake ninja-build libgtk-3-dev libmpv-dev
 
+      # Shorebird asks Gradle about the app, and its starter is not in the repository.
+      - name: Get Gradle ready
+        if: inputs.what == 'first' || inputs.platform == 'android'
+        run: |
+          flutter build apk --config-only
+          [ -f android/gradlew ]
       - name: Make the app known
         if: inputs.what == 'first'
         run: |
