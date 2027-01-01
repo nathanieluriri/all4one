@@ -401,6 +401,44 @@ class Track {
 /// Something that gives light: where, how far, its colour, how much.
 typedef Lamp = (num x, num y, num r, int color, double a);
 
+/// A gradient that is painted once into a small picture and then only laid somewhere else. With Impeller every gradient
+/// of every frame is a new texture, and hundreds of them a second ended an Android emulator.
+class Ramp {
+  factory Ramp._(List<int> colors, List<double> stops, bool round, void Function(Float64List m) lay) {
+    final a = colors.fold(0, (m, c) => max(m, c >>> 24));
+    // How strong it is stands apart, so that light that flickers is the same picture.
+    final even = [for (final c in colors) a == 0 ? 0 : (c & 0xFFFFFF) | ((c >>> 24) * 32 / a).round() * 255 ~/ 32 << 24];
+    final key = (round, even.join(','), stops.join(','));
+    final image = _kept.remove(key) ?? _make(even, stops, round);
+    _kept[key] = image;
+    if (_kept.length > 400) _kept.remove(_kept.keys.first)!.dispose();
+    final m = Float64List(16)
+      ..[10] = 1
+      ..[15] = 1;
+    lay(m);
+    for (var i = 0; i < 8; i++) {
+      m[i] /= _size;
+    }
+    return Ramp(ui.ImageShader(image, TileMode.clamp, TileMode.clamp, m, filterQuality: FilterQuality.low), a / 255);
+  }
+  const Ramp(this.shader, this.a);
+  final Shader shader;
+  final double a;
+
+  static const _size = 128;
+  static final _kept = <Object, ui.Image>{};
+
+  /// How many were painted so far.
+  static int made = 0;
+
+  static ui.Image _make(List<int> colors, List<double> stops, bool round) {
+    made++;
+    const s = _size * 1.0, mid = Offset(s / 2, s / 2);
+    final all = [for (final c in colors) Color(c)];
+    return _drawn(_size, round ? _size : 1, (c) => c.drawPaint(Paint()..shader = round ? ui.Gradient.radial(mid, s / 2, all, stops) : ui.Gradient.linear(Offset.zero, const Offset(s, 0), all, stops)));
+  }
+}
+
 /// The brush of the originals. What it is painted with is a colour as 0xAARRGGBB, a [Color] or one of the runs from
 /// [lin] and [rad].
 class Soft {
@@ -410,36 +448,52 @@ class Soft {
   /// False on a page without a dark ground, where [glow] would be a flat disc.
   bool glows = true;
 
-  Paint _paint(Object what) => switch (what) { final Shader s => Paint()..shader = s, final Color v => Paint()..color = v, _ => Paint()..color = Color(what as int) };
+  Paint paint(Object what) => switch (what) { final Ramp r => Paint()..shader = r.shader..color = Color.fromRGBO(0, 0, 0, r.a), final Color v => Paint()..color = v, _ => Paint()..color = Color(what as int) };
 
   /// [color] with another strength.
   static int thin(int color, num a) => (color & 0xFFFFFF) | (a * 255).round().clamp(0, 255) << 24;
   static List<double> _even(int n) => [for (var i = 0; i < n; i++) i / (n - 1)];
 
-  Shader lin(num x0, num y0, num x1, num y1, List<int> colors, [List<double>? stops]) =>
-      ui.Gradient.linear(Offset(x0.toDouble(), y0.toDouble()), Offset(x1.toDouble(), y1.toDouble()), [for (final v in colors) Color(v)], stops ?? _even(colors.length));
-  Shader rad(num x, num y, num r, List<int> colors, [List<double>? stops]) => ui.Gradient.radial(Offset(x.toDouble(), y.toDouble()), max(.01, r.toDouble()), [for (final v in colors) Color(v)], stops ?? _even(colors.length));
+  Ramp lin(num x0, num y0, num x1, num y1, List<int> colors, [List<double>? stops]) {
+    final dx = x1 == x0 && y1 == y0 ? .01 : (x1 - x0).toDouble(), dy = (y1 - y0).toDouble();
+    return Ramp._(colors, stops ?? _even(colors.length), false, (m) => m
+      ..[0] = dx
+      ..[1] = dy
+      ..[4] = -dy
+      ..[5] = dx
+      ..[12] = x0.toDouble()
+      ..[13] = y0.toDouble());
+  }
 
-  void rc(num x, num y, num w, num h, Object what) => c.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()), _paint(what));
+  Ramp rad(num x, num y, num r, List<int> colors, [List<double>? stops]) {
+    final q = max(.01, r.toDouble());
+    return Ramp._(colors, stops ?? _even(colors.length), true, (m) => m
+      ..[0] = q * 2
+      ..[5] = q * 2
+      ..[12] = x - q
+      ..[13] = y - q);
+  }
+
+  void rc(num x, num y, num w, num h, Object what) => c.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()), paint(what));
 
   /// Light that fades out to all sides. [add] puts it on top of the light that is there.
   void glow(num x, num y, num r, int color, num a, {bool add = false}) {
     if (a <= 0 || r <= 0 || !glows) return;
-    final p = _paint(rad(x, y, r, [thin(color, a), thin(color, 0)]));
+    final p = paint(rad(x, y, r, [thin(color, a), thin(color, 0)]));
     if (add) p.blendMode = BlendMode.plus;
     c.drawRect(Rect.fromCircle(center: Offset(x.toDouble(), y.toDouble()), radius: r.toDouble()), p);
   }
 
   void ell(num x, num y, num rx, num ry, Object what, [num a0 = 0, num a1 = 7, num rot = 0]) {
     if (rx <= 0 || ry <= 0) return;
-    if (rot == 0 && a1 - a0 >= tau) return c.drawOval(Rect.fromCenter(center: Offset(x.toDouble(), y.toDouble()), width: rx * 2.0, height: ry * 2.0), _paint(what));
-    c.drawPath((Track()..ellipse(x, y, rx, ry, rot, a0, a1)).path, _paint(what));
+    if (rot == 0 && a1 - a0 >= tau) return c.drawOval(Rect.fromCenter(center: Offset(x.toDouble(), y.toDouble()), width: rx * 2.0, height: ry * 2.0), paint(what));
+    c.drawPath((Track()..ellipse(x, y, rx, ry, rot, a0, a1)).path, paint(what));
   }
 
   void fillP(Object what, void Function(Track k) shape) {
     final k = Track();
     shape(k);
-    c.drawPath(k.path, _paint(what));
+    c.drawPath(k.path, paint(what));
   }
 
   void strokeP(Object what, num w, void Function(Track k) shape) {
@@ -447,7 +501,7 @@ class Soft {
     shape(k);
     c.drawPath(
         k.path,
-        _paint(what)
+        paint(what)
           ..style = PaintingStyle.stroke
           ..strokeWidth = w.toDouble()
           ..strokeCap = StrokeCap.round
@@ -489,11 +543,11 @@ class Soft {
   void shine(Rect box, int ambient, List<Lamp> lamps, {double half = .42, void Function(Soft s)? more}) {
     c
       ..saveLayer(box, Paint()..blendMode = BlendMode.modulate)
-      ..drawRect(box, _paint(ambient));
+      ..drawRect(box, paint(ambient));
     for (final (x, y, r, color, a) in lamps) {
       if (a <= 0 || r <= 0) continue;
       final s = min(1.0, a);
-      c.drawRect(box, _paint(rad(x, y, r, [thin(color, s), thin(color, s * .5), thin(color, 0)], [0, half, 1]))..blendMode = BlendMode.plus);
+      c.drawRect(box, paint(rad(x, y, r, [thin(color, s), thin(color, s * .5), thin(color, 0)], [0, half, 1]))..blendMode = BlendMode.plus);
     }
     more?.call(this);
     c.restore();
@@ -505,7 +559,7 @@ class Soft {
     final all = box ?? Rect.fromLTWH(0, 0, layer.width.toDouble(), layer.height.toDouble());
     c
       ..saveLayer(all, Paint()..blendMode = BlendMode.srcATop)
-      ..drawRect(all, _paint(light))
+      ..drawRect(all, paint(light))
       ..drawImage(layer, Offset.zero, Paint()..blendMode = BlendMode.dstIn)
       ..drawImage(layer, Offset(dx.toDouble(), dy.toDouble()), Paint()..blendMode = BlendMode.dstOut);
     if (hidden != null) c.drawImage(hidden, Offset.zero, Paint()..blendMode = BlendMode.dstOut);

@@ -148,6 +148,16 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('its light is painted once, and not again for every picture', (t) async {
+      await t.pumpWidget(frame(const SizedBox(width: 340, child: PixelRound(ProgressData(null, height: 142)))));
+      await ready(t);
+      await go(t, 8);
+      final made = Ramp.made;
+      await go(t, 4);
+      expect(stage.running, isTrue);
+      expect(Ramp.made - made, lessThan(30));
+    });
+
     testWidgets('a bar that stands still stops the clock, news start it again, and failing is no loop', (t) async {
       final data = ValueNotifier<ProgressData>(const ProgressData(.3, height: 120));
       await t.pumpWidget(frame(SizedBox(width: 340, child: ValueListenableBuilder(valueListenable: data, builder: (_, d, _) => PixelRound(d)))));

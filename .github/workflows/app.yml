@@ -138,7 +138,7 @@ jobs:
       - uses: actions/checkout@v4
       - *java
       - *flutter
-      # Gradle and the phone together took more memory than there is, and the phone was ended for it.
+      # Gradle and the phone together need most of the memory of this machine.
       - name: Build before the phone is there
         run: |
           flutter build apk --debug --target-platform android-x64
@@ -160,8 +160,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
           emulator -accel-check
-          # Without a real graphics card the phone ends at the first frame that is drawn with Vulkan.
-          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 3072 > "$RUNNER_TEMP/phone.log" 2>&1 &
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/phone.log" 2>&1 &
           timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 "$RUNNER_TEMP/phone.log"; exit 1; }
       - name: Open a file of every kind
         run: |
@@ -176,7 +175,7 @@ jobs:
         run: |
           adb devices
           tail -20 "$RUNNER_TEMP/phone.log"
-          grep -iE 'flutter|impeller|vulkan|F libc|F DEBUG|FATAL' "$RUNNER_TEMP/logcat.log" | tail -60 || true
+          grep -iE 'flutter|F libc|F DEBUG|FATAL' "$RUNNER_TEMP/logcat.log" | tail -60 || true
           free -m
           sudo dmesg | grep -iE 'oom|killed|segfault|qemu' | tail -20 || true
       - name: Start for the first time

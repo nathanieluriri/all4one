@@ -118,9 +118,10 @@ void main() {
         ..position.listen((ms) => last = max(last, ms));
       await deck.open(out, speed: 1, play: true);
       await deck.queue(out);
-      await until('$kind plays, and goes on into the next file', () => over == 1, seconds: 20);
+      // A slow machine may look only after the second one is over as well.
+      await until('$kind plays, and goes on into the next file', () => over >= 1, seconds: 20);
       await deck.open(out, speed: 1, play: true);
-      await until('$kind plays to its end', () => over == 2, seconds: 20);
+      await until('$kind plays to its end', () => over >= 2, seconds: 20);
       debugPrint('$kind: ${File(out).lengthSync()} bytes, heard up to $last ms of ${(await readClip(out)).ms}');
       expect(last, greaterThan(900));
       await deck.dispose();

@@ -101,7 +101,10 @@ void main() {
       expect(arrival.covered, isFalse);
       expect(app.settings.raw('lastVersion'), appVersion);
       await t.pump(const Duration(seconds: 1));
-      await t.pump();
+      // A picture that was still being read may ask for a frame of its own.
+      for (var i = 0; i < 5 && t.binding.hasScheduledFrame; i++) {
+        await t.pump();
+      }
       expect(t.binding.hasScheduledFrame, isFalse);
       expect(stage.running, isFalse);
       await close(t);

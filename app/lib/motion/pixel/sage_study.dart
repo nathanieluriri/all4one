@@ -696,7 +696,7 @@ class Study {
         if (act == Doing.failed) {
           down(s);
           for (final (x, y, r) in const [(54, 16, 17), (44, 15, 11), (64, 18, 11)]) {
-            s.c.drawOval(Rect.fromCircle(center: Offset(x * 1.0, y * 1.0), radius: r * 1.0), Paint()..shader = s.rad(x, y, r, const [0xB0040308, 0x90040308, 0x00040308], const [0, .6, 1]));
+            s.c.drawOval(Rect.fromCircle(center: Offset(x * 1.0, y * 1.0), radius: r * 1.0), s.paint(s.rad(x, y, r, const [0xB0040308, 0x90040308, 0x00040308], const [0, .6, 1])));
           }
         }
       });

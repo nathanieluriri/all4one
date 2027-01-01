@@ -1818,9 +1818,7 @@ ui.Image _litUp(int i, Pose p, {required bool arm, required bool glows}) {
       // What comes back from the bar.
       more: (g) => g.c.drawRect(
         box,
-        Paint()
-          ..shader = g.lin(0, _bar - 46, 0, _bar + 4, [0x00FFA054, Soft.thin(0xFFFFA054, g0.backlit ? .02 : .3)])
-          ..blendMode = BlendMode.plus,
+        g.paint(g.lin(0, _bar - 46, 0, _bar + 4, [0x00FFA054, Soft.thin(0xFFFFA054, g0.backlit ? .02 : .3)]))..blendMode = BlendMode.plus,
       ),
     );
     g.c.restore();

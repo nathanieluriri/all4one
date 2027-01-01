@@ -255,9 +255,7 @@ class Sky {
       final light = min(1.0, steady);
       s.c.drawRect(
           Rect.fromLTWH(0, 0, w * 1.0, h * 1.0),
-          Paint()
-            ..blendMode = BlendMode.plus
-            ..shader = s.rad(wx, _wy, r, [Soft.thin(0xFFBE6E, light), Soft.thin(0xFFBE6E, light), Soft.thin(0xFFBE6E, light * .45), Soft.thin(0xFFBE6E, light * .45), 0x00FFBE6E], const [0, .5, .5, .999, 1]));
+          s.paint(s.rad(wx, _wy, r, [Soft.thin(0xFFBE6E, light), Soft.thin(0xFFBE6E, light), Soft.thin(0xFFBE6E, light * .45), Soft.thin(0xFFBE6E, light * .45), 0x00FFBE6E], const [0, .5, .5, .999, 1]))..blendMode = BlendMode.plus);
     });
     final dip = !sits && e.flights.any((f) => !f.guest && f.p > .05 && f.p < .13) ? 1 : 0;
     final up = sits && (e.ready || e.look > 0), beak = e.look % .38, caws = up && !e.ready && beak > .06 && beak < .24 && e.look < .76;
