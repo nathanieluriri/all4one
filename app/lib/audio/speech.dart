@@ -380,7 +380,7 @@ class Speech extends ChangeNotifier {
 
   /// Opens [book]. Speech is made for it once a voice and a place are known.
   Future<void> open(Item book) async {
-    _halted = _left = false;
+    _halted = _left = _ended = false;
     if (_script?.item.id == book.id) return;
     await close(anyway: true);
     final n = ++_opens, s = (await Script.open(lib, book))..hold();
@@ -879,7 +879,7 @@ class Speech extends ChangeNotifier {
       (_rates[v.engine] ??= _Rate((settings.raw('voiceSpeed.${_keyOf(v.engine)}') as num?)?.toDouble())).add(clip.ms, took);
       _failed = 0;
     } on Object catch (e) {
-      if (s != _script && !side) return;
+      if (_ended || s != _script && !side) return;
       debugPrint('speech: $e');
       if ('$e'.contains(diskFull) || e is FileSystemException && const {28, 112, 122}.contains(e.osError?.errorCode)) {
         return stuck(() => noRoom);
@@ -893,6 +893,8 @@ class Speech extends ChangeNotifier {
       keepClip(out, Float32List(12000), 24000, at: at);
       clip = _known[out] = await readClip(out);
     }
+    // The app closed meanwhile. The file is found again the next time.
+    if (_ended) return;
     _note(v.engine);
     tally?.made(s.item.id, clip.path, clip.ms);
     made.insert(0, Made(++count, [for (final (a, b) in wordsOf(x.sentence.text)) x.sentence.text.substring(a, b)], clip.ms));
@@ -1171,8 +1173,10 @@ class Speech extends ChangeNotifier {
 
   Timer? _rested;
 
+  bool _ended = false;
+
   Future<void> shutDown() async {
-    _resting = true;
+    _resting = _ended = true;
     _rested?.cancel();
     settings.removeListener(_changed);
     if (_loading case final key?) settings.note(key, null);

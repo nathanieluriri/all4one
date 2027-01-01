@@ -279,11 +279,19 @@ class Tally extends ChangeNotifier {
       });
 
   Timer? _later;
+  bool _closed = false;
   final _changed = <Count>{};
   void _write(Count c) {
+    if (_closed) return;
     _changed.add(c);
     _later ??= Timer(const Duration(seconds: 2), flush);
     notifyListeners();
+  }
+
+  /// Nothing can be written down after this. What is made then is found in the folder the next time.
+  void end() {
+    flush();
+    _closed = true;
   }
 
   /// Writes down what changed lately.

@@ -367,7 +367,7 @@ class Conversions extends ChangeNotifier implements LongWork {
     settings.removeListener(wake);
     tally
       ..removeListener(notifyListeners)
-      ..flush();
+      ..end();
     _held?.complete();
     _held = null;
     _shut();
