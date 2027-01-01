@@ -412,17 +412,20 @@ class Ramp {
   final List<double> stops;
   final Offset at, to;
 
-  static const _most = 8;
-  static ui.FragmentShader? _shader;
-  static Future<void> ready() async => _shader ??= (await ui.FragmentProgram.fromAsset('shaders/ramp.frag')).fragmentShader();
+  static const _few = 3, _many = 8;
+  static ui.FragmentShader? _short, _long;
+  static Future<void> ready() async {
+    _short ??= (await ui.FragmentProgram.fromAsset('shaders/ramp.frag')).fragmentShader();
+    _long ??= (await ui.FragmentProgram.fromAsset('shaders/ramp_long.frag')).fragmentShader();
+  }
 
   /// How many became a texture after all.
   static int textures = 0;
 
   /// To be drawn with at once: the next one changes it.
   Shader get shader {
-    final s = _shader, n = colors.length;
-    if (s == null || n > _most) {
+    final n = colors.length, most = n > _few ? _many : _few, s = n > _few ? _long : _short;
+    if (s == null || n > most) {
       textures++;
       final all = [for (final c in colors) Color(c)];
       return round ? ui.Gradient.radial(at, to.dx, all, stops) : ui.Gradient.linear(at, at + to, all, stops);
@@ -433,14 +436,14 @@ class Ramp {
       ..setFloat(2, round ? 1 / to.dx : to.dx / to.distanceSquared)
       ..setFloat(3, round ? 0 : to.dy / to.distanceSquared)
       ..setFloat(4, round ? 1 : 0);
-    for (var i = 0; i < _most; i++) {
+    for (var i = 0; i < most; i++) {
       final c = colors[min(i, n - 1)];
       s
         ..setFloat(5 + i * 4, (c >> 16 & 255) / 255)
         ..setFloat(6 + i * 4, (c >> 8 & 255) / 255)
         ..setFloat(7 + i * 4, (c & 255) / 255)
         ..setFloat(8 + i * 4, (c >>> 24) / 255)
-        ..setFloat(5 + _most * 4 + i, stops[min(i, n - 1)]);
+        ..setFloat(5 + most * 4 + i, stops[min(i, n - 1)]);
     }
     return s;
   }
