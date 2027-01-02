@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../audio/narrator.dart';
 import '../audio/sound.dart';
 import '../data/fmt.dart';
 import '../data/lang.dart';
@@ -12,6 +13,9 @@ import '../motion/style.dart';
 import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
+import 'app.dart';
+import 'narration_bar.dart';
+import 'player_screen.dart';
 import 'widgets.dart';
 
 /// The place a finger on the bar is over, while the page behind shows it. Null when nobody holds the bar.
@@ -405,6 +409,7 @@ class _HoldPlayerState extends State<HoldPlayer> {
     }
     unawaited(openMenu(context, [
       MenuItem(t('mini.sleep', {'n': 15}), A4Icons.moon, () => s.addTime(15)),
+      MenuItem(t('player.speed'), A4Icons.gauge, () => openSheet<void>(app.rootContext, (_) => s is Narrator ? const NarrationSpeed() : const SoundSheet())),
       MenuItem(t('common.previousChapter'), A4Icons.skipBack, s.previousChapter),
       MenuItem(t('common.nextChapter'), A4Icons.skipForward, s.nextChapter),
       MenuItem(t('library.closePlayer'), A4Icons.x, s.close),
