@@ -73,7 +73,8 @@ class Library extends ChangeNotifier {
   void Function(Item)? onFinished;
 
   Item? operator [](String? id) => _going.contains(id) ? null : _items[id];
-  Iterable<Item> get everything => _going.isEmpty ? _items.values : _items.values.where((i) => !_going.contains(i.id));
+  Iterable<Item> get everything => _items.values.where((i) => !i.lent && !_going.contains(i.id));
+  Iterable<Item> get lent => _items.values.where((i) => i.lent);
 
   /// One entry per title: a linked audiobook shows up as part of its ebook.
   Iterable<Item> get titles => everything.where((i) => !(i.isAudio && i.pair != null && _items.containsKey(i.pair)));
@@ -100,9 +101,14 @@ class Library extends ChangeNotifier {
       if (tracks.isNotEmpty) store.setTracks(i.id, tracks);
     });
     _items[i.id] = i;
+    i.lent ? notifyListeners() : land(i);
+  }
+
+  /// Puts a book on the shelf, where it is seen landing.
+  void land(Item i) {
     fresh[i.id] = Stopwatch()..start();
     if (i.isAudio) _sort(i, 'listening');
-    notifyListeners();
+    save(i);
   }
 
   /// Puts a book that is in no tab yet into one of its own accord.
@@ -224,7 +230,7 @@ class Library extends ChangeNotifier {
 
   void moveTo(Item i, {required Map<String, dynamic> place, required double progress, required int unit, bool quiet = false}) {
     final now = clock(), opened = i.openedAt;
-    if (i.startedAt == null && !settings.incognito) _sort(i, i.isAudio ? 'listening' : 'reading');
+    if (i.startedAt == null && !settings.incognito && !i.lent) _sort(i, i.isAudio ? 'listening' : 'reading');
     i
       ..place = place
       ..progress = progress.clamp(0, 1)

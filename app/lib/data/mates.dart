@@ -15,16 +15,19 @@ import 'sync.dart';
 
 /// What somebody else sees of this device.
 class Shares {
-  Shares({this.all = false, Set<String>? books, this.marks = false}) : books = books ?? {};
+  Shares({this.all = false, Set<String>? books, this.marks = false, this.lend = false}) : books = books ?? {};
   bool all, marks;
+
+  /// Whether the other device may open and copy the books of this one.
+  bool lend;
   final Set<String> books;
   static Shares of(String s) {
     final m = jsonDecode(s) as Map;
-    return Shares(all: m['all'] == true, marks: m['marks'] == true, books: {...(m['books'] as List).cast<String>()});
+    return Shares(all: m['all'] == true, marks: m['marks'] == true, lend: m['lend'] == true, books: {...(m['books'] as List).cast<String>()});
   }
 
   @override
-  String toString() => jsonEncode({'all': all, 'marks': marks, 'books': books.toList()});
+  String toString() => jsonEncode({'all': all, 'marks': marks, 'lend': lend, 'books': books.toList()});
 }
 
 /// A device that was introduced to this one.
@@ -37,6 +40,9 @@ class Mate {
   DateTime? seenAt;
   final Shares share;
   Wire? wire;
+
+  /// Which messages it knows. Books can be lent from 2 on.
+  int speaks = 1;
   bool get here => wire != null;
 
   Map<String, Object?> toRow() => {
@@ -90,6 +96,9 @@ class Mates extends ChangeNotifier {
 
   /// Hears about everything that isn't about progress, and about who comes and goes.
   void Function(Mate m, Map<String, Object?> what, Uint8List bytes)? onMessage;
+
+  /// Hears what is about the books themselves.
+  void Function(Mate m, Map<String, Object?> what, Uint8List bytes)? onShelf;
   void Function(Mate m, bool here)? onHere;
   void Function(Mate m)? onGone;
 
@@ -263,7 +272,7 @@ class Mates extends ChangeNotifier {
     _heardAt[m.id] = DateTime.now();
     unawaited(_listen(m, w));
     _sent.remove(m.id);
-    unawaited(w.send({'t': 'hello', 'name': sayName(), 'v': 1}));
+    unawaited(w.send({'t': 'hello', 'name': sayName(), 'v': 2}));
     _tell(m);
     onHere?.call(m, true);
     notifyListeners();
@@ -278,7 +287,9 @@ class Mates extends ChangeNotifier {
           case 'ping':
             break;
           case 'hello':
-            m.name = _short(what['name'], 40);
+            m
+              ..name = _short(what['name'], 40)
+              ..speaks = what['v'] is int ? what['v']! as int : 1;
             _keep(m);
           case 'books':
             _take(m, what['books'] as List);
@@ -287,7 +298,7 @@ class Mates extends ChangeNotifier {
             onGone?.call(m);
             return;
           default:
-            onMessage?.call(m, what, bytes);
+            '${what['t']}'.startsWith('shelf.') ? onShelf?.call(m, what, bytes) : onMessage?.call(m, what, bytes);
         }
       }
     } on Object catch (e) {

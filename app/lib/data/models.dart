@@ -50,6 +50,9 @@ class Item {
   Map<String, dynamic> extra = {};
 
   bool get isAudio => kind == Kind.audio;
+
+  /// Comes from another device and isn't part of this library, or not yet.
+  bool get lent => extra['loan'] is Map;
   bool get hasSound => isAudio || pair != null;
   bool get finished => status == Status.finished;
 

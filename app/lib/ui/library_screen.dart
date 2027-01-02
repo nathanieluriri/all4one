@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -15,6 +16,7 @@ import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'covers.dart';
+import 'devices.dart';
 import 'home_card.dart';
 import 'item_actions.dart';
 import 'landing.dart';
@@ -24,6 +26,7 @@ import 'nook_room.dart';
 import 'party.dart';
 import 'pull_page.dart';
 import 'shell.dart';
+import 'side_menu.dart';
 import 'splash.dart';
 import 'tabs_screen.dart';
 import 'widgets.dart';
@@ -31,6 +34,16 @@ import 'widgets.dart';
 final librarySearch = ValueNotifier(false);
 final libraryQuery = TextEditingController();
 final libraryPull = GlobalKey<PullPageState>();
+
+/// The shelf that is open, by its id.
+final libraryShelf = ValueNotifier('');
+ShelfTab? get currentShelf => app.lib.tabs.where((t) => t.id == libraryShelf.value).firstOrNull ?? app.lib.tabs.firstOrNull;
+
+void showShelf(String id) {
+  app.settings.note('lastTab', id);
+  libraryShelf.value = id;
+  showDevice(null);
+}
 
 Map<String, String> get sorts => {for (final by in const ['opened', 'added', 'title', 'author', 'progress', 'series']) by: t('library.sort.$by')};
 
@@ -81,35 +94,37 @@ class LibraryScreen extends StatefulWidget {
   State<LibraryScreen> createState() => _LibraryScreenState();
 }
 
-class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateMixin {
+class _LibraryScreenState extends State<LibraryScreen> {
   final _picked = <String>{};
   final _query = libraryQuery;
   final _focus = FocusNode();
-  late TabController _tabs = _controller(0);
   Library get lib => app.lib;
 
-  TabController _controller(int at) => TabController(length: max(1, lib.tabs.length), vsync: this, initialIndex: at.clamp(0, max(0, lib.tabs.length - 1)));
+  /// The books that a search looks through.
+  Iterable<Item> get _all => switch (shownDevice.value) { final m? => app.lend.shelf(m)?.titles ?? const [], _ => lib.titles };
 
   @override
   void initState() {
     super.initState();
-    final last = lib.tabs.indexWhere((t) => t.id == app.settings.raw('lastTab'));
-    if (last > 0) _tabs = _controller(last);
-    _tabs.addListener(_moved);
+    libraryShelf.value = app.settings.raw('lastTab') as String? ?? '';
+    libraryShelf.addListener(_moved);
+    shownDevice.addListener(_moved);
     librarySearch.addListener(_searching);
   }
 
   @override
   void dispose() {
     librarySearch.removeListener(_searching);
-    _tabs.dispose();
+    shownDevice.removeListener(_moved);
+    libraryShelf.removeListener(_moved);
     _focus.dispose();
     super.dispose();
   }
 
   void _moved() {
     _rolls.value = false;
-    if (!_tabs.indexIsChanging && _tabs.index < lib.tabs.length) app.settings.note('lastTab', lib.tabs[_tabs.index].id);
+    if (_picked.isNotEmpty) _clear();
+    setState(() {});
   }
 
   final _rolls = ValueNotifier(false);
@@ -142,22 +157,17 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([lib, app.settings]),
+    listenable: Listenable.merge([lib, app.settings, app.mates]),
     builder: (context, _) {
-      if (_tabs.length != max(1, lib.tabs.length)) {
-        final at = _tabs.index;
-        _tabs
-          ..removeListener(_moved)
-          ..dispose();
-        _tabs = _controller(at)..addListener(_moved);
-      }
+      if (shownDevice.value != null && (app.mates[shownDevice.value] == null || app.settings.incognito)) Future.microtask(() => shownDevice.value = null);
       _picked.removeWhere((id) => lib[id] == null);
       final empty = lib.everything.isEmpty;
       return PopScope(
-        canPop: _picked.isEmpty && !librarySearch.value,
+        canPop: _picked.isEmpty && !librarySearch.value && shownDevice.value == null,
         onPopInvokedWithResult: (did, _) {
           if (did) return;
-          _picked.isNotEmpty ? _clear() : librarySearch.value = false;
+          if (_picked.isNotEmpty) return _clear();
+          librarySearch.value ? librarySearch.value = false : shownDevice.value = null;
         },
         child: ColoredBox(
           color: context.c.canvas,
@@ -167,43 +177,17 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
               children: [
                 _bar(context),
                 if (_picked.isEmpty && !librarySearch.value) const NewsCard(),
-                if (empty && !librarySearch.value)
-                  const Expanded(child: Rise(far: 120, child: _EmptyLibrary()))
-                else if (librarySearch.value)
+                if (_picked.isEmpty && !librarySearch.value) const DeviceRow(),
+                if (librarySearch.value)
                   Expanded(child: _finds ? Padding(padding: EdgeInsets.fromLTRB(12, 4, 14, 12 + MediaQuery.viewInsetsOf(context).bottom), child: Align(alignment: Alignment.topCenter, child: Material(type: MaterialType.transparency, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _command())))) : OverKeyboard(child: _results()))
-                else ...[
-                  TabStrip(controller: _tabs, tabs: [for (final tab in lib.tabs) (tab.title, lib.inTab(tab).length)], onEdit: () => goTo(const TabsScreen())),
+                else
                   Expanded(
-                    child: NotificationListener<UserScrollNotification>(onNotification: _rolled, child: Stack(children: [
-                      PullPage(
-                        key: libraryPull,
-                        onPull: app.sync.run,
-                        label: (far, busy) => t(!app.sync.on ? (busy ? 'home.pull.here' : far ? 'home.pull.go' : 'home.pull.down') : busy ? 'home.pull.syncing' : far ? 'home.pull.go' : 'home.pull.sync'),
-                        child: TabBarView(
-                          controller: _tabs,
-                          children: [for (final (n, t) in lib.tabs.indexed) Builder(builder: (_) => _grid(lib.inTab(t), t, first: n == 0)), if (lib.tabs.isEmpty) _grid(lib.titles.toList(), null, first: true)],
-                        ),
-                      ),
-                      if (!isWide(context) && _picked.isEmpty && Motion.of(context).at(Place.add) != null)
-                        ListenableBuilder(
-                          listenable: app.sound,
-                          builder: (context, child) => Positioned(right: 16, bottom: 16 + (app.sound.value == null ? 0 : 76), child: child!),
-                          // It makes room while the shelf rolls by.
-                          child: ValueListenableBuilder(
-                            valueListenable: _rolls,
-                            builder: (context, away, child) => TweenAnimationBuilder(
-                              tween: Tween<double>(end: away ? 0 : 1),
-                              duration: Duration(milliseconds: Motion.of(context).reduced ? 0 : 180),
-                              curve: Curves.easeOut,
-                              builder: (context, k, child) => k == 0 ? const SizedBox.square(dimension: 64) : Transform.scale(scale: k, child: child),
-                              child: child,
-                            ),
-                            child: Placed(Place.add, AddData(t('library.addFiles'), addItems()), plain: (_, _) => const SizedBox()),
-                          ),
-                        ),
-                    ])),
+                    child: GestureDetector(
+                      onHorizontalDragUpdate: _picked.isEmpty ? (d) => sideMenu.currentState?.drag(d) : null,
+                      onHorizontalDragEnd: _picked.isEmpty ? (d) => sideMenu.currentState?.dragEnd(d) : null,
+                      child: DeviceSwitch(builder: (context, device) => device != null ? FarLibrary(device) : empty ? const Rise(far: 120, child: _EmptyLibrary()) : _shelf(context)),
+                    ),
                   ),
-                ],
               ],
             ),
           ),
@@ -212,10 +196,39 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
     },
   );
 
+  Widget _shelf(BuildContext context) {
+    final tab = currentShelf;
+    return NotificationListener<UserScrollNotification>(onNotification: _rolled, child: Stack(children: [
+      PullPage(
+        key: libraryPull,
+        onPull: app.sync.run,
+        label: (far, busy) => t(!app.sync.on ? (busy ? 'home.pull.here' : far ? 'home.pull.go' : 'home.pull.down') : busy ? 'home.pull.syncing' : far ? 'home.pull.go' : 'home.pull.sync'),
+        child: _grid(tab == null ? lib.titles.toList() : lib.inTab(tab), tab, first: tab == null || tab.kind == TabKind.all),
+      ),
+      if (!isWide(context) && _picked.isEmpty && Motion.of(context).at(Place.add) != null)
+        ListenableBuilder(
+          listenable: app.sound,
+          builder: (context, child) => Positioned(right: 16, bottom: 16 + (app.sound.value == null ? 0 : 76), child: child!),
+          // It makes room while the shelf rolls by.
+          child: ValueListenableBuilder(
+            valueListenable: _rolls,
+            builder: (context, away, child) => TweenAnimationBuilder(
+              tween: Tween<double>(end: away ? 0 : 1),
+              duration: Duration(milliseconds: Motion.of(context).reduced ? 0 : 180),
+              curve: Curves.easeOut,
+              builder: (context, k, child) => k == 0 ? const SizedBox.square(dimension: 64) : Transform.scale(scale: k, child: child),
+              child: child,
+            ),
+            child: Placed(Place.add, AddData(t('library.addFiles'), addItems()), plain: (_, _) => const SizedBox()),
+          ),
+        ),
+    ]));
+  }
+
   Widget _bar(BuildContext context) {
     final c = context.c;
     if (_picked.isNotEmpty) {
-      final here = lib.tabs.isEmpty ? lib.titles : lib.inTab(lib.tabs[_tabs.index]);
+      final tab = currentShelf, here = tab == null ? lib.titles : lib.inTab(tab);
       return TopBar(
         t('library.selected', {'n': _picked.length}),
         close: true,
@@ -229,9 +242,9 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
             () => [
               MenuItem(t('common.markFinished'), A4Icons.check, () => _mark(Status.finished)),
               MenuItem(t('common.markNotStarted'), A4Icons.rotateCcw, () => _mark(Status.want)),
-              if (lib.tabs.isNotEmpty && lib.tabs[_tabs.index].kind == TabKind.custom)
-                MenuItem(t('library.takeOut', {'tab': lib.tabs[_tabs.index].title}), A4Icons.x, () {
-                  lib.tabs[_tabs.index].items.removeAll(_picked);
+              if (tab != null && tab.kind == TabKind.custom)
+                MenuItem(t('library.takeOut', {'tab': tab.title}), A4Icons.x, () {
+                  tab.items.removeAll(_picked);
                   lib.saveTabs();
                   _clear();
                 }),
@@ -248,7 +261,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
       return TopBar(
         t('library.search.title'),
         onBack: () => librarySearch.value = false,
-        actions: [if (found.length > 1) IconBtn(A4Icons.squareCheck, t('library.selectAll'), () {
+        actions: [if (found.length > 1 && shownDevice.value == null) IconBtn(A4Icons.squareCheck, t('library.selectAll'), () {
           setState(() => _picked.addAll(found.map((i) => i.id)));
           shellBusy.value = true;
         })],
@@ -275,30 +288,22 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
         actions: [if (_query.text.isNotEmpty) IconBtn(A4Icons.x, t('common.clear'), () => setState(_query.clear))],
       );
     }
+    final tab = currentShelf, far = shownDevice.value, plain = far == null && (tab == null || tab.kind == TabKind.all);
     return TopBar(
-      t('library.title'),
+      far != null ? app.mates[far]?.name ?? '' : plain ? t('library.title') : tab!.title,
       root: true,
-      logo: isWide(context) ? null : const Nook(home: 1),
+      lead: IconBtn(A4Icons.list, t('menu.open'), () => sideMenu.currentState?.open()),
+      logo: isWide(context) || !plain ? null : const Nook(home: 1),
       actions: [
         IconBtn(A4Icons.search, t('library.search'), () => librarySearch.value = true),
-        IconBtn(
-          A4Icons.listFilter,
-          t('library.filter'),
-          () => openSheet<void>(context, (_) => const FilterSheet()),
-          color: app.settings.libraryFilter.isEmpty ? null : c.accent,
-        ),
-        if (!isWide(context) && (Motion.of(context).at(Place.add) == null || lib.everything.isEmpty)) IconBtn(A4Icons.plus, t('library.addFiles'), addBooks),
-        MoreBtn(
-          () => [
-            if (lib.titles.any((i) => !i.finished)) ...[
-              MenuItem(t('next.title'), A4Icons.bookOpen, () => openNext(context)),
-              MenuItem(t('surprise.go'), A4Icons.sparkles, () => openSurprise(context)),
-            ],
-            MenuItem(t('library.addFiles'), A4Icons.plus, addBooks),
-            MenuItem(t('library.addFolder'), A4Icons.folderPlus, () => addBooks(folder: true)),
-            MenuItem(t('library.editTabs'), A4Icons.pencilLine, () => goTo(const TabsScreen())),
-          ],
-        ),
+        if (far == null)
+          IconBtn(
+            A4Icons.listFilter,
+            t('library.filter'),
+            () => openSheet<void>(context, (_) => const FilterSheet()),
+            color: app.settings.libraryFilter.isEmpty ? null : c.accent,
+          ),
+        if (far == null && !isWide(context) && (Motion.of(context).at(Place.add) == null || lib.everything.isEmpty)) IconBtn(A4Icons.plus, t('library.addFiles'), addBooks),
       ],
     );
   }
@@ -315,12 +320,12 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
 
   List<Item> _found() {
     final q = _query.text.trim();
-    return q.isEmpty ? const [] : sorted(lib.titles.where((i) => matches(i, q) || (i.pair != null && matches(lib[i.pair]!, q))), 'title');
+    return q.isEmpty ? const [] : sorted(_all.where((i) => matches(i, q) || (lib[i.pair] != null && matches(lib[i.pair]!, q))), 'title');
   }
 
   Widget _command() {
     final q = _query.text.trim(), list = _found(), first = q.toLowerCase().split(RegExp(r'\s+')).first;
-    final recent = (lib.titles.where((i) => i.openedAt != null).toList()..sort((a, b) => b.openedAt!.compareTo(a.openedAt!))).take(8).toList(), c = context.c;
+    final recent = (_all.where((i) => i.openedAt != null).toList()..sort((a, b) => b.openedAt!.compareTo(a.openedAt!))).take(8).toList(), c = context.c;
     return Placed(
       Place.find,
       FindData(
@@ -335,7 +340,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
             ),
         ],
         0,
-        (n) => goToItem(list[n]),
+        (n) => _see(list[n]),
         note: q.isEmpty ? t('library.search.body') : list.isEmpty ? t('library.search.noneBody', {'words': q}) : t('library.search.found', {'n': list.length}),
         child: q.isNotEmpty || recent.isEmpty
             ? null
@@ -346,7 +351,7 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
                   itemCount: recent.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, n) => Tap(radius: 6, label: t('library.coverOf', {'title': recent[n].title}), onTap: () => goToItem(recent[n]), child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), border: Border.all(color: c.line)), child: Cover(recent[n], width: 84))),
+                  itemBuilder: (context, n) => Tap(radius: 6, label: t('library.coverOf', {'title': recent[n].title}), onTap: () => _see(recent[n]), child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), border: Border.all(color: c.line)), child: Cover(recent[n], width: 84))),
                 ),
               ),
       ),
@@ -387,13 +392,14 @@ class _LibraryScreenState extends State<LibraryScreen> with TickerProviderStateM
       onTap: _tap,
       onHold: _hold,
       key: PageStorageKey(tab?.id ?? 'all'),
-      head: tip ? _UnsortedTip(onClose: () => app.settings.set('hideUnsortedTip', true)) : first && filter.isEmpty ? IgnorePointer(ignoring: _picked.isNotEmpty, child: const HomeCard()) : null,
+      head: tip ? _UnsortedTip(onClose: () => app.settings.set('hideUnsortedTip', true)) : first && filter.isEmpty && (app.mates.all.isEmpty || app.settings.incognito) ? IgnorePointer(ignoring: _picked.isNotEmpty, child: const HomeCard()) : null,
       coming: tab == null || tab.auto,
     );
   }
 
-  void _tap(Item i) => _picked.isEmpty ? goToItem(i) : _pick(i.id);
-  void _hold(Item i) => _pick(i.id);
+  void _see(Item i) => switch (shownDevice.value) { final m? => unawaited(farBook(context, m, i)), _ => goToItem(i) };
+  void _tap(Item i) => _picked.isEmpty ? _see(i) : _pick(i.id);
+  void _hold(Item i) => shownDevice.value == null ? _pick(i.id) : _see(i);
 }
 
 class _UnsortedTip extends StatelessWidget {
@@ -501,69 +507,6 @@ class BookGrid extends StatelessWidget {
       );
     },
   );
-}
-
-class TabStrip extends StatelessWidget {
-  const TabStrip({super.key, required this.controller, required this.tabs, required this.onEdit});
-  final TabController controller;
-  final List<(String, int)> tabs;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.c, narrow = MediaQuery.sizeOf(context).width < 400;
-    return Container(
-      height: 49,
-      padding: EdgeInsets.only(left: isWide(context) ? 12 : 4, right: 4),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.line)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: tabs.isEmpty
-                ? const SizedBox()
-                : ListenableBuilder(listenable: controller, builder: (context, _) => Placed(Place.tabs, ChoiceData([for (final (n, (name, count)) in tabs.indexed) Option(name, count: narrow && n != controller.index ? null : count)], controller.index, controller.animateTo, along: controller.animation), plain: (context, _) => TabBar(
-                    controller: controller,
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    dividerHeight: 0,
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    indicatorSize: TabBarIndicatorSize.label,
-                    splashBorderRadius: BorderRadius.circular(8),
-                    overlayColor: WidgetStatePropertyAll(c.text.withValues(alpha: .05)),
-                    indicator: UnderlineTabIndicator(
-                      borderSide: BorderSide(color: c.accent, width: 3),
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
-                    ),
-                    tabs: [
-                      for (final (i, (name, count)) in tabs.indexed)
-                        AnimatedBuilder(
-                          animation: controller.animation!,
-                          builder: (context, _) {
-                            final on = 1 - (controller.animation!.value - i).abs().clamp(0.0, 1.0);
-                            final color = Color.lerp(c.text2, c.accent, on)!;
-                            return SizedBox(
-                              height: 48,
-                              child: Row(
-                                children: [
-                                  Text(name, style: T.titleS.copyWith(color: color)),
-                                  const SizedBox(width: 6),
-                                  Text('$count', style: T.labelM.copyWith(color: Color.lerp(c.text3, c.accent, on))),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                    ],
-                  ))),
-          ),
-          // On a narrow phone the names need the room. The menu has it too.
-          if (!narrow) IconBtn(A4Icons.pencilLine, t('library.editTabs'), onEdit, size: 20),
-        ],
-      ),
-    );
-  }
 }
 
 class FilterSheet extends StatefulWidget {

@@ -1117,7 +1117,7 @@ class Speech extends ChangeNotifier {
       if (i.place case {'page': final int s}) places[i.id] = [s, i.place!['o'] as int? ?? 0];
     }
     if (_place case final x?) places[item!.id] = [x.section, x.sentence.from];
-    final keep = {for (final (_, c) in _line) c.path}, room = settings.speechRoom << 20, dir = cache, now = {?item?.id, ?_extra?.script.item.id}, own = long?.keeps ?? const <String>{};
+    final keep = {for (final (_, c) in _line) c.path}, room = settings.speechRoom << 20, dir = cache, now = {?item?.id, ?_extra?.script.item.id}, own = {...?long?.keeps, for (final i in lib.everything) if (i.extra['sounds'] != null) i.id};
     try {
       final gone = await _tidied(dir, room, places, now, keep, own);
       _known.removeWhere((_, c) => gone.contains(c.path));

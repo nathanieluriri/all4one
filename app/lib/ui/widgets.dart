@@ -361,12 +361,15 @@ class _Title extends StatelessWidget {
 }
 
 class TopBar extends StatelessWidget {
-  const TopBar(this.title, {super.key, this.root = false, this.sub, this.actions = const [], this.onBack, this.close = false, this.bar, this.logo});
+  const TopBar(this.title, {super.key, this.root = false, this.sub, this.actions = const [], this.onBack, this.close = false, this.bar, this.logo, this.lead});
   final String title;
 
   /// Shown in place of the title, which is still read out.
   final Widget? logo;
   final String? sub;
+
+  /// In front of the title of a page that has nowhere to go back to.
+  final Widget? lead;
   final bool root, close;
   final List<Widget> actions;
   final VoidCallback? onBack;
@@ -380,7 +383,9 @@ class TopBar extends StatelessWidget {
       height: max(64, sub == null ? 0 : (T.titleL.fontSize! * 1.3 + 16) * grow(context) + 2),
       child: Row(
         children: [
-          SizedBox(width: root ? 20 : 4),
+          SizedBox(width: root && lead == null ? 20 : 4),
+          ?lead,
+          if (lead != null) const SizedBox(width: 4),
           if (!root) IconBtn(close ? A4Icons.x : A4Icons.arrowLeft, t(close ? 'common.close' : 'common.back'), onBack ?? () => Navigator.maybePop(context)),
           if (!root) const SizedBox(width: 4),
           Expanded(

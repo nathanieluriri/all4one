@@ -11,6 +11,7 @@ import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'convert_screen.dart';
+import 'devices.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
 import 'sync_screen.dart' show deviceName;
@@ -18,6 +19,7 @@ import 'widgets.dart';
 
 /// Lets the app ask and tell things about the people one reads with.
 void meetMates() {
+  meetShelves();
   app.mates.sayName = () => deviceName(app.sync.name);
   app.together
     ..onOffer = _offered
@@ -164,6 +166,8 @@ class MateScreen extends StatelessWidget {
             final c = context.c, theirs = app.mates.theirs.where((x) => x.mate == m).toList();
             return [
               Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 4), child: Text(m.here ? t('mates.here') : m.seenAt == null ? t('mates.offline') : t('mates.seen', {'when': ago(m.seenAt!)}), style: T.bodyM.copyWith(color: c.text2))),
+              A4Row(t('far.books', {'name': m.name}), icon: A4Icons.libraryBig, chevron: true, onTap: () => showDevice(m.id)),
+              A4Row(t('far.lend'), icon: A4Icons.arrowLeftRight, sub: t('far.lendSub'), on: m.share.lend, onTap: () => app.mates.share(m, (s) => s.lend = !s.lend)),
               Heading(t('mates.theirs', {'name': m.name})),
               if (theirs.isEmpty) foot(context, t('mates.nothing', {'name': m.name})),
               for (final x in theirs)
@@ -174,8 +178,8 @@ class MateScreen extends StatelessWidget {
                     icon: A4Icons.bookOpen,
                     plain: mine == null,
                     sub: [x.finished ? t('common.finished') : x.chapter.isEmpty ? percent(x.progress) : '${x.chapter}, ${percent(x.progress)}', ago(x.movedAt), if (mine != null) t('mates.sameBook')].join(' · '),
-                    chevron: mine != null,
-                    onTap: mine == null ? null : () => goToItem(mine),
+                    chevron: true,
+                    onTap: () => mine == null ? showDevice(m.id) : goToItem(mine),
                   );
                 }(),
               Heading(t('mates.share', {'name': m.name})),

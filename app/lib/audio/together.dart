@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -68,7 +67,7 @@ class Together implements Share {
   void Function(Mate m)? onGone;
 
   final _pairs = <Conversion, _Pair>{}, _asked = <String, (Item, Voice, String)>{};
-  static const _most = 8 << 20, _atOnce = 4;
+  static const _atOnce = 4;
 
   String printOf(Lines l, Voice v) => sha256.convert(utf8.encode('${build?.call(v)} ${l.all.map((x) => x.name).join(' ')}')).toString();
   bool asked(Mate m) => _asked.containsKey(m.id);
@@ -237,22 +236,9 @@ class Together implements Share {
 
   /// Puts a sound where it would be if it had been made here, once it is what it says.
   Future<bool> _write(_Pair x, String name, Map<String, Object?> what, Uint8List bytes) async {
-    if (bytes.length < 42 || bytes.length > _most || String.fromCharCodes(bytes, 0, 4) != 'fLaC' || '${sha256.convert(bytes)}' != what['sum']) return false;
-    final more = what['more'];
-    if (more is! Map) return false;
-    final ms = more['ms'], quiet = more['quiet'], words = more['words'], at = x.lines.all[x.lines.where[name]!.first];
-    if (ms is! int || ms <= 0 || ms > 1800000 || quiet is! List || quiet.any((q) => q is! int || q < 0 || q > ms)) return false;
-    final to = File(_file(x, name));
-    if (!to.existsSync()) {
-      await to.parent.create(recursive: true);
-      final half = File('${to.path}.part');
-      await half.writeAsBytes(bytes);
-      await File('${to.path}.json').writeAsString(jsonEncode({
-        'ms': ms, 'quiet': quiet, 'at': [at.section, at.from], //
-        if (words is List && words.every((w) => w is num && w.isFinite && w >= 0)) 'words': words,
-      }));
-      await half.rename(to.path);
-    }
+    if ('${sha256.convert(bytes)}' != what['sum']) return false;
+    final at = x.lines.all[x.lines.where[name]!.first], to = File(_file(x, name)), ms = await keepSound(to, what['more'], bytes, at: [at.section, at.from]);
+    if (ms == null) return false;
     list.tally.made(x.conversion.item.id, to.path, ms);
     return true;
   }
@@ -292,4 +278,22 @@ class Together implements Share {
   }
 
   void close() => list.removeListener(_look);
+}
+
+/// Writes a sentence that another device has made to [to], and gives its length. Null when it isn't one.
+Future<int?> keepSound(File to, Object? more, Uint8List bytes, {List<int>? at}) async {
+  if (bytes.length < 42 || bytes.length > 8 << 20 || String.fromCharCodes(bytes, 0, 4) != 'fLaC' || more is! Map) return null;
+  final ms = more['ms'], quiet = more['quiet'], words = more['words'], place = at ?? more['at'];
+  if (ms is! int || ms <= 0 || ms > 1800000 || quiet is! List || quiet.any((q) => q is! int || q < 0 || q > ms)) return null;
+  if (to.existsSync()) return ms;
+  await to.parent.create(recursive: true);
+  final half = File('${to.path}.part');
+  await half.writeAsBytes(bytes);
+  await File('${to.path}.json').writeAsString(jsonEncode({
+    'ms': ms, 'quiet': quiet, //
+    if (place is List && place.length == 2 && place.every((n) => n is int && n >= 0)) 'at': place,
+    if (words is List && words.every((w) => w is num && w.isFinite && w >= 0)) 'words': words,
+  }));
+  await half.rename(to.path);
+  return ms;
 }

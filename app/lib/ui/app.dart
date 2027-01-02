@@ -14,6 +14,7 @@ import '../audio/player.dart';
 import '../audio/sound.dart';
 import '../audio/tally.dart';
 import '../audio/together.dart';
+import '../data/lend.dart';
 import '../audio/voices.dart' show Engine;
 import '../data/db.dart';
 import '../data/importer.dart';
@@ -72,6 +73,9 @@ class App {
   /// The people one reads together with.
   late final mates = Mates(lib, settings);
   late final together = Together(mates, conversions, p.join(dir, 'speech'), build: (v) => v.engine.pack == null ? '' : packs.build(v.engine.pack!));
+
+  /// Books that go from one device of the reader to another.
+  late final lend = Lend(mates, lib, p.join(dir, 'speech'));
 
   late final matcher = Matcher(lib, packs, p.join(dir, 'models'));
 
@@ -148,6 +152,7 @@ class App {
 
   Future<void> close() async {
     together.close();
+    await lend.close();
     await mates.close();
     await conversions.close();
     await Future.wait([narrator.shutDown(), matcher.shutDown()]);

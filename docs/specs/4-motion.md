@@ -86,7 +86,7 @@ A family switched off: its places wear Manga, and Plain if Manga is off too. Key
 | `slide` | `A4Slider`: text size, margins, spacing | Manga slider | Soap slider |
 | `field` | `Field`, `askText` | Manga input | Cartoon input, Cockpit input |
 | `segments` | `Seg` | Manga segmented | Cockpit tabs |
-| `tabs` | `_NavBar`, `TabStrip` | Manga tabs | Cartoon tabs, Cockpit tabs |
+| `tabs` | `_NavBar` at rest | Manga tabs | Cartoon tabs, Cockpit tabs |
 | `menu` | `openMenu` | Manga select | Soap menu |
 | `readerMenu` | Quick menu in the readers | Soap menu | Manga popover |
 | `lookup` | Word look-up, footnotes | Manga popover | |

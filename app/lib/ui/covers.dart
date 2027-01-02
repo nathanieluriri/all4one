@@ -344,8 +344,12 @@ class Cover extends StatelessWidget {
   /// Points that a badge at the top and signs in the lower right corner take from a drawn cover.
   final double head, side;
 
+  /// Told of a cover that isn't here but on another device.
+  static void Function(Item item)? missing;
+
   @override
   Widget build(BuildContext context) {
+    if (item.cover == null && item.extra['cover'] == true) missing?.call(item);
     final file = item.cover == null ? null : app.lib.coverPath(item);
     final poster = CustomPaint(
       size: Size(width, width * 1.5),

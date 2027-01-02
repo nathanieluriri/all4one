@@ -15,17 +15,21 @@ import '../theme/icon.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
+import 'book_stats_screen.dart';
 import 'covers.dart';
 import 'flight.dart';
 import 'history_screen.dart';
+import 'hold_bar.dart';
 import 'item_screen.dart';
 import 'keys_sheet.dart';
 import 'library_screen.dart';
+import 'mates_screen.dart';
 import 'more_screen.dart';
 import 'nook.dart';
 import 'open.dart';
 import 'party.dart';
 import 'settings_screen.dart';
+import 'side_menu.dart';
 import 'stats_screen.dart';
 import 'tabs_screen.dart';
 import 'welcome_pages.dart' show aliceFile;
@@ -342,7 +346,7 @@ class _ShellState extends State<Shell> {
         focusNode: _node,
         autofocus: true,
         onKeyEvent: _key,
-        child: ColoredBox(color: context.c.canvas, child: body),
+        child: SideMenu(key: sideMenu, child: ColoredBox(color: context.c.canvas, child: body)),
       ),
     );
   }
@@ -380,15 +384,20 @@ class _Depth extends NavigatorObserver {
 class _Places extends StatelessWidget {
   const _Places();
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: shellTab,
-    builder: (context, tab, _) => PopScope(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([shellTab, barPeek]),
+    builder: (context, _) {
+      final peek = barPeek.value, tab = shellTab.value;
+      return PopScope(
       canPop: tab == 0,
       onPopInvokedWithResult: (did, _) {
         if (!did) shellTab.value = 0;
       },
-      child: IndexedStack(
-        index: tab,
+      child: AnimatedOpacity(
+        opacity: peek == null ? 1 : .42,
+        duration: Duration(milliseconds: Motion.of(context).reduced ? 0 : 160),
+        child: IndexedStack(
+        index: peek ?? tab,
         children: [
           for (final (i, w) in const [LibraryScreen(), HistoryScreen(), StatsScreen(), MoreScreen()].indexed)
             TickerMode(
@@ -396,18 +405,49 @@ class _Places extends StatelessWidget {
               child: ExcludeFocus(excluding: i != tab, child: w),
             ),
         ],
-      ),
-    ),
+      )),
+    );
+    },
   );
+}
+
+/// What one may want from a place without going there first.
+List<MenuItem> _quick(int place) {
+  final last = (app.lib.titles.where((i) => i.openedAt != null).toList()..sort((a, b) => b.openedAt!.compareTo(a.openedAt!))).take(place == 0 ? 4 : 3);
+  return switch (place) {
+    0 => [
+        for (final i in last) MenuItem(i.title, i.isAudio ? A4Icons.headphones : A4Icons.bookOpen, () => openBook(app.rootContext, i)),
+        MenuItem(t('library.addFiles'), A4Icons.plus, addBooks),
+      ],
+    1 => [
+        if (app.lib.titles.any((i) => !i.finished)) ...[
+          MenuItem(t('next.title'), A4Icons.bookOpen, () => openNext(shellNav.currentContext!)),
+          MenuItem(t('surprise.go'), A4Icons.sparkles, () => openSurprise(shellNav.currentContext!)),
+        ],
+      ],
+    2 => [for (final i in last) MenuItem(i.title, A4Icons.chartLine, () => goTo(BookStatsScreen(id: i.id)))],
+    _ => [
+        MenuItem(t('settings.incognito'), A4Icons.glasses, () => app.settings.set('incognito', !app.settings.incognito)),
+        MenuItem(t('settings.mates.title'), A4Icons.smartphone, () => goTo(const MatesScreen())),
+        MenuItem(t('more.settings'), A4Icons.settings, () => goTo(const SettingsScreen())),
+      ],
+  };
 }
 
 class _NavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     color: context.c.surface2,
-    padding: EdgeInsets.fromLTRB(12, 0, 12, MediaQuery.paddingOf(context).bottom),
+    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
     height: (MediaQuery.sizeOf(context).height < 420 ? 58 : 76) + MediaQuery.paddingOf(context).bottom,
-    child: Placed(Place.tabs, ChoiceData([for (final (name, icon) in _places) Option(name, icon: icon)], shellTab.value, _go), plain: (context, _) => _plain(context)),
+    child: HoldBar(
+      places: _places,
+      at: shellTab.value,
+      onPick: _go,
+      quick: _quick,
+      height: MediaQuery.sizeOf(context).height < 420 ? 58 : 76,
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Placed(Place.tabs, ChoiceData([for (final (name, icon) in _places) Option(name, icon: icon)], shellTab.value, _go), plain: (context, _) => _plain(context))),
+    ),
   );
 
   Widget _plain(BuildContext context) {
@@ -547,7 +587,7 @@ class MiniPlayer extends StatelessWidget {
     builder: (context, _) {
       final c = context.c, item = sound.item;
       if (item == null) return const SizedBox();
-      return Dismissible(
+      return HoldPlayer(sound, child: Dismissible(
         key: ValueKey(item.id),
         direction: sound.playing ? DismissDirection.none : DismissDirection.horizontal,
         onDismissed: (_) => sound.close(),
@@ -620,7 +660,7 @@ class MiniPlayer extends StatelessWidget {
             ],
           ),
         ),
-      );
+      ));
     },
   );
 }

@@ -203,8 +203,8 @@ class Player extends Sound {
     final p = await _engine();
     _track = _trackAt(ms);
     final t = _tracks[_track];
-    final path = lib.path(item!, t.file);
-    if (!File(path).existsSync()) {
+    final path = lib.path(item!, t.file), far = await source?.call(item!, t.file);
+    if (far == null && !File(path).existsSync()) {
       _problem = 'player.missing';
       notifyListeners();
       return;
@@ -212,7 +212,7 @@ class Player extends Sound {
     loading = true;
     _pendingSeek = ms;
     await p.open(
-      mk.Media(Uri.file(path).toString(), start: Duration(milliseconds: ms - t.startMs)),
+      mk.Media('${far ?? Uri.file(path)}', start: Duration(milliseconds: ms - t.startMs)),
       play: play,
     );
     loading = false;
@@ -391,6 +391,9 @@ class Player extends Sound {
     playing = false;
     notifyListeners();
   }
+
+  /// Where a file is that hasn't all come over from another device yet.
+  Future<Uri?> Function(Item item, String file)? source;
 
   /// Asks the engine for the length of a file whose header doesn't give it.
   static Future<int> measure(String path) async {
