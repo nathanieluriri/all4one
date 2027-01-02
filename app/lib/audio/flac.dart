@@ -66,18 +66,25 @@ void _frame(_Bits out, Int16List x, int index) {
   out.put(_sum(out.bytes, from, out.at, _sixteen, 16), 16);
 }
 
-/// Numbers the block the way UTF-8 writes a letter.
 void _count(_Bits out, int v) {
-  if (v < 0x80) return out.put(v, 8);
+  for (final b in numberOf(v)) {
+    out.put(b, 8);
+  }
+}
+
+/// A number the way UTF-8 writes a letter, as blocks are numbered.
+List<int> numberOf(int v) {
+  if (v < 0x80) return [v];
   var more = 1;
   while (v >= 1 << (6 * more + 6 - more)) {
     more++;
   }
-  out.put((0xFF00 >> (more + 1)) & 0xFF | v >> (6 * more), 8);
-  while (more-- > 0) {
-    out.put(0x80 | (v >> (6 * more)) & 0x3F, 8);
-  }
+  return [(0xFF00 >> (more + 1)) & 0xFF | v >> (6 * more), for (var k = more - 1; k >= 0; k--) 0x80 | (v >> (6 * k)) & 0x3F];
 }
+
+/// The sum at the end of a head, and the one at the end of a block.
+int eightOf(Uint8List b, int from, int to) => _sum(b, from, to, _eight, 8);
+int sixteenOf(Uint8List b, int from, int to, [int before = 0]) => _sum(b, from, to, _sixteen, 16, before);
 
 void _sound(_Bits out, Int16List x) {
   final n = x.length;
@@ -208,9 +215,9 @@ Uint16List _table(int poly, int bits) => Uint16List.fromList([
     ]);
 final _eight = _table(0x07, 8), _sixteen = _table(0x8005, 16);
 
-int _sum(Uint8List b, int from, int to, Uint16List table, int bits) {
+int _sum(Uint8List b, int from, int to, Uint16List table, int bits, [int before = 0]) {
   final all = (1 << bits) - 1;
-  var c = 0;
+  var c = before;
   for (var i = from; i < to; i++) {
     c = (c << 8 ^ table[c >> (bits - 8) ^ b[i]]) & all;
   }

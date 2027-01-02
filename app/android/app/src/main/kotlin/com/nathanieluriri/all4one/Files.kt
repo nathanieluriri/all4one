@@ -2,15 +2,20 @@ package com.nathanieluriri.all4one
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -28,6 +33,7 @@ class Files(private val activity: Activity) : MethodChannel.MethodCallHandler {
     private val main = Handler(Looper.getMainLooper())
     private var waiting: MethodChannel.Result? = null
     private var bytes: ByteArray? = null
+    private var source: File? = null
     private var early = listOf<Uri>()
     private var asked = false
     private var count = 0
@@ -53,11 +59,28 @@ class Files(private val activity: Activity) : MethodChannel.MethodCallHandler {
             "folder" -> ask(result, FOLDER, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
             "save" -> {
                 bytes = call.argument("bytes")
+                source = null
                 ask(result, SAVE, Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = call.argument("mime")
                     putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
                 })
+            }
+            "keep" -> {
+                val from = File(call.argument<String>("path")!!)
+                val name = call.argument<String>("name")!!
+                val audio = call.argument<Boolean>("audio") == true
+                val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(from.extension.lowercase()) ?: "application/octet-stream"
+                if (Build.VERSION.SDK_INT >= 29) inBackground(result) { keep(from, name, type, audio && type.startsWith("audio/")) }
+                else {
+                    bytes = null
+                    source = from
+                    ask(result, SAVE, Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        this.type = type
+                        putExtra(Intent.EXTRA_TITLE, name)
+                    })
+                }
             }
             "syncFolder" -> ask(result, SYNC, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
@@ -114,9 +137,13 @@ class Files(private val activity: Activity) : MethodChannel.MethodCallHandler {
                 to.path
             }
             SAVE -> inBackground(result) {
-                activity.contentResolver.openOutputStream(uri!!, "wt")!!.use { it.write(bytes!!) }
+                val from = source
+                activity.contentResolver.openOutputStream(uri!!, "wt")!!.use { to ->
+                    if (from == null) to.write(bytes!!) else from.inputStream().use { it.copyTo(to, 1 shl 16) }
+                }
                 bytes = null
-                true
+                source = null
+                if (from == null) true else ""
             }
             SYNC -> {
                 activity.contentResolver.takePersistableUriPermission(uri!!, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -159,6 +186,28 @@ class Files(private val activity: Activity) : MethodChannel.MethodCallHandler {
         } catch (e: Exception) {
             main.post { result.error("failed", e.message, null) }
         }
+    }
+
+    /** Files written this way need no permission and stay when the app is removed. */
+    @RequiresApi(29)
+    private fun keep(from: File, name: String, type: String, audio: Boolean): String {
+        val folder = (if (audio) Environment.DIRECTORY_AUDIOBOOKS else Environment.DIRECTORY_DOCUMENTS) + "/one4all"
+        val all = if (audio) MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val at = activity.contentResolver
+        val uri = at.insert(all, ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, type)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        })!!
+        try {
+            at.openOutputStream(uri, "w")!!.use { to -> from.inputStream().use { it.copyTo(to, 1 shl 16) } }
+            at.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            at.delete(uri, null, null)
+            throw e
+        }
+        return folder
     }
 
     private fun room() = File(activity.cacheDir, "incoming/${System.currentTimeMillis()}-${count++}").apply { mkdirs() }

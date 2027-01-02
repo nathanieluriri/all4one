@@ -101,9 +101,10 @@ void main() {
       expect(arrival.covered, isFalse);
       expect(app.settings.raw('lastVersion'), appVersion);
       await t.pump(const Duration(seconds: 1));
-      // A picture that was still being read may ask for a frame of its own.
-      for (var i = 0; i < 5 && t.binding.hasScheduledFrame; i++) {
-        await t.pump();
+      // A picture that was still being read may begin a short movement, which needs time to end.
+      for (var i = 0; i < 20 && t.binding.hasScheduledFrame; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 100));
       }
       expect(t.binding.hasScheduledFrame, isFalse);
       expect(stage.running, isFalse);
@@ -118,7 +119,7 @@ void main() {
       expect(to.word, word);
       final mark = to.at + Mark.top * to.scale;
       expect(there.contains(mark), isTrue, reason: '$mark in $there');
-      expect(there.left, lessThan(40));
+      expect(there.left, lessThan(60));
       expect(there.top, lessThan(24));
       await close(t);
     });

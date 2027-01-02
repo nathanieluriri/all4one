@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:all4one/data/lang.dart';
 import 'package:all4one/main.dart' as a4;
+import 'package:all4one/platform/files.dart';
 import 'package:all4one/ui/app.dart';
 import 'package:all4one/ui/ebook_reader.dart';
 import 'package:all4one/ui/news_card.dart';
@@ -123,5 +124,17 @@ void main() {
     await until('the book is closed', () => !sees(EbookReader));
     expect(find.text('What\'s new'), findsNothing, reason: 'nothing is news to a new reader');
     await shot('6-library');
+
+    for (final audio in [true, false]) {
+      final from = File(p.join(dir.path, audio ? 'x.flac' : 'x.epub'))..writeAsBytesSync(List.filled(300000, 7)), name = 'one4all test ${dir.path.hashCode}${p.extension(from.path)}';
+      final folder = await Files.keep(from.path, name, audio: audio);
+      debugPrint('ok: saved in $folder');
+      if (Platform.isAndroid) {
+        expect(folder, audio ? 'Audiobooks/one4all' : 'Documents/one4all');
+        expect(File('/sdcard/$folder/$name').lengthSync(), 300000);
+      } else {
+        File(p.join(folder!, name)).deleteSync();
+      }
+    }
   });
 }

@@ -6,6 +6,7 @@ import '../audio/packs.dart';
 import '../audio/voices.dart' show Engine;
 import '../data/fmt.dart';
 import '../data/lang.dart';
+import '../data/lend.dart';
 import '../data/importer.dart';
 import '../data/models.dart';
 import '../motion/control.dart' show Leaving;
@@ -15,6 +16,7 @@ import '../platform/work.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'convert_screen.dart';
+import 'devices.dart';
 import 'listening_settings.dart';
 import 'open.dart';
 import 'pack_sheet.dart';
@@ -56,8 +58,10 @@ void showRunning(Running r) {
       app.narrator.item?.id == about.id ? openSound(context, app.narrator) : openBook(context, about);
     case Importer():
       goToTab(0);
-    case Conversions():
+    case Conversions() || (String(), 'join'):
       if (!isAt(ConvertScreen)) goTo(const ConvertScreen());
+    case Loan():
+      showDevice(about.mate);
   }
 }
 

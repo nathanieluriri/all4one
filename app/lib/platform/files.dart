@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart' as fs;
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../data/lang.dart';
 import '../data/models.dart';
@@ -63,6 +65,34 @@ abstract final class Files {
     if (to == null) return false;
     await File(to.path).writeAsBytes(bytes);
     return true;
+  }
+
+  /// The name of a file made of a title.
+  static String nameOf(String title, String end) {
+    final name = title.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ').replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'^[. ]+|[. ]+$'), '');
+    return '${name.isEmpty ? 'one4all' : name.length > 120 ? name.substring(0, 120).trim() : name}.$end';
+  }
+
+  /// Puts a copy of [from] where the reader and other apps can find it. Gives the folder to tell, an empty one when the
+  /// reader chose the place themselves, and null when they thought better of it.
+  static Future<String?> keep(String from, String name, {bool audio = false}) async {
+    if (Platform.isAndroid) return _channel.invokeMethod<String>('keep', {'path': from, 'name': name, 'audio': audio});
+    final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'one4all'));
+    await dir.create(recursive: true);
+    final plain = p.basenameWithoutExtension(name), end = p.extension(name);
+    var to = p.join(dir.path, name);
+    for (var n = 2; File(to).existsSync(); n++) {
+      to = p.join(dir.path, '$plain ($n)$end');
+    }
+    final half = File('$to.part');
+    try {
+      await File(from).copy(half.path);
+      await half.rename(to);
+    } on Object {
+      if (half.existsSync()) half.deleteSync();
+      rethrow;
+    }
+    return dir.path;
   }
 
   // A folder the user picks for sync. Android only hands out a link to it.

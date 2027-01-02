@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../data/lang.dart';
@@ -29,6 +30,8 @@ Future<AudioInfo> readAudio(String path) async {
     if (latin1.decode(head.sublist(4, 8)) == 'ftyp') {
       if (latin1.decode(head.sublist(8, 11)) == 'aax') throw const LockedFile();
       await _Mp4(f, info).read();
+    } else if (latin1.decode(head.sublist(0, 4)) == 'fLaC') {
+      await _flac(f, info);
     } else {
       await _mp3(f, info);
     }
@@ -200,6 +203,75 @@ class _Track {
   final chapters = <int>[];
   List<(int, int)> times = [], runs = [];
   List<int> sizes = [], offsets = [];
+}
+
+Future<void> _flac(RandomAccessFile f, AudioInfo info) async {
+  final total = await f.length(), marks = <String, (int?, String?)>{};
+  var at = 4, last = false;
+  while (!last && at + 4 <= total) {
+    await f.setPosition(at);
+    final h = await f.read(4), size = h[1] << 16 | h[2] << 8 | h[3];
+    last = h[0] & 128 != 0;
+    at += 4 + size;
+    if (at > total) break;
+    final kind = h[0] & 127;
+    if (kind != 0 && kind != 4 && kind != 6) continue;
+    final b = await f.read(size), v = ByteData.sublistView(b);
+    if (kind == 0 && size >= 18) {
+      final rate = b[10] << 12 | b[11] << 4 | b[12] >> 4;
+      if (rate > 0) info.durationMs = ((b[13] & 15) << 32 | v.getUint32(14)) * 1000 ~/ rate;
+    } else if (kind == 4 && size >= 8) {
+      var k = 4 + v.getUint32(0, Endian.little);
+      if (k + 4 > size) continue;
+      final n = v.getUint32(k, Endian.little);
+      k += 4;
+      for (var i = 0; i < n && k + 4 <= size; i++) {
+        final to = k + 4 + v.getUint32(k, Endian.little);
+        if (to > size) break;
+        final x = utf8.decode(b.sublist(k + 4, to), allowMalformed: true), eq = x.indexOf('=');
+        k = to;
+        if (eq > 0) _tag(info, marks, x.substring(0, eq).toUpperCase(), x.substring(eq + 1));
+      }
+    } else if (kind == 6 && size >= 32) {
+      final kindAt = 8 + v.getUint32(4);
+      if (kindAt + 4 > size) continue;
+      final start = kindAt + 4 + v.getUint32(kindAt) + 20;
+      if (start <= size) info.cover ??= b.sublist(start, min(size, start + v.getUint32(start - 4)));
+    }
+  }
+  info.chapters = [
+    for (final e in marks.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))
+      if (e.value case (final ms?, final name)) AudioChapter(name ?? '', ms),
+  ];
+}
+
+void _tag(AudioInfo info, Map<String, (int?, String?)> marks, String key, String value) {
+  if (value.isEmpty) return;
+  switch (key) {
+    case 'TITLE':
+      info.title = value;
+    case 'ARTIST':
+      info.artist ??= value;
+    case 'ALBUM':
+      info.album = value;
+    case 'GENRE':
+      info.genre = value;
+    case 'DESCRIPTION' || 'COMMENT':
+      info.comment = value;
+    case 'DATE':
+      info.year = int.tryParse(value.split('-').first);
+    case 'TRACKNUMBER':
+      info.track = int.tryParse(value.split('/').first);
+    default:
+      final m = RegExp(r'^CHAPTER(\d+)(NAME)?$').firstMatch(key);
+      if (m == null) return;
+      final (ms, name) = marks[m[1]!] ?? (null, null);
+      if (m[2] != null) {
+        marks[m[1]!] = (ms, value);
+      } else if (RegExp(r'^(\d+):(\d+):(\d+)(?:\.(\d{1,3}))?').firstMatch(value) case final c?) {
+        marks[m[1]!] = (((int.parse(c[1]!) * 60 + int.parse(c[2]!)) * 60 + int.parse(c[3]!)) * 1000 + int.parse((c[4] ?? '0').padRight(3, '0')), name);
+      }
+  }
 }
 
 Future<void> _mp3(RandomAccessFile f, AudioInfo info) async {

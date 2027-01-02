@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 /// Light touches on the beat of what is seen. Only Android does anything with them, and only a phone that can.
 abstract final class Haptic {
   static bool on = true;
-  static final _last = Stopwatch()..start();
+  static final _last = Stopwatch();
 
   static void _do(Future<void> Function() touch) {
-    if (!on || defaultTargetPlatform != TargetPlatform.android || _last.elapsedMilliseconds < 30) return;
-    _last.reset();
+    if (!on || defaultTargetPlatform != TargetPlatform.android || _last.isRunning && _last.elapsedMilliseconds < 30) return;
+    _last
+      ..reset()
+      ..start();
     touch();
   }
 

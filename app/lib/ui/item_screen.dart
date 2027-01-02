@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
 
 import '../data/fmt.dart';
@@ -10,7 +9,7 @@ import '../motion/data.dart';
 import '../motion/fx.dart' show FxRole;
 import '../motion/haptics.dart';
 import '../motion/style.dart';
-import '../platform/files.dart';
+
 import '../reader/document.dart';
 import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
@@ -20,6 +19,7 @@ import 'convert_screen.dart';
 import 'covers.dart';
 import 'flight.dart';
 import 'item_actions.dart';
+import 'keep.dart';
 import 'mates_screen.dart';
 import 'marks_sheet.dart';
 import 'open.dart';
@@ -83,10 +83,7 @@ class _ItemScreenState extends State<ItemScreen> {
             }),
     if (!i.finished) MenuItem(t('common.markFinished'), A4Icons.check, () => _finish(i, true)),
     if (i.status != Status.want) MenuItem(t('common.markNotStarted'), A4Icons.rotateCcw, () => app.lib.setStatus([i], Status.want)),
-    MenuItem(t('item.saveCopy'), A4Icons.arrowDownToLine, () async {
-      final name = '${i.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ')}.${i.fmt == 'cbr' || i.fmt == 'cb7' || i.fmt == 'cbt' ? 'cbz' : i.fmt}';
-      if (await Files.saveBytes(name, 'application/octet-stream', await File(app.lib.path(i)).readAsBytes())) showNote(t('item.savedFile', {'name': name}));
-    }),
+    MenuItem(t('folder.save'), A4Icons.arrowDownToLine, () => keepBook(i)),
     MenuItem(t('common.deleteFromDevice'), A4Icons.trash2, () async {
       if (await deleteBooks(context, [i]) && mounted) await Navigator.maybePop(context);
     }, danger: true),

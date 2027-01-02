@@ -14,6 +14,7 @@ import '../theme/icons.g.dart';
 import '../theme/tokens.dart';
 import 'app.dart';
 import 'covers.dart';
+import 'keep.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
 import 'voice_sheet.dart';
@@ -79,6 +80,7 @@ class ConversionCard extends StatelessWidget {
     List<MenuItem> menu() => [
           if (at > 0) MenuItem(t('convert.sooner'), A4Icons.arrowUpDown, () => list.move(at, at - 1)),
           if (j != null) MenuItem(t('convert.takeOff'), A4Icons.x, () => list.remove(j)),
+          if (n != null && n.whole) MenuItem(t('join.make'), A4Icons.arrowDownToLine, () => keepSpoken(item, n)),
           if (n != null && n.ready > 0) MenuItem(t('convert.erase'), A4Icons.trash2, () => _erase(context, item, n), danger: true),
         ];
     return Container(
