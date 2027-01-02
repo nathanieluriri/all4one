@@ -101,10 +101,10 @@ void main() {
       expect(arrival.covered, isFalse);
       expect(app.settings.raw('lastVersion'), appVersion);
       await t.pump(const Duration(seconds: 1));
-      // A picture that was still being read may begin a short movement, which needs time to end.
-      for (var i = 0; i < 20 && t.binding.hasScheduledFrame; i++) {
+      // The buddy of the library begins to move once its picture has been read, and goes by the real clock.
+      for (var i = 0; i < 200 && t.binding.hasScheduledFrame; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-        await t.pump(const Duration(milliseconds: 100));
+        await t.pump(const Duration(milliseconds: 20));
       }
       expect(t.binding.hasScheduledFrame, isFalse);
       expect(stage.running, isFalse);
